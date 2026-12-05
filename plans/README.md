@@ -1,6 +1,6 @@
 # Implementation Plans
 
-Índice de los planes de implementación (001–295). Generados por `/improve deep`
+Índice de los planes de implementación (001–297). Generados por `/improve deep`
 en trece auditorías (2026-06-14 → 2026-11-12) y ampliados por la directiva de
 migración del 2026-07-15 (plan 055) y el master roadmap del Content Manager
 TS (plan 127). El retiro de Python (plan 069) se ejecutó el 2026-08-11 de
@@ -141,6 +141,14 @@ deja `images.yml`. Diferidos vivos en
 - Fusionar la PR #539 de Dependabot (15 minors, CI verde).
 - Investigar en la UI de Dependabot por qué no hay PRs de patch desde el 2026-10-21 (DEP-06).
 - Decidir si la personalización ("Tus frecuentes") y las sugerencias de acompañamiento siguen o se retiran (COR-S-07).
+
+---
+
+## Mejoras de producto 2026-12 — Content Manager
+
+| Plan                                              | Título                                          | Prioridad | Esfuerzo | Depende de    | Estado                                                                                                                           |
+| ------------------------------------------------- | ----------------------------------------------- | --------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [297](archive/297-content-manager-ux-overhaul.md) | Overhaul UX y design system del Content Manager | P1        | L        | 093, 127, 271 | DONE — 2026-12-05: dirección Cuaderno de Despacho, filtro tri-estado de stock, upload AVIF con polling y Finish Reviewer `ship`. |
 
 ### Reaperturas: cierres anteriores que resultaron falsos (Auditoría 13)
 

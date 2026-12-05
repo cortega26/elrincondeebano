@@ -1,11 +1,10 @@
-// Plan 127 F3.3: proactive recovery banner — when the recovery journal has
+// Plan 127 F3.3 + 297: proactive recovery banner — when the recovery journal has
 // pending writes, the operator sees a global alert linking to Diagnostics.
-// Polls the diagnostics endpoint (30s) so a crash-recovery state surfaces
-// without visiting the diagnostics page.
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ContentManagerClient } from '../../api/client.ts';
+import { Icon } from '../ui/Icon.tsx';
 
 const client = new ContentManagerClient();
 
@@ -43,17 +42,24 @@ export function RecoveryBanner(): React.ReactElement | null {
       role="alert"
       style={{
         margin: 0,
-        padding: '0.5rem 1rem',
-        background: '#fff3cd',
-        borderBottom: '1px solid #ffc107',
-        fontSize: '0.9rem',
+        padding: '0.5rem 1.5rem',
+        background: 'var(--color-warning-bg)',
+        color: 'var(--color-warning)',
+        borderBottom: '1px solid var(--color-warning-border)',
+        fontSize: 'var(--text-sm)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.5rem',
       }}
     >
-      ⚠ Hay una escritura sin recuperar en el catálogo. Revisa{' '}
-      <Link to="/diagnostics" style={{ fontWeight: 700 }}>
-        Diagnósticos
-      </Link>{' '}
-      antes de seguir editando.
+      <Icon name="alert-triangle" size={15} />
+      <span>
+        Hay una escritura sin recuperar en el catálogo. Revisa{' '}
+        <Link to="/diagnostics" style={{ fontWeight: 700, color: 'inherit' }}>
+          Diagnósticos
+        </Link>{' '}
+        antes de seguir editando.
+      </span>
     </p>
   );
 }

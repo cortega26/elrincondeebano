@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Icon } from '../ui/Icon.tsx';
 
-// Plan 093: one feedback pattern for the whole app — dismissible box,
+// Plan 093 + 297: one feedback pattern for the whole app — dismissible banner,
 // role="status" for success/info, role="alert" for errors; successes
 // auto-dismiss after 5s, errors persist until dismissed.
 
@@ -18,41 +19,41 @@ export function Feedback({
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
+    setVisible(true);
+  }, [children, kind]);
+
+  useEffect(() => {
     if (kind !== 'success') return;
     const timer = setTimeout(() => {
       setVisible(false);
       onDismiss?.();
     }, 5000);
     return () => clearTimeout(timer);
-  }, [kind, onDismiss]);
+  }, [kind, children, onDismiss]);
 
   if (!visible) return null;
 
-  const style: React.CSSProperties = {
-    padding: '0.35rem 0.5rem',
-    marginBottom: '0.5rem',
-    borderRadius: 'var(--radius)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.5rem',
-    fontSize: '0.85rem',
-    background: kind === 'error' ? '#fdecea' : kind === 'success' ? '#e8f5e9' : '#e3f2fd',
-    color: kind === 'error' ? '#b71c1c' : kind === 'success' ? '#1b5e20' : '#0d47a1',
-  };
+  const iconName = kind === 'error' ? 'alert-triangle' : kind === 'success' ? 'check' : 'activity';
 
   return (
-    <div style={style} role={kind === 'error' ? 'alert' : 'status'}>
-      <span>{children}</span>
+    <div
+      className={`cm-feedback cm-feedback--${kind}`}
+      role={kind === 'error' ? 'alert' : 'status'}
+    >
+      <span className="cm-feedback__content">
+        <Icon name={iconName} size={15} />
+        <span>{children}</span>
+      </span>
       <button
+        type="button"
+        className="cm-feedback__close"
         onClick={() => {
           setVisible(false);
           onDismiss?.();
         }}
-        style={{ padding: '0.05rem 0.4rem', fontSize: '0.8rem' }}
         aria-label="Descartar aviso"
       >
-        ×
+        <Icon name="x" size={14} />
       </button>
     </div>
   );

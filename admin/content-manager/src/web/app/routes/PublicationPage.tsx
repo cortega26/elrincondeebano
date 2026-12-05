@@ -9,6 +9,9 @@ import type {
 } from '../../api/client.ts';
 import { useFeedback } from '../hooks/useFeedback.ts';
 import { useResource } from '../hooks/useResource.ts';
+import { Feedback } from '../components/Feedback.tsx';
+import { Badge } from '../ui/Badge.tsx';
+import { Icon } from '../ui/Icon.tsx';
 
 const client = new ContentManagerClient();
 
@@ -16,7 +19,6 @@ export function PublicationPage(): React.ReactElement {
   const [gitStatus, setGitStatus] = useState<GitStatusResponse | null>(null);
   const [preview, setPreview] = useState<PublicationPreviewResponse | null>(null);
   const [commitMessage, setCommitMessage] = useState('chore(catalog): publication');
-  const [pushAfterCommit, setPushAfterCommit] = useState(false);
   const [publishAt, setPublishAt] = useState('');
   const [job, setJob] = useState<JobResponse | null>(null);
   // Plan 242: the pending-jobs read (plus plan 248's durable-outbox notices,
@@ -298,69 +300,57 @@ export function PublicationPage(): React.ReactElement {
 
   return (
     <main role="main" aria-label="Publicación">
-      <h1>Publicación</h1>
+      <div className="cm-page-header">
+        <div className="cm-page-header__title">
+          <h1>Publicación</h1>
+          <span className="cm-page-header__subtitle">
+            Revisa el estado de Git, previsualiza el storefront y publica cambios con seguridad
+          </span>
+        </div>
+      </div>
 
       {errorText && (
-        <div
-          role="alert"
-          style={{
-            background: '#ffebee',
-            padding: '0.5rem',
-            marginBottom: '0.5rem',
-            borderRadius: 'var(--radius)',
-          }}
-        >
+        <Feedback kind="error" onDismiss={clear}>
           {errorText}
-          <button
-            onClick={clear}
-            style={{ marginLeft: '0.5rem', background: 'none', border: 'none', cursor: 'pointer' }}
-            aria-label="Cerrar"
-          >
-            ×
-          </button>
-        </div>
+        </Feedback>
       )}
 
       {/* Git status */}
-      <section
-        aria-label="Estado de Git"
-        style={{
-          marginBottom: '1rem',
-          padding: '0.75rem',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '0.5rem',
-          }}
-        >
-          <h2 style={{ margin: 0 }}>Git Status</h2>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button onClick={() => void handleGitPull()} style={{ padding: '0.25rem 0.75rem' }}>
+      <section aria-label="Estado de Git" className="cm-card">
+        <div className="cm-card__header">
+          <h2>Estado de Git</h2>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn--sm" onClick={() => void handleGitPull()}>
               Git pull (rebase)
             </button>
             {gitStatus && gitStatus.ahead > 0 && (
               <button
+                type="button"
+                className="btn--sm btn--primary"
                 onClick={() => void handlePushPending()}
-                style={{ padding: '0.25rem 0.75rem' }}
               >
                 Empujar commits pendientes
               </button>
             )}
-            <button onClick={() => void refreshGitStatus()} style={{ padding: '0.25rem 0.75rem' }}>
-              Refresh
+            <button
+              type="button"
+              className="btn--sm"
+              aria-label="Refresh"
+              onClick={() => void refreshGitStatus()}
+            >
+              <Icon name="refresh" size={13} />
+              <span>Actualizar</span>
             </button>
           </div>
         </div>
         {pullStatus && (
           <p
             role="status"
-            style={{ fontSize: '0.9rem', color: pullStatus.includes('✓') ? '#2e7d32' : '#e65100' }}
+            style={{
+              fontSize: '0.88rem',
+              color: pullStatus.includes('✓') ? 'var(--color-success)' : 'var(--color-warning)',
+              marginBottom: '0.5rem',
+            }}
           >
             {pullStatus}
           </p>
@@ -368,84 +358,63 @@ export function PublicationPage(): React.ReactElement {
         {pushStatus && (
           <p
             role="status"
-            style={{ fontSize: '0.9rem', color: pushStatus.includes('✓') ? '#2e7d32' : '#e65100' }}
+            style={{
+              fontSize: '0.88rem',
+              color: pushStatus.includes('✓') ? 'var(--color-success)' : 'var(--color-warning)',
+              marginBottom: '0.5rem',
+            }}
           >
             {pushStatus}
           </p>
         )}
         {gitStatus ? (
-          <div>
-            <p>
-              <strong>Branch:</strong> {gitStatus.branch}{' '}
-              <span
-                style={{
-                  display: 'inline-block',
-                  padding: '0.1rem 0.5rem',
-                  borderRadius: 'var(--radius)',
-                  fontSize: '0.85rem',
-                  background: gitStatus.dirty ? '#fff3e0' : '#e8f5e9',
-                  color: gitStatus.dirty ? '#e65100' : '#2e7d32',
-                }}
-              >
-                {gitStatus.dirty ? 'Dirty' : 'Clean'}
-              </span>
-              {gitStatus.hasConflicts && (
-                <span
-                  style={{
-                    display: 'inline-block',
-                    padding: '0.1rem 0.5rem',
-                    borderRadius: 'var(--radius)',
-                    fontSize: '0.85rem',
-                    background: '#ffebee',
-                    color: '#c62828',
-                    marginLeft: '0.5rem',
-                  }}
-                >
-                  Conflicts
-                </span>
-              )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div
+              style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}
+            >
+              <strong>Rama:</strong> <code>{gitStatus.branch}</code>
+              <Badge tone={gitStatus.dirty ? 'warning' : 'success'}>
+                {gitStatus.dirty ? 'Con cambios' : 'Limpio'}
+              </Badge>
+              {gitStatus.hasConflicts && <Badge tone="danger">Conflictos</Badge>}
               {(gitStatus.ahead > 0 || gitStatus.behind > 0) && (
-                <span
-                  style={{
-                    display: 'inline-block',
-                    padding: '0.1rem 0.5rem',
-                    borderRadius: 'var(--radius)',
-                    fontSize: '0.85rem',
-                    background: '#fff3e0',
-                    color: '#e65100',
-                    marginLeft: '0.5rem',
-                  }}
-                >
+                <Badge tone="warning">
                   ↑{gitStatus.ahead} ↓{gitStatus.behind}
-                </span>
+                </Badge>
               )}
-            </p>
+            </div>
             {gitStatus.staged.length > 0 && (
               <div>
-                <strong>Staged ({gitStatus.staged.length}):</strong>
-                <ul style={{ margin: '0.25rem 0', paddingLeft: '1.5rem', fontSize: '0.9rem' }}>
+                <strong>En staging ({gitStatus.staged.length}):</strong>
+                <ul style={{ margin: '0.25rem 0', paddingLeft: '1.5rem', fontSize: '0.86rem' }}>
                   {gitStatus.staged.map((f) => (
-                    <li key={f}>{f}</li>
+                    <li key={f}>
+                      <code>{f}</code>
+                    </li>
                   ))}
                 </ul>
               </div>
             )}
             {gitStatus.unstaged.length > 0 && (
               <div>
-                <strong>Unstaged ({gitStatus.unstaged.length}):</strong>
-                <ul style={{ margin: '0.25rem 0', paddingLeft: '1.5rem', fontSize: '0.9rem' }}>
+                <strong>Modificados ({gitStatus.unstaged.length}):</strong>
+                <ul style={{ margin: '0.25rem 0', paddingLeft: '1.5rem', fontSize: '0.86rem' }}>
                   {gitStatus.unstaged.map((f) => (
-                    <li key={f}>{f}</li>
+                    <li key={f}>
+                      <code>{f}</code>
+                    </li>
                   ))}
                 </ul>
               </div>
             )}
             {gitStatus.untracked.length > 0 && (
               <div>
-                <strong>Untracked ({gitStatus.untracked.length}):</strong>
-                <ul style={{ margin: '0.25rem 0', paddingLeft: '1.5rem', fontSize: '0.9rem' }}>
+                <strong>Sin seguimiento ({gitStatus.untracked.length}):</strong>
+                <ul style={{ margin: '0.25rem 0', paddingLeft: '1.5rem', fontSize: '0.86rem' }}>
                   {gitStatus.untracked.map((f) => (
-                    <li key={f}>{f}</li>
+                    <li key={f}>
+                      <code>{f}</code>
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -453,29 +422,23 @@ export function PublicationPage(): React.ReactElement {
             {gitStatus.staged.length === 0 &&
               gitStatus.unstaged.length === 0 &&
               gitStatus.untracked.length === 0 && (
-                <p style={{ color: '#6c757d', fontSize: '0.9rem' }}>No pending changes</p>
+                <p className="cm-field__hint">Sin cambios pendientes.</p>
               )}
           </div>
         ) : (
-          <p style={{ color: '#6c757d' }}>
-            Haz clic en "Vista previa" o "Actualizar" para cargar el estado de Git.
+          <p className="cm-field__hint">
+            Haz clic en «Vista previa» o «Actualizar» para consultar el estado de Git.
           </p>
         )}
       </section>
 
       {/* Preflight */}
       {preview && (
-        <section
-          aria-label="Preflight"
-          style={{
-            marginBottom: '1rem',
-            padding: '0.75rem',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius)',
-          }}
-        >
-          <h2 style={{ margin: '0 0 0.5rem' }}>Preflight Checks</h2>
-          <ul style={{ listStyle: 'none', padding: 0 }}>
+        <section aria-label="Preflight" className="cm-card">
+          <div className="cm-card__header">
+            <h2>Verificaciones previas</h2>
+          </div>
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.4rem' }}>
             {preview.preflight.checks.map((check) => (
               <li
                 key={check.name}
@@ -483,134 +446,65 @@ export function PublicationPage(): React.ReactElement {
                   display: 'flex',
                   gap: '0.5rem',
                   alignItems: 'center',
-                  padding: '0.25rem 0',
+                  fontSize: 'var(--text-sm)',
                 }}
               >
-                <span
-                  style={{
-                    display: 'inline-block',
-                    width: '1.2rem',
-                    height: '1.2rem',
-                    borderRadius: '50%',
-                    background:
-                      check.status === 'pass'
-                        ? '#4caf50'
-                        : check.status === 'warn'
-                          ? '#ff9800'
-                          : '#f44336',
-                    color: '#fff',
-                    textAlign: 'center',
-                    lineHeight: '1.2rem',
-                    fontSize: '0.75rem',
-                    fontWeight: 'bold',
-                  }}
+                <Badge
+                  tone={
+                    check.status === 'pass'
+                      ? 'success'
+                      : check.status === 'warn'
+                        ? 'warning'
+                        : 'danger'
+                  }
                 >
-                  {check.status === 'pass' ? '✓' : check.status === 'warn' ? '!' : '✗'}
-                </span>
+                  <Icon
+                    name={
+                      check.status === 'pass'
+                        ? 'check'
+                        : check.status === 'warn'
+                          ? 'alert-triangle'
+                          : 'x'
+                    }
+                    size={12}
+                  />
+                  <span>
+                    {check.status === 'pass' ? 'OK' : check.status === 'warn' ? 'Aviso' : 'Error'}
+                  </span>
+                </Badge>
                 <span>
-                  {check.name}: {check.message}
+                  <strong>{check.name}:</strong> {check.message}
                 </span>
               </li>
             ))}
             {preview.preflight.validations && (
               <>
-                <li
-                  style={{
-                    display: 'flex',
-                    gap: '0.5rem',
-                    alignItems: 'center',
-                    padding: '0.25rem 0',
-                  }}
-                >
-                  <span
+                {(
+                  [
+                    ['products-schema', preview.preflight.validations.products],
+                    ['category-schema', preview.preflight.validations.categories],
+                    ['storefront-schema', preview.preflight.validations.storefront],
+                  ] as const
+                ).map(([label, validation]) => (
+                  <li
+                    key={label}
                     style={{
-                      display: 'inline-block',
-                      width: '1.2rem',
-                      height: '1.2rem',
-                      borderRadius: '50%',
-                      background: preview.preflight.validations.products.ok ? '#4caf50' : '#f44336',
-                      color: '#fff',
-                      textAlign: 'center',
-                      lineHeight: '1.2rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 'bold',
+                      display: 'flex',
+                      gap: '0.5rem',
+                      alignItems: 'center',
+                      fontSize: 'var(--text-sm)',
                     }}
                   >
-                    {preview.preflight.validations.products.ok ? '✓' : '✗'}
-                  </span>
-                  <span>
-                    products-schema:{' '}
-                    {preview.preflight.validations.products.ok
-                      ? 'Valid'
-                      : preview.preflight.validations.products.errors.join('; ')}
-                  </span>
-                </li>
-                <li
-                  style={{
-                    display: 'flex',
-                    gap: '0.5rem',
-                    alignItems: 'center',
-                    padding: '0.25rem 0',
-                  }}
-                >
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      width: '1.2rem',
-                      height: '1.2rem',
-                      borderRadius: '50%',
-                      background: preview.preflight.validations.categories.ok
-                        ? '#4caf50'
-                        : '#f44336',
-                      color: '#fff',
-                      textAlign: 'center',
-                      lineHeight: '1.2rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 'bold',
-                    }}
-                  >
-                    {preview.preflight.validations.categories.ok ? '✓' : '✗'}
-                  </span>
-                  <span>
-                    category-schema:{' '}
-                    {preview.preflight.validations.categories.ok
-                      ? 'Valid'
-                      : preview.preflight.validations.categories.errors.join('; ')}
-                  </span>
-                </li>
-                <li
-                  style={{
-                    display: 'flex',
-                    gap: '0.5rem',
-                    alignItems: 'center',
-                    padding: '0.25rem 0',
-                  }}
-                >
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      width: '1.2rem',
-                      height: '1.2rem',
-                      borderRadius: '50%',
-                      background: preview.preflight.validations.storefront.ok
-                        ? '#4caf50'
-                        : '#f44336',
-                      color: '#fff',
-                      textAlign: 'center',
-                      lineHeight: '1.2rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 'bold',
-                    }}
-                  >
-                    {preview.preflight.validations.storefront.ok ? '✓' : '✗'}
-                  </span>
-                  <span>
-                    storefront-schema:{' '}
-                    {preview.preflight.validations.storefront.ok
-                      ? 'Valid'
-                      : preview.preflight.validations.storefront.errors.join('; ')}
-                  </span>
-                </li>
+                    <Badge tone={validation.ok ? 'success' : 'danger'}>
+                      <Icon name={validation.ok ? 'check' : 'x'} size={12} />
+                      <span>{validation.ok ? 'Válido' : 'Error'}</span>
+                    </Badge>
+                    <span>
+                      <strong>{label}:</strong>{' '}
+                      {validation.ok ? 'Válido' : validation.errors.join('; ')}
+                    </span>
+                  </li>
+                ))}
               </>
             )}
           </ul>
@@ -618,143 +512,115 @@ export function PublicationPage(): React.ReactElement {
       )}
 
       {/* Publication actions */}
-      <section
-        aria-label="Acciones de publicación"
-        style={{
-          marginBottom: '1rem',
-          padding: '0.75rem',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius)',
-        }}
-      >
-        <h2 style={{ margin: '0 0 0.5rem' }}>Publicar cambios</h2>
-        <div style={{ marginBottom: '0.5rem' }}>
-          <label>
-            Commit message:
+      <section aria-label="Acciones de publicación" className="cm-card">
+        <div className="cm-card__header">
+          <h2>Publicar cambios</h2>
+        </div>
+        <div className="cm-form">
+          <label className="cm-field">
+            <span className="cm-field__label">Mensaje de commit:</span>
             <input
               type="text"
               value={commitMessage}
               onChange={(e) => setCommitMessage(e.target.value)}
-              style={{ width: '100%', padding: '0.25rem 0.5rem', marginTop: '0.25rem' }}
             />
           </label>
-        </div>
-        <label
-          style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', marginBottom: '0.75rem' }}
-        >
-          <input
-            type="checkbox"
-            checked={pushAfterCommit}
-            onChange={(e) => setPushAfterCommit(e.target.checked)}
-          />
-          Push after commit
-        </label>
-        <div style={{ marginBottom: '0.75rem' }}>
-          <label>
-            Programar para (opcional):
-            <input
-              type="datetime-local"
-              aria-label="Fecha programada"
-              value={publishAt}
-              onChange={(e) => setPublishAt(e.target.value)}
-              style={{ width: '100%', padding: '0.25rem 0.5rem', marginTop: '0.25rem' }}
-            />
-          </label>
-          <p style={{ fontSize: '0.85rem', color: '#6c757d', margin: '0.25rem 0 0' }}>
-            Vacío = publicación inmediata. Con fecha, la publicación quedará programada y pendiente
-            hasta esa hora.
-          </p>
-          <p
-            role="note"
-            style={{
-              fontSize: '0.85rem',
-              color: '#856404',
-              background: '#fff3cd',
-              border: '1px solid #ffeaa7',
-              padding: '0.4rem 0.6rem',
-              borderRadius: 'var(--radius)',
-              marginTop: '0.5rem',
-            }}
-          >
-            Nota: las publicaciones programadas se guardan en disco y se recuperan al reiniciar. Si
-            el admin está apagado a la hora programada, se publica al arrancar — hasta 24 h de
-            retraso (avisadas como «publicado tarde»); pasadas 24 h quedan marcadas como no
-            publicadas.
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => void handlePreview()}
-            disabled={loading}
-            style={{ padding: '0.25rem 0.75rem' }}
-          >
-            Preview
-          </button>
-          <button
-            onClick={() => void handlePublish(false)}
-            disabled={loading || job?.status === 'running'}
-            style={{ padding: '0.25rem 0.75rem' }}
-          >
-            Commit
-          </button>
-          <button
-            onClick={() => void handlePublish(true)}
-            disabled={loading || job?.status === 'running'}
-            style={{ padding: '0.25rem 0.75rem' }}
-          >
-            Commit + Push
-          </button>
-          {job &&
-            (job.status === 'running' ||
-              job.status === 'pending' ||
-              job.status === 'scheduled') && (
-              <button
-                onClick={() => void handleCancel()}
-                style={{
-                  padding: '0.25rem 0.75rem',
-                  background: '#ff5252',
-                  color: '#fff',
-                  border: 'none',
-                }}
-              >
-                Cancel
-              </button>
-            )}
+          <div className="cm-field">
+            <label className="cm-field">
+              <span className="cm-field__label">Programar para (opcional):</span>
+              <input
+                type="datetime-local"
+                aria-label="Fecha programada"
+                value={publishAt}
+                onChange={(e) => setPublishAt(e.target.value)}
+              />
+            </label>
+            <p className="cm-field__hint">
+              Vacío = publicación inmediata. Con fecha, la publicación quedará programada y
+              pendiente hasta esa hora.
+            </p>
+            <p
+              role="note"
+              className="cm-feedback"
+              style={{
+                background: 'var(--color-warning-bg)',
+                borderColor: 'var(--color-warning-border)',
+                color: 'var(--color-warning)',
+                marginBottom: 0,
+              }}
+            >
+              Nota: las publicaciones programadas se guardan en disco y se recuperan al reiniciar.
+              Si el admin está apagado a la hora programada, se publica al arrancar — hasta 24 h de
+              retraso (avisadas como «publicado tarde»); pasadas 24 h quedan marcadas como no
+              publicadas.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button type="button" onClick={() => void handlePreview()} disabled={loading}>
+              Vista previa
+            </button>
+            <button
+              type="button"
+              onClick={() => void handlePublish(false)}
+              disabled={loading || job?.status === 'running'}
+            >
+              Commit
+            </button>
+            <button
+              type="button"
+              className="btn--primary"
+              onClick={() => void handlePublish(true)}
+              disabled={loading || job?.status === 'running'}
+            >
+              Commit + Push
+            </button>
+            {job &&
+              (job.status === 'running' ||
+                job.status === 'pending' ||
+                job.status === 'scheduled') && (
+                <button
+                  type="button"
+                  className="btn--danger"
+                  aria-label="Cancel"
+                  onClick={() => void handleCancel()}
+                >
+                  Cancelar
+                </button>
+              )}
+          </div>
         </div>
       </section>
 
       {/* Build + preview (plan 211) */}
-      <section
-        aria-label="Vista previa del build"
-        style={{
-          marginBottom: '1rem',
-          padding: '0.75rem',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius)',
-        }}
-      >
-        <h2 style={{ margin: '0 0 0.5rem' }}>Vista previa del build</h2>
-        <p style={{ fontSize: '0.9rem', color: '#6c757d', margin: '0 0 0.75rem' }}>
-          Reconstruye el sitio en el servidor y sirve el resultado para revisión visual antes de
-          publicar. Requiere `PREVIEW_BUILD_ENABLED=1` en el servidor.
+      <section aria-label="Vista previa del build" className="cm-card">
+        <div className="cm-card__header">
+          <h2>Vista previa del build</h2>
+        </div>
+        <p className="cm-field__hint" style={{ marginBottom: '0.75rem' }}>
+          Reconstruye el sitio localmente y abre una vista previa para revisar los cambios antes de
+          publicar (requiere tener habilitada la vista previa de build en el servidor local).
         </p>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <button
-            onClick={() => void handlePreviewBuild()}
-            disabled={previewBusy}
-            style={{ padding: '0.25rem 0.75rem' }}
-          >
+          <button type="button" onClick={() => void handlePreviewBuild()} disabled={previewBusy}>
             {previewBusy ? 'Reconstruyendo…' : 'Build + abrir vista previa'}
           </button>
           {previewBusy && <progress aria-label="Build en curso" />}
           {previewJob?.status === 'completed' && (
             <>
-              <a href="/api/v1/preview/" target="_blank" rel="noreferrer">
-                Abrir vista previa →
+              <a
+                href="/api/v1/preview/"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Abrir vista previa →"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+              >
+                <span>Abrir vista previa</span>
+                <Icon name="external-link" size={13} />
               </a>
               <button
+                type="button"
+                className="btn--sm"
                 onClick={() => void downloadPreviewEvidence()}
-                style={{ padding: '0.25rem 0.75rem' }}
               >
                 Descargar evidencia
               </button>
@@ -762,7 +628,7 @@ export function PublicationPage(): React.ReactElement {
           )}
         </div>
         {previewJob && (
-          <p style={{ fontSize: '0.9rem', margin: '0.5rem 0 0' }}>
+          <p className="cm-field__hint" style={{ marginTop: '0.5rem' }}>
             Job {previewJob.id} · {previewJob.status} · {previewJob.progress}%
             {previewJob.status === 'failed' && previewJob.error ? ` · ${previewJob.error}` : ''}
           </p>
@@ -770,30 +636,15 @@ export function PublicationPage(): React.ReactElement {
       </section>
 
       {/* Pending / scheduled jobs */}
-      <section
-        aria-label="Publicaciones programadas"
-        style={{
-          marginBottom: '1rem',
-          padding: '0.75rem',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '0.5rem',
-          }}
-        >
-          <h2 style={{ margin: 0 }}>Programadas / pendientes</h2>
-          <button onClick={() => jobs.reload()} style={{ padding: '0.25rem 0.75rem' }}>
+      <section aria-label="Publicaciones programadas" className="cm-card">
+        <div className="cm-card__header">
+          <h2>Programadas / pendientes</h2>
+          <button type="button" className="btn--sm" onClick={() => jobs.reload()}>
             Actualizar
           </button>
         </div>
         {pendingJobs.length === 0 ? (
-          <p style={{ color: '#6c757d', fontSize: '0.9rem' }}>No hay publicaciones programadas.</p>
+          <p className="cm-field__hint">No hay publicaciones programadas.</p>
         ) : (
           <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
             {pendingJobs.map((pj) => (
@@ -804,31 +655,25 @@ export function PublicationPage(): React.ReactElement {
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   gap: '0.5rem',
-                  padding: '0.4rem 0',
+                  padding: '0.5rem 0',
                   borderBottom: '1px solid var(--color-border)',
-                  fontSize: '0.9rem',
+                  fontSize: '0.88rem',
                 }}
               >
                 <span>
-                  <strong>{pj.id}</strong> · {pj.type} · {pj.status}
+                  <strong>{pj.id}</strong> · {pj.type} · <Badge tone="info">{pj.status}</Badge>
                   {pj.scheduled_at && (
                     <> · programada para {new Date(pj.scheduled_at).toLocaleString()}</>
                   )}
-                  {pj.started_at && <> · inicio {new Date(pj.started_at).toLocaleString()}</>}
+                  {pj.started_at && <> · inicio {new Date(pj.started_at).toLocaleTimeString()}</>}
                   {' · '}
                   {pj.progress}%
                 </span>
                 {(pj.status === 'pending' || pj.status === 'running') && (
                   <button
+                    type="button"
+                    className="btn--sm btn--danger"
                     onClick={() => void handleCancelPending(pj.id)}
-                    style={{
-                      padding: '0.2rem 0.6rem',
-                      background: '#ff5252',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: 'var(--radius)',
-                      fontSize: '0.85rem',
-                    }}
                     aria-label={`Cancelar ${pj.id}`}
                   >
                     Cancelar
@@ -839,114 +684,120 @@ export function PublicationPage(): React.ReactElement {
           </ul>
         )}
 
-        {/* Plan 248: schedules recovered late after a restart, and those the
-            server could not publish — read from GET /jobs, never inferred. */}
         {recoveredPublications.length > 0 && (
           <div
             role="status"
+            className="cm-feedback"
             style={{
-              marginTop: '0.5rem',
-              padding: '0.4rem 0.6rem',
-              background: '#fff3e0',
-              border: '1px solid #ffe0b2',
-              borderRadius: 'var(--radius)',
-              fontSize: '0.85rem',
+              marginTop: '0.65rem',
+              marginBottom: 0,
+              background: 'var(--color-warning-bg)',
+              borderColor: 'var(--color-warning-border)',
+              color: 'var(--color-warning)',
             }}
           >
-            <strong>Publicado tarde tras un reinicio:</strong>
-            <ul style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>
-              {recoveredPublications.map((rp) => (
-                <li key={rp.job_id}>
-                  <strong>{rp.job_id}</strong> · {rp.commit_message} — programada para{' '}
-                  {new Date(rp.publish_at).toLocaleString()}
-                  {rp.fired_at && <> · publicada {new Date(rp.fired_at).toLocaleString()}</>}
-                </li>
-              ))}
-            </ul>
+            <div>
+              <strong>Publicado tarde tras un reinicio:</strong>
+              <ul style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>
+                {recoveredPublications.map((rp) => (
+                  <li key={rp.job_id}>
+                    <strong>{rp.job_id}</strong> · {rp.commit_message} — programada para{' '}
+                    {new Date(rp.publish_at).toLocaleString()}
+                    {rp.fired_at && <> · publicada {new Date(rp.fired_at).toLocaleString()}</>}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
 
         {missedPublications.length > 0 && (
           <div
             role="alert"
-            style={{
-              marginTop: '0.5rem',
-              padding: '0.4rem 0.6rem',
-              background: '#ffebee',
-              border: '1px solid #ffcdd2',
-              borderRadius: 'var(--radius)',
-              fontSize: '0.85rem',
-            }}
+            className="cm-feedback cm-feedback--error"
+            style={{ marginTop: '0.65rem', marginBottom: 0 }}
           >
-            <strong>No publicadas (requieren revisión):</strong>
-            <ul style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>
-              {missedPublications.map((mp) => (
-                <li key={mp.job_id}>
-                  <strong>{mp.job_id}</strong> · {mp.commit_message} — programada para{' '}
-                  {new Date(mp.publish_at).toLocaleString()}
-                  {mp.error && <> · {mp.error}</>}
-                </li>
-              ))}
-            </ul>
+            <div>
+              <strong>No publicadas (requieren revisión):</strong>
+              <ul style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>
+                {missedPublications.map((mp) => (
+                  <li key={mp.job_id}>
+                    <strong>{mp.job_id}</strong> · {mp.commit_message} — programada para{' '}
+                    {new Date(mp.publish_at).toLocaleString()}
+                    {mp.error && <> · {mp.error}</>}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
       </section>
 
       {/* Job progress */}
       {job && (
-        <section
-          aria-label="Progreso del job"
-          style={{
-            padding: '0.75rem',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius)',
-          }}
-        >
-          <h2 style={{ margin: '0 0 0.5rem' }}>Job: {job.id}</h2>
-          <p>
+        <section aria-label="Progreso del job" className="cm-card">
+          <div className="cm-card__header">
+            <h2>Job: {job.id}</h2>
+            <Badge
+              tone={
+                job.status === 'completed' ? 'success' : job.status === 'failed' ? 'danger' : 'info'
+              }
+            >
+              {job.status}
+            </Badge>
+          </div>
+          <p className="cm-field__hint">
             <strong>Status:</strong> {job.status}
             {job.started_at && <> · Started: {new Date(job.started_at).toLocaleTimeString()}</>}
             {job.completed_at && (
               <> · Completed: {new Date(job.completed_at).toLocaleTimeString()}</>
             )}
           </p>
-          <div style={{ margin: '0.5rem 0' }}>
+          <div
+            style={{ margin: '0.65rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+          >
             <progress
               value={job.progress}
               max={100}
-              style={{ width: '100%', height: '1.25rem' }}
+              style={{ flex: 1, height: '1.1rem' }}
               aria-label={`Progress: ${job.progress}%`}
             />
-            <span style={{ fontSize: '0.85rem', marginLeft: '0.5rem' }}>{job.progress}%</span>
+            <span className="cm-field__hint">{job.progress}%</span>
           </div>
           {job.status === 'completed' && job.result != null && (
-            <div
-              style={{ background: '#e8f5e9', padding: '0.5rem', borderRadius: 'var(--radius)' }}
-            >
-              <strong>Success:</strong> Commit{' '}
-              <code>
-                {typeof job.result === 'object' && job.result !== null && 'commit' in job.result
-                  ? String((job.result as Record<string, unknown>).commit)
-                  : '—'}
-              </code>
-              {typeof job.result === 'object' &&
-              job.result !== null &&
-              'pushed' in job.result &&
-              (job.result as Record<string, unknown>).pushed
-                ? ' · Pushed'
-                : null}
+            <div className="cm-feedback cm-feedback--success" style={{ marginBottom: 0 }}>
+              <span>
+                <strong>Success:</strong> Commit{' '}
+                <code>
+                  {typeof job.result === 'object' && job.result !== null && 'commit' in job.result
+                    ? String((job.result as Record<string, unknown>).commit)
+                    : '—'}
+                </code>
+                {typeof job.result === 'object' &&
+                job.result !== null &&
+                'pushed' in job.result &&
+                (job.result as Record<string, unknown>).pushed
+                  ? ' · Pushed'
+                  : null}
+              </span>
             </div>
           )}
           {job.status === 'failed' && (
-            <div
-              style={{ background: '#ffebee', padding: '0.5rem', borderRadius: 'var(--radius)' }}
-            >
-              <strong>Error:</strong> {job.error ?? 'Unknown error'}
+            <div className="cm-feedback cm-feedback--error" style={{ marginBottom: 0 }}>
+              <span>
+                <strong>Error:</strong> {job.error ?? 'Unknown error'}
+              </span>
             </div>
           )}
           {job.status === 'cancelled' && (
             <div
-              style={{ background: '#fff3e0', padding: '0.5rem', borderRadius: 'var(--radius)' }}
+              className="cm-feedback"
+              style={{
+                marginBottom: 0,
+                background: 'var(--color-warning-bg)',
+                borderColor: 'var(--color-warning-border)',
+                color: 'var(--color-warning)',
+              }}
             >
               Job cancelled.
             </div>

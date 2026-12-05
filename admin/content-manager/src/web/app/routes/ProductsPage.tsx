@@ -15,7 +15,10 @@ import { BulkOpsBar } from '../components/BulkOpsBar.tsx';
 import { ProductList } from '../components/ProductList.tsx';
 import { ProductInspector } from '../components/ProductInspector.tsx';
 import { Feedback } from '../components/Feedback.tsx';
-import { SyncStoreButton } from '../components/SyncStoreButton.tsx';
+import { CatalogKpiStrip, type CatalogKpiMetrics } from '../components/CatalogKpiStrip.tsx';
+import { TableSkeleton } from '../ui/Skeleton.tsx';
+import { EmptyState } from '../ui/EmptyState.tsx';
+import { Icon } from '../ui/Icon.tsx';
 import type { UndoEntry } from './undo.ts';
 
 // Plan 271: ProductForm (y con él zod) solo se descarga al abrir el alta o la
@@ -115,6 +118,9 @@ export function ProductsPage(): React.ReactElement {
   const [sortField, setSortField] = useState<string>('order');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
+  const [missingImageOnly, setMissingImageOnly] = useState(false);
+  const [kpiSnapshot, setKpiSnapshot] = useState<CatalogKpiMetrics | null>(null);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   // Remote-sync panel retired: it only ever showed "Desactivado — No
   // configurado" and its "sync" collided with Sincronizar tienda
   // (publication). Backend routes stay; nothing here reads sync status.
@@ -185,13 +191,66 @@ export function ProductsPage(): React.ReactElement {
     maxDiscount !== ''
   );
   const canReorder =
-    // Plan 101/173: reorder gates on filters + sort only. Fullness used to
-    // live here, but the 500-row UI clamp would otherwise kill reorder at
-    // scale — handleReorder pages through the same filters instead, and
-    // handleDrop keeps its own full-view guard (positional DnD is page-local).
-    !!data && !filtersActive && sortField === 'order' && sortDir === 'asc';
+    !!data && !filtersActive && !missingImageOnly && sortField === 'order' && sortDir === 'asc';
   const pageStart = data ? (data.page - 1) * data.limit + 1 : 0;
   const pageEnd = data ? Math.min(data.page * data.limit, data.total) : 0;
+
+  const categoryLabels = new Map(
+    categories.map((c) => [c.key, c.display_name?.default ?? c.key] as const)
+  );
+
+  useEffect(() => {
+    if (!data || filtersActive) return;
+    const items = data.items ?? [];
+    if (data.total <= items.length) {
+      setKpiSnapshot({
+        total: data.total,
+        inStock: items.filter((p) => p.stock).length,
+        outOfStock: items.filter((p) => !p.stock).length,
+        discounted: items.filter((p) => (p.discount ?? 0) > 0).length,
+        missingImage: items.filter((p) => !p.image_path).length,
+        sampled: false,
+      });
+      return;
+    }
+    let cancelled = false;
+    void client
+      .getProducts({ archived: false, page: 1, limit: 200 })
+      .then((full) => {
+        if (cancelled) return;
+        const fullItems = full.items ?? [];
+        setKpiSnapshot({
+          total: full.total,
+          inStock: fullItems.filter((p) => p.stock).length,
+          outOfStock: fullItems.filter((p) => !p.stock).length,
+          discounted: fullItems.filter((p) => (p.discount ?? 0) > 0).length,
+          missingImage: fullItems.filter((p) => !p.image_path).length,
+          sampled: full.total > fullItems.length,
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setKpiSnapshot({
+          total: data.total,
+          inStock: items.filter((p) => p.stock).length,
+          outOfStock: items.filter((p) => !p.stock).length,
+          discounted: items.filter((p) => (p.discount ?? 0) > 0).length,
+          missingImage: items.filter((p) => !p.image_path).length,
+          sampled: true,
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [data, filtersActive]);
+
+  const displayedItems = missingImageOnly
+    ? (data?.items ?? []).filter((p) => !p.image_path)
+    : undefined;
+
+  function notifyCatalogChanged(): void {
+    window.dispatchEvent(new CustomEvent('cm-catalog-changed'));
+  }
 
   // Plan 091: export the current filtered view as JSON or CSV.
   function handleExport(kind: 'json' | 'csv'): void {
@@ -221,7 +280,8 @@ export function ProductsPage(): React.ReactElement {
           q: q || undefined,
           category: category || undefined,
           archived: archived === 'true' ? 'true' : archived === 'false' ? 'false' : undefined,
-          out_of_stock: outOfStock === 'true' ? 'true' : undefined,
+          out_of_stock:
+            outOfStock === 'true' ? 'true' : outOfStock === 'false' ? 'false' : undefined,
           // Plan 221: price filters reach the export like every other filter
           // — previously an operator filtered by price and the CSV silently
           // ignored it (names follow the list query variables in the hook).
@@ -262,6 +322,7 @@ export function ProductsPage(): React.ReactElement {
       setEditing(null);
       setSelected(null);
       setFeedback('Producto actualizado ✓');
+      notifyCatalogChanged();
       await reload();
     } catch (err) {
       setOpError((err as Error).message);
@@ -282,6 +343,7 @@ export function ProductsPage(): React.ReactElement {
       });
       setCreating(false);
       setFeedback('Producto creado ✓');
+      notifyCatalogChanged();
       await reload();
     } catch (err) {
       setOpError((err as Error).message);
@@ -353,6 +415,7 @@ export function ProductsPage(): React.ReactElement {
       );
       setSelected(null);
       setFeedback('Producto archivado ✓');
+      notifyCatalogChanged();
       await reload();
     } catch (err) {
       setOpError((err as Error).message);
@@ -368,6 +431,7 @@ export function ProductsPage(): React.ReactElement {
     try {
       await client.updateProduct(id, rev, { [field]: value });
       setFeedback(field === 'stock' ? 'Stock actualizado ✓' : `${field} actualizado ✓`);
+      notifyCatalogChanged();
       await reload();
     } catch (err) {
       setOpError((err as Error).message);
@@ -500,6 +564,7 @@ export function ProductsPage(): React.ReactElement {
       setBulkPreview(null);
       if (scope === 'selection') setSelectedIds(new Set());
       setFeedback(`Aplicado: ${result.changed} productos modificados ✓`);
+      notifyCatalogChanged();
       await reload();
     } catch (err) {
       setOpError((err as Error).message);
@@ -640,54 +705,55 @@ export function ProductsPage(): React.ReactElement {
     );
   }
 
+  const mobileToolsExpanded =
+    mobileToolsOpen || selectedIds.size > 0 || Boolean(bulkPreview && bulkPreview.length > 0);
+
   return (
     <main role="main" aria-label="Productos">
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          marginBottom: '0.5rem',
-        }}
-      >
-        <h1 style={{ margin: 0 }}>Productos{data ? ` (${data.total})` : ''}</h1>
-        <SyncStoreButton setFeedback={setFeedback} setOpError={setOpError} />
+      <div className="cm-page-header">
+        <div className="cm-page-header__title">
+          <h1>Productos{data ? ` (${data.total})` : ''}</h1>
+          <span className="cm-page-header__subtitle">
+            Catálogo autoritativo · doble clic en precio o descuento para editar en línea
+          </span>
+        </div>
+        <div className="cm-page-header__actions">
+          <button
+            type="button"
+            className="btn--primary"
+            onClick={() => setCreating(true)}
+            aria-label="+ Nuevo"
+          >
+            <Icon name="plus" size={15} />
+            <span>Nuevo</span>
+          </button>
+        </div>
       </div>
 
-      {/* Plan 088: visible pagination scope — the operator always knows how
-          much of the catalog the current view covers. */}
-      {data && data.total > 0 && (
-        <p style={{ margin: '0 0 0.5rem', fontSize: '0.85rem', color: '#495057' }}>
-          Mostrando {pageStart}–{pageEnd} de {data.total}{' '}
-          <label style={{ marginLeft: '0.75rem' }}>
-            Mostrar:{' '}
-            <select
-              value={String(limit) === String(Math.min(data.total, 500)) ? 'all' : String(limit)}
-              onChange={(e) => {
-                const v = e.target.value;
-                const nextLimit = v === 'all' ? String(Math.min(data.total, 500)) : v;
-                setFilterParam('limit', nextLimit);
-              }}
-              aria-label="Tamaño de página"
-              style={{ padding: '0.1rem 0.25rem' }}
-            >
-              <option value="50">50</option>
-              <option value="100">100</option>
-              <option value="all">Todos ({data.total})</option>
-            </select>
-          </label>
-          {data.total > data.items.length && (
-            <button
-              onClick={() => setFilterParam('page', '1')}
-              style={{ padding: '0.1rem 0.5rem', fontSize: '0.8rem', marginLeft: '0.5rem' }}
-            >
-              Primera página
-            </button>
-          )}
-        </p>
-      )}
+      <CatalogKpiStrip
+        metrics={kpiSnapshot}
+        inStockActive={outOfStock === 'false'}
+        outOfStockActive={outOfStock === 'true'}
+        discountedActive={discountedOnly === 'true'}
+        missingImageActive={missingImageOnly}
+        onShowAll={() => {
+          setMissingImageOnly(false);
+          clearFilters();
+        }}
+        onToggleInStock={() => {
+          setMissingImageOnly(false);
+          setFilterParam('out_of_stock', outOfStock === 'false' ? '' : 'false');
+        }}
+        onToggleOutOfStock={() => {
+          setMissingImageOnly(false);
+          setFilterParam('out_of_stock', outOfStock === 'true' ? '' : 'true');
+        }}
+        onToggleDiscounted={() => {
+          setMissingImageOnly(false);
+          setFilterParam('discounted_only', discountedOnly === 'true' ? '' : 'true');
+        }}
+        onToggleMissingImage={() => setMissingImageOnly((v) => !v)}
+      />
 
       {/* Feedback */}
       {opError && (
@@ -712,18 +778,23 @@ export function ProductsPage(): React.ReactElement {
         minDiscount={minDiscount}
         maxDiscount={maxDiscount}
         categories={categories}
-        activeFilterCount={activeFilterCount}
+        activeFilterCount={activeFilterCount + (missingImageOnly ? 1 : 0)}
         setFilterParam={setFilterParam}
-        clearFilters={clearFilters}
+        clearFilters={() => {
+          setMissingImageOnly(false);
+          clearFilters();
+        }}
         onExport={handleExport}
-        onCreate={() => setCreating(true)}
         setFeedback={setFeedback}
         viewMode={viewMode}
         setViewMode={setViewMode}
+        mobileToolsOpen={mobileToolsExpanded}
+        onToggleMobileTools={() => setMobileToolsOpen((v) => !v)}
       />
 
       <BulkOpsBar
         data={data}
+        categories={categories}
         bulkAction={bulkAction}
         setBulkAction={setBulkAction}
         bulkValue={bulkValue}
@@ -735,6 +806,7 @@ export function ProductsPage(): React.ReactElement {
         undoCount={undoStack.current.length}
         redoCount={redoStack.current.length}
         selectionCount={selectedIds.size}
+        mobileToolsOpen={mobileToolsExpanded}
         onPreview={handleBulkPreview}
         onApply={handleBulkApply}
         onReorder={handleReorder}
@@ -742,14 +814,85 @@ export function ProductsPage(): React.ReactElement {
         onRedo={handleRedo}
       />
 
+      {/* Plan 088: visible pagination scope */}
+      {data && data.total > 0 && (
+        <div className="cm-scope-strip">
+          <span>
+            Mostrando {pageStart}–{pageEnd} de {data.total}
+            {missingImageOnly && displayedItems
+              ? ` · ${displayedItems.length} sin imagen en esta vista`
+              : ''}
+          </span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+            <label className="cm-filter-field">
+              <span>Mostrar:</span>
+              <select
+                value={String(limit) === String(Math.min(data.total, 500)) ? 'all' : String(limit)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  const nextLimit = v === 'all' ? String(Math.min(data.total, 500)) : v;
+                  setFilterParam('limit', nextLimit);
+                }}
+                aria-label="Tamaño de página"
+              >
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="all">Todos ({data.total})</option>
+              </select>
+            </label>
+            {data.total > data.items.length && (
+              <button type="button" className="btn--sm" onClick={() => setFilterParam('page', '1')}>
+                Primera página
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Loading */}
-      {loading && <p aria-live="polite">Cargando…</p>}
+      {loading && (
+        <div aria-live="polite">
+          <TableSkeleton rows={6} label="Cargando…" />
+        </div>
+      )}
 
       {/* Empty */}
-      {!loading && data && data.items.length === 0 && <p>No se encontraron productos.</p>}
+      {!loading &&
+        data &&
+        (displayedItems ? displayedItems.length === 0 : data.items.length === 0) && (
+          <EmptyState
+            icon="package"
+            title="No se encontraron productos."
+            description={
+              activeFilterCount > 0 || missingImageOnly
+                ? 'Ajusta o limpia los filtros activos para ver más productos del catálogo.'
+                : 'Aún no hay productos registrados en este catálogo.'
+            }
+            action={
+              activeFilterCount > 0 || missingImageOnly ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMissingImageOnly(false);
+                    clearFilters();
+                  }}
+                >
+                  Limpiar filtros
+                </button>
+              ) : (
+                <button type="button" className="btn--primary" onClick={() => setCreating(true)}>
+                  <Icon name="plus" size={14} />
+                  <span>Crear primer producto</span>
+                </button>
+              )
+            }
+          />
+        )}
 
       <ProductList
         data={data}
+        itemsOverride={displayedItems}
+        categoryLabels={categoryLabels}
         viewMode={viewMode}
         sortField={sortField}
         sortDir={sortDir}
@@ -774,7 +917,10 @@ export function ProductsPage(): React.ReactElement {
           );
         }}
         onSelect={setSelected}
-        onEdit={setEditing}
+        onEdit={(p) => {
+          setSelected(null);
+          setEditing(p);
+        }}
         onDuplicate={handleDuplicate}
         onArchive={handleArchive}
         onRestore={handleRestore}
@@ -785,28 +931,39 @@ export function ProductsPage(): React.ReactElement {
 
       {/* Plan 088: pagination controls */}
       {data && data.total > data.items.length && (
-        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem', alignItems: 'center' }}>
+        <div className="cm-pagination">
           <button
+            type="button"
             onClick={() => setFilterParam('page', String(page - 1))}
             disabled={page <= 1}
-            style={{ padding: '0.25rem 0.75rem' }}
+            aria-label="← Anterior"
           >
-            ← Anterior
+            <Icon name="chevron-left" size={14} />
+            <span>Anterior</span>
           </button>
-          <span style={{ fontSize: '0.85rem' }}>
+          <span className="cm-field__hint">
             Página {page} de {Math.max(1, Math.ceil(data.total / data.limit))}
           </span>
           <button
+            type="button"
             onClick={() => setFilterParam('page', String(page + 1))}
             disabled={pageEnd >= data.total}
-            style={{ padding: '0.25rem 0.75rem' }}
+            aria-label="Siguiente →"
           >
-            Siguiente →
+            <span>Siguiente</span>
+            <Icon name="chevron-right" size={14} />
           </button>
         </div>
       )}
 
-      <ProductInspector selected={selected} onEdit={setEditing} onClose={() => setSelected(null)} />
+      <ProductInspector
+        selected={selected}
+        onEdit={(p) => {
+          setSelected(null);
+          setEditing(p);
+        }}
+        onClose={() => setSelected(null)}
+      />
 
       <Suspense fallback={<ProductFormPending />}>
         {editing && (

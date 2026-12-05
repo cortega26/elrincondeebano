@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { ContentManagerClient } from '../../api/client.ts';
+import { Icon } from '../ui/Icon.tsx';
 
 // One-click store sync: validate + commit + push to main (CI deploys to
 // production from there). The server re-runs preflight and schema validations
@@ -117,13 +118,18 @@ function useSyncStore(
   const cancelPollRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    void loadDirtyState()
-      .then(setDirty)
-      .catch(() => {
-        // Status is best-effort; the button stays usable and publish reports
-        // the real error.
-      });
+    const refresh = (): void => {
+      void loadDirtyState()
+        .then(setDirty)
+        .catch(() => {
+          // Status is best-effort; the button stays usable and publish reports
+          // the real error.
+        });
+    };
+    refresh();
+    window.addEventListener('cm-catalog-changed', refresh);
     return () => {
+      window.removeEventListener('cm-catalog-changed', refresh);
       cancelPollRef.current?.();
     };
   }, []);
@@ -204,16 +210,15 @@ export function SyncStoreButton({
   const { dirty, running, progress, sync } = useSyncStore(setFeedback, setOpError);
 
   let label = 'Sincronizar tienda';
-  let background = '#2e7d32';
-  let color = '#fff';
-  let cursor = 'pointer';
+  let buttonClass = 'btn--primary';
+  let iconName: 'send' | 'check' | 'refresh' = 'send';
   if (running) {
     label = progress === null ? 'Sincronizando…' : `Sincronizando… ${progress}%`;
-    cursor = 'wait';
+    iconName = 'refresh';
   } else if (dirty !== null && !dirty.dirty) {
-    label = 'Tienda al día ✓';
-    background = '#e8f5e9';
-    color = '#2e7d32';
+    label = 'Tienda al día';
+    buttonClass = 'cm-stock-toggle--in';
+    iconName = 'check';
   } else if (dirty !== null) {
     label = `Sincronizar tienda (${dirty.changedPaths})`;
   }
@@ -221,28 +226,21 @@ export function SyncStoreButton({
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
       <button
+        type="button"
+        className={buttonClass}
         onClick={() => void sync()}
         disabled={running}
         aria-label="Sincronizar tienda: validar, commit y push"
         title="Valida el catálogo y lo publica (commit + push a main)"
-        style={{
-          padding: '0.4rem 1rem',
-          fontWeight: 700,
-          fontSize: '0.95rem',
-          background,
-          color,
-          border: '1px solid #2e7d32',
-          borderRadius: 'var(--radius)',
-          cursor,
-        }}
       >
-        {label}
+        <Icon name={iconName} size={14} />
+        <span>{label}</span>
       </button>
       {running ? (
         <progress
           value={progress ?? 0}
           max={100}
-          style={{ width: '6rem' }}
+          style={{ width: '5.5rem' }}
           aria-label="Progreso de sincronización"
         />
       ) : null}

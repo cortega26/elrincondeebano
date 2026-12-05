@@ -99,7 +99,7 @@ const productReadSchema = z.object({
     .default('')
     .refine(
       (v) => v === '' || /^assets\/images\/.+\.avif$/i.test(v),
-      'image_avif_path debe ser .avif'
+      'image_avif_path debe estar bajo assets/images/ con extensión .avif'
     ),
   order: z.number().int().default(0),
   is_archived: z.boolean().default(false),

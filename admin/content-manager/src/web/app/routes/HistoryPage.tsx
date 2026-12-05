@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { ApiRequestError, ContentManagerClient } from '../../api/client.ts';
 import { useFeedback } from '../hooks/useFeedback.ts';
 import { useResource } from '../hooks/useResource.ts';
+import { Badge } from '../ui/Badge.tsx';
+import { EmptyState } from '../ui/EmptyState.tsx';
+import { TableSkeleton } from '../ui/Skeleton.tsx';
 
 const client = new ContentManagerClient();
 
@@ -217,120 +220,116 @@ export function HistoryPage(): React.ReactElement {
 
   return (
     <main role="main" aria-label="Cambios y recuperación">
-      <h1>Cambios y recuperación</h1>
+      <div className="cm-page-header">
+        <div className="cm-page-header__title">
+          <h1>Cambios y recuperación</h1>
+          <span className="cm-page-header__subtitle">
+            Change sets pendientes, copias de respaldo e historial de modificaciones del catálogo
+          </span>
+        </div>
+      </div>
 
       {alertMessage && (
-        <p role="alert" style={{ color: '#c62828' }}>
-          {alertMessage}
-        </p>
+        <div className="cm-feedback cm-feedback--error" role="alert">
+          <span>{alertMessage}</span>
+        </div>
       )}
       {statusMessage && (
-        <p role="status" style={{ color: '#2e7d32' }}>
-          {statusMessage}
-        </p>
+        <div className="cm-feedback cm-feedback--success" role="status">
+          <span>{statusMessage}</span>
+        </div>
       )}
-      {loading && <p>Cargando…</p>}
+      {loading && <TableSkeleton rows={5} label="Cargando…" />}
 
-      <section aria-label="Change sets pendientes" style={{ marginBottom: '1.5rem' }}>
-        <h2>Change sets pendientes ({pending.length})</h2>
-        {pending.length === 0 && <p style={{ color: '#6c757d' }}>No hay change sets pendientes.</p>}
+      <section aria-label="Change sets pendientes" className="cm-section">
+        <div className="cm-card__header">
+          <h2>Change sets pendientes ({pending.length})</h2>
+        </div>
+        {pending.length === 0 && <p className="cm-field__hint">No hay change sets pendientes.</p>}
         {pending.length > 0 && (
-          <table
-            aria-label="Change sets pendientes"
-            style={{ width: '100%', borderCollapse: 'collapse' }}
-          >
-            <thead>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Id</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Estado</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Operaciones</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pending.map((cs) => (
-                <tr key={cs.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    <code>{cs.id}</code>
-                  </td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>{cs.status}</td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    {cs.product_ops
-                      .map((op) => `${ACTION_LABEL[op.action] ?? op.action}`)
-                      .join(', ') || '—'}
-                  </td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    {cs.status === 'draft' && (
-                      <button onClick={() => void handleValidate(cs.id)} disabled={busy}>
-                        Validar
-                      </button>
-                    )}{' '}
-                    {cs.status === 'validated' && (
-                      <button onClick={() => handleApply(cs.id)} disabled={busy}>
-                        Aplicar
-                      </button>
-                    )}{' '}
-                    <button onClick={() => handleDiscard(cs.id)} disabled={busy}>
-                      Descartar
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section aria-label="Backups" style={{ marginBottom: '1.5rem' }}>
-        <h2>Backups ({backups.length})</h2>
-        {backups.length === 0 && <p style={{ color: '#6c757d' }}>No hay backups.</p>}
-        {backups.length > 0 && (
-          <>
-            <table aria-label="Backups" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <div className="cm-table-wrap">
+            <table className="cm-table" aria-label="Change sets pendientes">
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Id</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Clase</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Archivos</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Protección</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Acciones</th>
+                  <th>Id</th>
+                  <th>Estado</th>
+                  <th>Operaciones</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {backups.map((b) => (
-                  <tr key={b.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                    <td style={{ padding: '0.25rem 0.5rem' }}>
-                      <code>{b.id}</code>
-                      {b.cleanup_warning && (
-                        <div style={{ fontSize: '0.8rem', color: '#e65100' }}>
-                          {b.cleanup_warning}
-                        </div>
-                      )}
+                {pending.map((cs) => (
+                  <tr key={cs.id}>
+                    <td>
+                      <code>{cs.id}</code>
                     </td>
-                    <td style={{ padding: '0.25rem 0.5rem' }}>{b.backup_class ?? '—'}</td>
-                    <td style={{ padding: '0.25rem 0.5rem' }}>
-                      {b.files
-                        .map((f) => `${f.name} (${Math.round(f.size / 1024)} KB)`)
+                    <td>
+                      <Badge tone={cs.status === 'validated' ? 'success' : 'warning'}>
+                        {cs.status}
+                      </Badge>
+                    </td>
+                    <td>
+                      {cs.product_ops
+                        .map((op) => `${ACTION_LABEL[op.action] ?? op.action}`)
                         .join(', ') || '—'}
                     </td>
-                    <td style={{ padding: '0.25rem 0.5rem' }}>{b.protected_reason ?? '—'}</td>
-                    <td style={{ padding: '0.25rem 0.5rem' }}>
-                      <button onClick={() => setRestoreTarget(b)} disabled={busy}>
-                        Restaurar…
-                      </button>
+                    <td>
+                      <div className="cm-row-actions">
+                        {cs.status === 'draft' && (
+                          <button
+                            type="button"
+                            className="btn--sm btn--primary"
+                            onClick={() => void handleValidate(cs.id)}
+                            disabled={busy}
+                          >
+                            Validar
+                          </button>
+                        )}
+                        {cs.status === 'validated' && (
+                          <button
+                            type="button"
+                            className="btn--sm btn--primary"
+                            onClick={() => handleApply(cs.id)}
+                            disabled={busy}
+                          >
+                            Aplicar
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn--sm btn--ghost"
+                          onClick={() => handleDiscard(cs.id)}
+                          disabled={busy}
+                        >
+                          Descartar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </section>
+
+      <section aria-label="Backups" className="cm-section">
+        <div className="cm-card__header">
+          <h2>Backups ({backups.length})</h2>
+          {backups.length > 0 && (
             <div
-              style={{ marginTop: '0.5rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}
+              style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}
             >
-              <button onClick={() => void loadPrunePreview()} disabled={busy}>
+              <button
+                type="button"
+                className="btn--sm"
+                onClick={() => void loadPrunePreview()}
+                disabled={busy}
+              >
                 Previsualizar limpieza
               </button>
               {prunePreview.length > 0 && (
-                <span style={{ fontSize: '0.9rem', color: '#6c757d' }}>
+                <span className="cm-field__hint">
                   {prunePreview.length} elegibles:{' '}
                   {prunePreview
                     .slice(0, 3)
@@ -340,33 +339,88 @@ export function HistoryPage(): React.ReactElement {
                 </span>
               )}
               {prunePreview.length > 0 && (
-                <button onClick={() => void handlePrune()} disabled={busy}>
+                <button
+                  type="button"
+                  className="btn--sm btn--danger"
+                  onClick={() => void handlePrune()}
+                  disabled={busy}
+                >
                   Confirmar limpieza
                 </button>
               )}
             </div>
-          </>
+          )}
+        </div>
+        {backups.length === 0 && <p className="cm-field__hint">No hay backups.</p>}
+        {backups.length > 0 && (
+          <div className="cm-table-wrap">
+            <table className="cm-table" aria-label="Backups">
+              <thead>
+                <tr>
+                  <th>Id</th>
+                  <th>Clase</th>
+                  <th>Archivos</th>
+                  <th>Protección</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {backups.map((b) => (
+                  <tr key={b.id}>
+                    <td>
+                      <code>{b.id}</code>
+                      {b.cleanup_warning && (
+                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-warning)' }}>
+                          {b.cleanup_warning}
+                        </div>
+                      )}
+                    </td>
+                    <td>{b.backup_class ? <Badge tone="neutral">{b.backup_class}</Badge> : '—'}</td>
+                    <td>
+                      {b.files
+                        .map((f) => `${f.name} (${Math.round(f.size / 1024)} KB)`)
+                        .join(', ') || '—'}
+                    </td>
+                    <td>{b.protected_reason ?? '—'}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn--sm"
+                        onClick={() => setRestoreTarget(b)}
+                        disabled={busy}
+                      >
+                        Restaurar…
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
         {restoreTarget && (
           <div
             role="dialog"
             aria-label="Confirmar restauración de backup"
-            style={{
-              border: '1px solid var(--color-border)',
-              padding: '1rem',
-              marginTop: '1rem',
-            }}
+            className="cm-section"
+            style={{ marginTop: '1rem', background: 'var(--color-surface-subtle)' }}
           >
-            <p>
+            <p style={{ marginBottom: '0.75rem' }}>
               Restaurar <strong>{restoreTarget.id}</strong> ({restoreTarget.files.join(', ')}):
               sobrescribirá los archivos canónicos.
             </p>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button onClick={() => void handleRestore()} disabled={busy} autoFocus>
+              <button
+                type="button"
+                className="btn--danger"
+                onClick={() => void handleRestore()}
+                disabled={busy}
+                autoFocus
+              >
                 Confirmar restauración
               </button>
-              <button onClick={() => setRestoreTarget(null)} disabled={busy}>
+              <button type="button" onClick={() => setRestoreTarget(null)} disabled={busy}>
                 Cancelar
               </button>
             </div>
@@ -374,98 +428,102 @@ export function HistoryPage(): React.ReactElement {
         )}
       </section>
 
-      <section aria-label="Historial" style={{ marginBottom: '1.5rem' }}>
-        <h2>Historial</h2>
-        <p style={{ color: '#6c757d', marginBottom: '1rem' }}>
-          {String(summary.products_with_history ?? 0)} de {String(summary.total_products ?? 0)}{' '}
-          productos con historial
-        </p>
+      <section aria-label="Historial" className="cm-section">
+        <div className="cm-card__header">
+          <h2>Historial</h2>
+          <span className="cm-field__hint">
+            {String(summary.products_with_history ?? 0)} de {String(summary.total_products ?? 0)}{' '}
+            productos con historial
+          </span>
+        </div>
         {entries.length > 0 && (
-          <table
-            aria-label="Historial de cambios"
-            style={{ width: '100%', borderCollapse: 'collapse' }}
-          >
-            <thead>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Producto</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Campo</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Antes → Después</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Fecha</th>
-                <th style={{ textAlign: 'right', padding: '0.25rem 0.5rem' }}>Rev</th>
-                <th style={{ padding: '0.25rem 0.5rem' }}>Acción</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e, i) => (
-                <tr key={i} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>{e.product_name}</td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    <code>{e.field}</code>
-                    {e.change_set_id && (
-                      <div style={{ fontSize: '0.8rem', color: '#6c757d' }}>
-                        <code>{e.change_set_id}</code>
-                        {publishedIds.has(e.change_set_id) && (
-                          <button
-                            onClick={() => handleUndo(e.change_set_id!)}
-                            disabled={busy}
-                            style={{
-                              marginLeft: '0.5rem',
-                              padding: '0.1rem 0.4rem',
-                              fontSize: '0.8rem',
-                            }}
-                          >
-                            Deshacer
-                          </button>
-                        )}
-                        {publishedIds.has(e.change_set_id) && e.source_change_set_id && (
-                          <button
-                            onClick={() => handleRedo(e.change_set_id!)}
-                            disabled={busy}
-                            style={{
-                              marginLeft: '0.5rem',
-                              padding: '0.1rem 0.4rem',
-                              fontSize: '0.8rem',
-                            }}
-                          >
-                            Rehacer
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ padding: '0.25rem 0.5rem', fontSize: '0.85rem' }}>
-                    {e.before !== undefined || e.after !== undefined ? (
-                      <>
-                        <code>{JSON.stringify(e.before)}</code> →{' '}
-                        <code>{JSON.stringify(e.after)}</code>
-                      </>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>{e.timestamp ?? '—'}</td>
-                  <td style={{ padding: '0.25rem 0.5rem', textAlign: 'right' }}>{e.rev ?? '—'}</td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    {e.product_id && e.rev !== undefined && e.before !== undefined && (
-                      <button
-                        onClick={() => {
-                          if (e.product_id && e.rev !== undefined)
-                            void handleRevert(e.product_id, e.rev, e.product_name);
-                        }}
-                        disabled={busy}
-                        style={{ padding: '0.1rem 0.4rem', fontSize: '0.8rem' }}
-                        title={`Restaurar "${e.product_name}" al estado de la rev ${e.rev}`}
-                      >
-                        Revertir
-                      </button>
-                    )}
-                  </td>
+          <div className="cm-table-wrap">
+            <table className="cm-table" aria-label="Historial de cambios">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Campo</th>
+                  <th>Antes → Después</th>
+                  <th>Fecha</th>
+                  <th className="is-num">Rev</th>
+                  <th>Acción</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {entries.map((e, i) => (
+                  <tr key={i}>
+                    <td>{e.product_name}</td>
+                    <td>
+                      <code>{e.field}</code>
+                      {e.change_set_id && (
+                        <div className="cm-field__hint" style={{ marginTop: '0.2rem' }}>
+                          <code>{e.change_set_id}</code>
+                          {publishedIds.has(e.change_set_id) && (
+                            <button
+                              type="button"
+                              className="btn--sm btn--ghost"
+                              onClick={() => handleUndo(e.change_set_id!)}
+                              disabled={busy}
+                              style={{ marginLeft: '0.35rem' }}
+                            >
+                              Deshacer
+                            </button>
+                          )}
+                          {publishedIds.has(e.change_set_id) && e.source_change_set_id && (
+                            <button
+                              type="button"
+                              className="btn--sm btn--ghost"
+                              onClick={() => handleRedo(e.change_set_id!)}
+                              disabled={busy}
+                              style={{ marginLeft: '0.25rem' }}
+                            >
+                              Rehacer
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ fontSize: 'var(--text-xs)' }}>
+                      {e.before !== undefined || e.after !== undefined ? (
+                        <>
+                          <code>{JSON.stringify(e.before)}</code> →{' '}
+                          <code>{JSON.stringify(e.after)}</code>
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>{e.timestamp ?? '—'}</td>
+                    <td className="is-num">{e.rev ?? '—'}</td>
+                    <td>
+                      {e.product_id && e.rev !== undefined && e.before !== undefined && (
+                        <button
+                          type="button"
+                          className="btn--sm"
+                          onClick={() => {
+                            if (e.product_id && e.rev !== undefined)
+                              void handleRevert(e.product_id, e.rev, e.product_name);
+                          }}
+                          disabled={busy}
+                          title={`Restaurar "${e.product_name}" al estado de la rev ${e.rev}`}
+                        >
+                          Revertir
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-        {!loading && entries.length === 0 && <p>No hay entradas de historial.</p>}
+        {!loading && entries.length === 0 && (
+          <EmptyState
+            icon="history"
+            title="No hay entradas de historial."
+            description="Los cambios que guardes en el catálogo aparecerán aquí con opción de revertir."
+          />
+        )}
       </section>
     </main>
   );

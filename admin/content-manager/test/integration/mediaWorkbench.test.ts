@@ -892,3 +892,65 @@ test('category OG jobs invoke the Node tool, not the retired Python module (plan
   expect(result.output_kind).toBe('canonical');
   expect(result.error ?? '').not.toMatch(/ENOENT|No module named|python3/i);
 });
+
+test('AVIF upload -> avif intent -> run -> wait succeeded -> apply promotes canonical .avif', async () => {
+  const dir = createTempDir();
+  setup(dir);
+  try {
+    const app = createApp({ repoRoot: dir, enableWrites: true, logger: false });
+    const ch = credHeaders(app);
+    const avifBuf = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: { r: 40, g: 120, b: 90 } },
+    })
+      .avif({ quality: 50 })
+      .toBuffer();
+
+    const upRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/media/upload',
+      headers: ch,
+      payload: {
+        data: avifBuf.toString('base64'),
+        targetPath: 'assets/images/web/crazy-glue.avif',
+        content_type: 'image/avif',
+      },
+    });
+    expect(upRes.statusCode).toBe(201);
+    const { staged_file } = upRes.json<{ staged_file: string }>();
+
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/media/intents',
+      headers: ch,
+      payload: {
+        type: 'avif',
+        staged_file,
+        target_path: 'assets/images/web/crazy-glue.avif',
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const intent = createRes.json<{ id: string }>();
+
+    const runRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/media/intents/${intent.id}/run`,
+      headers: ch,
+    });
+    expect(runRes.statusCode).toBe(200);
+
+    const finished = await waitForIntent(app, intent.id);
+    expect(finished.status).toBe('succeeded');
+
+    const applyRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/media/intents/${intent.id}/apply`,
+      headers: ch,
+    });
+    expect(applyRes.statusCode).toBe(200);
+    expect(existsSync(resolve(dir, 'assets/images/web/crazy-glue.avif'))).toBe(true);
+
+    await app.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

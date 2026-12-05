@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { ContentManagerClient } from '../../api/client.ts';
 import { DIAGNOSTIC_STATUS_LABEL } from '../components/statusLabels.ts';
+import { Badge, type BadgeTone } from '../ui/Badge.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import { TableSkeleton } from '../ui/Skeleton.tsx';
 
 const client = new ContentManagerClient();
 
@@ -20,6 +22,12 @@ interface DoctorReport {
   summary: { ok: number; warn: number; error: number };
   recoveryNeeded: boolean;
 }
+
+const STATUS_TONE: Record<DiagnosticCheck['status'], BadgeTone> = {
+  ok: 'success',
+  warn: 'warning',
+  error: 'danger',
+};
 
 export function DiagnosticsPage(): React.ReactElement {
   const [report, setReport] = useState<DoctorReport | null>(null);
@@ -58,86 +66,117 @@ export function DiagnosticsPage(): React.ReactElement {
 
   return (
     <main role="main" aria-label="Diagnóstico">
-      <nav
-        aria-label="Navegación principal"
-        style={{ display: 'flex', gap: '1rem', marginBottom: '1rem' }}
-      >
-        <Link to="/products">Productos</Link>
-        <Link to="/publish">Publicación</Link>
-        <Link to="/diagnostics" aria-current="page">
-          Diagnóstico
-        </Link>
-      </nav>
-
-      <h1>Diagnóstico del Content Manager</h1>
+      <div className="cm-page-header">
+        <div className="cm-page-header__title">
+          <h1>Diagnóstico del Content Manager</h1>
+          {report && (
+            <span className="cm-page-header__subtitle">
+              Repo: {report.repoRoot} · Node {report.nodeVersion}
+            </span>
+          )}
+        </div>
+        <div className="cm-page-header__actions">
+          <button type="button" onClick={() => void load()} disabled={loading}>
+            <Icon name="refresh" size={14} />
+            <span>Actualizar</span>
+          </button>
+          {report && (
+            <button type="button" className="btn--primary" onClick={downloadReport}>
+              <Icon name="download" size={14} />
+              <span>Descargar informe</span>
+            </button>
+          )}
+        </div>
+      </div>
 
       {error && (
-        <p role="alert" style={{ color: '#c62828' }}>
-          {error}
-        </p>
+        <div className="cm-feedback cm-feedback--error" role="alert">
+          <span className="cm-feedback__content">
+            <Icon name="alert-triangle" size={15} />
+            <span>{error}</span>
+          </span>
+        </div>
       )}
+
+      {loading && !report && <TableSkeleton rows={5} label="Cargando…" />}
 
       {report && (
         <>
-          <p>
-            <strong>Resumen:</strong> {report.summary.ok} ok, {report.summary.warn} advertencias,{' '}
-            {report.summary.error} errores
-            {report.recoveryNeeded && ' — recuperación pendiente'}
-            <span style={{ color: '#6c757d', fontSize: '0.85rem' }}>
-              {' '}
-              (repo: {report.repoRoot}, Node {report.nodeVersion})
-            </span>
-          </p>
-          <button onClick={downloadReport} style={{ padding: '0.25rem 0.75rem' }}>
-            Descargar informe
-          </button>
+          <div className="cm-kpi-grid" aria-label="Resumen de diagnóstico">
+            <div className="cm-kpi-card cm-kpi-card--success">
+              <span className="cm-kpi-card__label">Correctos</span>
+              <strong className="cm-kpi-card__value">{report.summary.ok}</strong>
+            </div>
+            <div className={`cm-kpi-card${report.summary.warn > 0 ? ' cm-kpi-card--warning' : ''}`}>
+              <span className="cm-kpi-card__label">Advertencias</span>
+              <strong className="cm-kpi-card__value">{report.summary.warn}</strong>
+            </div>
+            <div className={`cm-kpi-card${report.summary.error > 0 ? ' cm-kpi-card--danger' : ''}`}>
+              <span className="cm-kpi-card__label">Errores</span>
+              <strong className="cm-kpi-card__value">{report.summary.error}</strong>
+            </div>
+            <div className="cm-kpi-card">
+              <span className="cm-kpi-card__label">Recuperación</span>
+              <strong className="cm-kpi-card__value">
+                {report.recoveryNeeded ? 'Pendiente' : 'Limpia'}
+              </strong>
+            </div>
+          </div>
 
-          <ul
-            role="list"
-            aria-label="Chequeos de diagnóstico"
-            style={{ listStyle: 'none', padding: 0 }}
-          >
-            {report.checks.map((check) => (
-              <li
-                key={check.name}
-                style={{
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius)',
-                  padding: '0.5rem 0.75rem',
-                  marginBottom: '0.5rem',
-                }}
-              >
-                <p style={{ margin: 0 }}>
-                  <span
+          <section className="cm-section">
+            <div className="cm-card__header">
+              <h2>Chequeos de salud</h2>
+              <p className="cm-field__hint">
+                <strong>Resumen:</strong> {report.summary.ok} ok, {report.summary.warn}{' '}
+                advertencias, {report.summary.error} errores
+                {report.recoveryNeeded && ' — recuperación pendiente'}
+              </p>
+            </div>
+
+            <ul
+              role="list"
+              aria-label="Chequeos de diagnóstico"
+              style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}
+            >
+              {report.checks.map((check) => (
+                <li
+                  key={check.name}
+                  style={{
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '0.7rem 0.9rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.25rem',
+                  }}
+                >
+                  <div
                     style={{
-                      color:
-                        check.status === 'ok'
-                          ? '#2e7d32'
-                          : check.status === 'warn'
-                            ? '#e65100'
-                            : '#c62828',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      flexWrap: 'wrap',
                     }}
-                    aria-hidden="true"
                   >
-                    {DIAGNOSTIC_STATUS_LABEL[check.status]}{' '}
-                  </span>
-                  <strong>{check.name}:</strong> {check.message}
-                </p>
-                {check.remediation && (
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.9rem', color: '#6c757d' }}>
-                    Remedio: {check.remediation}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p style={{ fontSize: '0.85rem', color: '#6c757d' }}>
-            El informe se redacta antes de salir del servidor: sin rutas absolutas, credenciales ni
-            valores tipo token.
-          </p>
+                    <Badge tone={STATUS_TONE[check.status]}>
+                      {DIAGNOSTIC_STATUS_LABEL[check.status]}
+                    </Badge>
+                    <strong>{check.name}</strong>
+                    <span style={{ color: 'var(--color-muted)' }}>{check.message}</span>
+                  </div>
+                  {check.remediation && (
+                    <p className="cm-field__hint">Remedio: {check.remediation}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="cm-field__hint" style={{ marginTop: '0.85rem' }}>
+              El informe se redacta antes de salir del servidor: sin rutas absolutas, credenciales
+              ni valores tipo token.
+            </p>
+          </section>
         </>
       )}
-      {loading && <p>Cargando…</p>}
     </main>
   );
 }

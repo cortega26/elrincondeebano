@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 // Plan 091: single image component for product media — broken/missing
 // images render a placeholder instead of the browser's broken-image glyph,
@@ -39,6 +39,10 @@ export function ProductImage({
 }): React.ReactElement {
   const [failed, setFailed] = useState(false);
   const normalized = normalizeImagePath(mediaPath);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [normalized]);
 
   if (!normalized || failed) {
     return (

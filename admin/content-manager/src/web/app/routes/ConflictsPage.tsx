@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ContentManagerClient, type ConflictResolveRequest } from '../../api/client.ts';
+import { Badge } from '../ui/Badge.tsx';
+import { EmptyState } from '../ui/EmptyState.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import { TableSkeleton } from '../ui/Skeleton.tsx';
 
 const client = new ContentManagerClient();
 
@@ -184,272 +188,219 @@ export function ConflictsPage(): React.ReactElement {
 
   return (
     <main role="main" aria-label="Conflictos">
-      <h1>Centro de Conflictos</h1>
+      <div className="cm-page-header">
+        <div className="cm-page-header__title">
+          <h1>Centro de Conflictos</h1>
+          <span className="cm-page-header__subtitle">
+            Resuelve colisiones campo por campo entre cambios locales y remotos
+          </span>
+        </div>
+      </div>
 
       {feedback && (
-        <div
-          role="status"
-          aria-live="polite"
-          style={{
-            background: '#e8f5e9',
-            padding: '0.5rem',
-            marginBottom: '0.5rem',
-            borderRadius: 'var(--radius)',
-          }}
-        >
-          {feedback}
+        <div role="status" aria-live="polite" className="cm-feedback cm-feedback--success">
+          <span>{feedback}</span>
           <button
+            type="button"
+            className="cm-feedback__close"
             onClick={() => setFeedback(null)}
-            style={{ marginLeft: '0.5rem', background: 'none', border: 'none', cursor: 'pointer' }}
             aria-label="Cerrar"
           >
-            ×
+            <Icon name="x" size={14} />
           </button>
         </div>
       )}
 
-      {/* Summary cards */}
+      {/* Summary strip */}
       {data && (
-        <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+        <div className="cm-kpi-grid" aria-label="Resumen de conflictos">
           {[
-            { key: 'unresolved', label: 'Sin resolver', color: '#fff3e0' },
-            { key: 'retrying', label: 'Reintentando', color: '#f3e5f5' },
-            { key: 'resolved', label: 'Resueltos', color: '#e8f5e9' },
-            { key: 'failed', label: 'Fallidos', color: '#ffebee' },
+            { key: 'unresolved', label: 'Sin resolver', tone: 'warning' },
+            { key: 'retrying', label: 'Reintentando', tone: 'brand' },
+            { key: 'resolved', label: 'Resueltos', tone: 'success' },
+            { key: 'failed', label: 'Fallidos', tone: 'danger' },
           ].map((s) => (
-            <div
-              key={s.key}
-              style={{
-                background: s.color,
-                padding: '0.75rem 1rem',
-                borderRadius: 'var(--radius)',
-                minWidth: '120px',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>
+            <div key={s.key} className={`cm-kpi-card cm-kpi-card--${s.tone}`}>
+              <span className="cm-kpi-card__label">{s.label}</span>
+              <strong className="cm-kpi-card__value">
                 {data.summary[s.key as keyof ConflictsSummary]}
-              </div>
-              <div style={{ fontSize: '0.8rem' }}>{s.label}</div>
+              </strong>
             </div>
           ))}
         </div>
       )}
 
       {/* Tabs */}
-      <nav
-        aria-label="Filtros de conflictos"
-        style={{ display: 'flex', gap: '0.25rem', marginBottom: '1rem' }}
-      >
+      <nav aria-label="Filtros de conflictos" className="cm-segment-rail">
         {tabs.map((t) => (
           <button
+            type="button"
             key={t.key}
+            className={`cm-segment-tab${activeTab === t.key ? ' is-active' : ''}`}
             onClick={() => setTab(t.key)}
-            style={{
-              padding: '0.25rem 0.75rem',
-              background: activeTab === t.key ? 'var(--color-primary, #1976d2)' : 'transparent',
-              color: activeTab === t.key ? 'white' : 'inherit',
-              border: '1px solid var(--color-border, #ccc)',
-              borderRadius: 'var(--radius)',
-              cursor: 'pointer',
-            }}
           >
             {t.label}
           </button>
         ))}
       </nav>
 
-      {loading && <p aria-live="polite">Cargando…</p>}
+      {loading && <TableSkeleton rows={4} label="Cargando…" />}
 
-      {!loading && data && data.conflicts.length === 0 && <p>No hay conflictos.</p>}
+      {!loading && data && data.conflicts.length === 0 && (
+        <EmptyState
+          icon="check"
+          title="No hay conflictos."
+          description="El catálogo local y el servidor están en sintonía sin colisiones pendientes."
+        />
+      )}
 
       {/* Conflict list */}
       {!loading &&
         data &&
         data.conflicts.map((conflict) => (
-          <section
-            key={conflict.id}
-            style={{
-              border: '1px solid var(--color-border, #ccc)',
-              borderRadius: 'var(--radius)',
-              padding: '1rem',
-              marginBottom: '1rem',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                marginBottom: '0.75rem',
-                flexWrap: 'wrap',
-              }}
-            >
-              <strong>{conflict.entity_name ?? conflict.entity_id}</strong>
-              <span
-                style={{
-                  background: '#e3f2fd',
-                  padding: '0.1rem 0.4rem',
-                  borderRadius: '3px',
-                  fontSize: '0.75rem',
-                }}
+          <section key={conflict.id} className="cm-section">
+            <div className="cm-card__header">
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}
               >
-                {conflict.entity_type}
-              </span>
-              {statusBadge(conflict.status)}
-              <span style={{ fontSize: '0.75rem', color: '#6c757d' }}>
-                rev {conflict.base_revision}
-              </span>
-              <span style={{ fontSize: '0.75rem', color: '#6c757d' }}>
+                <strong>{conflict.entity_name ?? conflict.entity_id}</strong>
+                <Badge tone="info">{conflict.entity_type}</Badge>
+                {statusBadge(conflict.status)}
+              </div>
+              <span className="cm-field__hint">
+                rev {conflict.base_revision} ·{' '}
                 {new Date(conflict.created_at).toLocaleString('es-CL')}
               </span>
             </div>
 
-            {/* Retry count and error */}
             {conflict.retry_count > 0 && (
-              <div style={{ fontSize: '0.8rem', color: '#6c757d', marginBottom: '0.5rem' }}>
+              <div className="cm-field__hint" style={{ marginBottom: '0.5rem' }}>
                 Reintentos: {conflict.retry_count}
                 {conflict.last_error && (
-                  <div style={{ color: '#c62828', marginTop: '0.25rem' }}>
+                  <div className="cm-field__error" style={{ marginTop: '0.2rem' }}>
                     Último error: {conflict.last_error}
                   </div>
                 )}
               </div>
             )}
 
-            {/* Field conflicts table */}
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-              <thead>
-                <tr style={{ borderBottom: '2px solid var(--color-border, #ccc)' }}>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Campo</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Base</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Local</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Servidor</th>
-                  <th style={{ textAlign: 'center', padding: '0.25rem 0.5rem' }}>Resolución</th>
-                </tr>
-              </thead>
-              <tbody>
-                {conflict.fields.map((fc) => {
-                  const fr = getFieldResolution(conflict.id, fc.field);
-                  const isResolved = fc.resolution !== 'unresolved';
-                  return (
-                    <tr
-                      key={fc.field}
-                      style={{
-                        borderBottom: '1px solid #eee',
-                        background: isResolved ? '#f9fbe7' : 'transparent',
-                      }}
-                    >
-                      <td style={{ padding: '0.25rem 0.5rem', fontWeight: 'bold' }}>{fc.field}</td>
-                      <td
+            <div className="cm-table-wrap">
+              <table className="cm-table">
+                <thead>
+                  <tr>
+                    <th>Campo</th>
+                    <th>Base</th>
+                    <th>Local</th>
+                    <th>Servidor</th>
+                    <th style={{ textAlign: 'center' }}>Resolución</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {conflict.fields.map((fc) => {
+                    const fr = getFieldResolution(conflict.id, fc.field);
+                    const isResolved = fc.resolution !== 'unresolved';
+                    return (
+                      <tr
+                        key={fc.field}
                         style={{
-                          padding: '0.25rem 0.5rem',
-                          maxWidth: '200px',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
+                          background: isResolved ? 'var(--color-success-bg)' : undefined,
                         }}
                       >
-                        <code>{JSON.stringify(fc.base_value)}</code>
-                      </td>
-                      <td
-                        style={{
-                          padding: '0.25rem 0.5rem',
-                          maxWidth: '200px',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        <code>{JSON.stringify(fc.local_value)}</code>
-                      </td>
-                      <td
-                        style={{
-                          padding: '0.25rem 0.5rem',
-                          maxWidth: '200px',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        <code>{JSON.stringify(fc.server_value)}</code>
-                      </td>
-                      <td style={{ padding: '0.25rem 0.5rem', textAlign: 'center' }}>
-                        {isResolved ? (
-                          <span
-                            style={{
-                              background: '#c8e6c9',
-                              padding: '0.1rem 0.3rem',
-                              borderRadius: '3px',
-                              fontSize: '0.75rem',
-                            }}
-                          >
-                            {fc.resolution}
-                            {fc.manual_value !== undefined
-                              ? `: ${JSON.stringify(fc.manual_value)}`
-                              : ''}
-                          </span>
-                        ) : conflict.status !== 'resolved' ? (
-                          <div
-                            style={{
-                              display: 'flex',
-                              gap: '0.25rem',
-                              alignItems: 'center',
-                              flexWrap: 'wrap',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <select
-                              value={fr.resolution}
-                              onChange={(e) =>
-                                setFieldResolution(conflict.id, fc.field, {
-                                  ...fr,
-                                  resolution: e.target.value,
-                                })
-                              }
-                              style={{ padding: '0.15rem', fontSize: '0.8rem' }}
-                              aria-label={`Resolución para ${fc.field}`}
-                            >
-                              <option value="">—</option>
-                              <option value="local">Usar local</option>
-                              <option value="server">Usar servidor</option>
-                              <option value="manual">Manual</option>
-                            </select>
-                            {fr.resolution === 'manual' && (
-                              <input
-                                type="text"
-                                value={fr.manualValue}
+                        <td style={{ fontWeight: 600 }}>{fc.field}</td>
+                        <td
+                          style={{
+                            maxWidth: '180px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <code>{JSON.stringify(fc.base_value)}</code>
+                        </td>
+                        <td
+                          style={{
+                            maxWidth: '180px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <code>{JSON.stringify(fc.local_value)}</code>
+                        </td>
+                        <td
+                          style={{
+                            maxWidth: '180px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <code>{JSON.stringify(fc.server_value)}</code>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          {isResolved ? (
+                            <Badge tone="success">
+                              {fc.resolution}
+                              {fc.manual_value !== undefined
+                                ? `: ${JSON.stringify(fc.manual_value)}`
+                                : ''}
+                            </Badge>
+                          ) : conflict.status !== 'resolved' ? (
+                            <div className="cm-row-actions" style={{ justifyContent: 'center' }}>
+                              <select
+                                value={fr.resolution}
                                 onChange={(e) =>
                                   setFieldResolution(conflict.id, fc.field, {
                                     ...fr,
-                                    manualValue: e.target.value,
+                                    resolution: e.target.value,
                                   })
                                 }
-                                placeholder="Valor manual"
-                                style={{ padding: '0.15rem', fontSize: '0.8rem', width: '80px' }}
-                              />
-                            )}
-                            <button
-                              onClick={() => {
-                                void handleResolveField(conflict.id, fc.field);
-                              }}
-                              style={{ padding: '0.1rem 0.4rem', fontSize: '0.75rem' }}
-                            >
-                              Resolver
-                            </button>
-                          </div>
-                        ) : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                                style={{ minHeight: '28px' }}
+                                aria-label={`Resolución para ${fc.field}`}
+                              >
+                                <option value="">—</option>
+                                <option value="local">Usar local</option>
+                                <option value="server">Usar servidor</option>
+                                <option value="manual">Manual</option>
+                              </select>
+                              {fr.resolution === 'manual' && (
+                                <input
+                                  type="text"
+                                  value={fr.manualValue}
+                                  onChange={(e) =>
+                                    setFieldResolution(conflict.id, fc.field, {
+                                      ...fr,
+                                      manualValue: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Valor manual"
+                                  style={{ width: '90px', minHeight: '28px' }}
+                                />
+                              )}
+                              <button
+                                type="button"
+                                className="btn--sm btn--primary"
+                                onClick={() => {
+                                  void handleResolveField(conflict.id, fc.field);
+                                }}
+                              >
+                                Resolver
+                              </button>
+                            </div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-            {/* Retry button for failed */}
             {conflict.status === 'failed' && (
               <div style={{ marginTop: '0.75rem' }}>
                 <button
+                  type="button"
+                  className="btn--sm"
                   onClick={() => {
                     void handleRetry(conflict.id);
                   }}
@@ -459,28 +410,27 @@ export function ConflictsPage(): React.ReactElement {
               </div>
             )}
 
-            {/* Resolution audit trail */}
             {conflict.resolution_audit.length > 0 && (
-              <details style={{ marginTop: '0.75rem', fontSize: '0.8rem' }}>
-                <summary>Historial de resoluciones ({conflict.resolution_audit.length})</summary>
-                <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '0.5rem' }}>
+              <details style={{ marginTop: '0.85rem' }}>
+                <summary className="cm-field__hint" style={{ cursor: 'pointer', fontWeight: 600 }}>
+                  Historial de resoluciones ({conflict.resolution_audit.length})
+                </summary>
+                <table className="cm-table" style={{ marginTop: '0.5rem' }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid #eee' }}>
-                      <th style={{ textAlign: 'left', padding: '0.15rem 0.5rem' }}>Timestamp</th>
-                      <th style={{ textAlign: 'left', padding: '0.15rem 0.5rem' }}>Campo</th>
-                      <th style={{ textAlign: 'left', padding: '0.15rem 0.5rem' }}>De</th>
-                      <th style={{ textAlign: 'left', padding: '0.15rem 0.5rem' }}>A</th>
+                    <tr>
+                      <th>Timestamp</th>
+                      <th>Campo</th>
+                      <th>De</th>
+                      <th>A</th>
                     </tr>
                   </thead>
                   <tbody>
                     {conflict.resolution_audit.map((entry, i) => (
-                      <tr key={i} style={{ borderBottom: '1px solid #f5f5f5' }}>
-                        <td style={{ padding: '0.15rem 0.5rem' }}>
-                          {new Date(entry.timestamp).toLocaleString('es-CL')}
-                        </td>
-                        <td style={{ padding: '0.15rem 0.5rem' }}>{entry.field}</td>
-                        <td style={{ padding: '0.15rem 0.5rem' }}>{entry.from}</td>
-                        <td style={{ padding: '0.15rem 0.5rem' }}>{entry.to}</td>
+                      <tr key={i}>
+                        <td>{new Date(entry.timestamp).toLocaleString('es-CL')}</td>
+                        <td>{entry.field}</td>
+                        <td>{entry.from}</td>
+                        <td>{entry.to}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -5,12 +5,21 @@ import {
   Outlet,
   NavLink,
 } from 'react-router-dom';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { RecoveryBanner } from './components/RecoveryBanner.tsx';
 import { ProductsPage } from './routes/ProductsPage.tsx';
 import { RouteErrorPage } from './RouteErrorPage.tsx';
 import { CredentialPrompt } from './CredentialPrompt.tsx';
-import { loadPreferences, applyPreferences } from './preferences.ts';
+import { SyncStoreButton } from './components/SyncStoreButton.tsx';
+import { Feedback } from './components/Feedback.tsx';
+import { CommandPalette } from './components/CommandPalette.tsx';
+import { Icon, type IconName } from './ui/Icon.tsx';
+import {
+  loadPreferences,
+  savePreferences,
+  applyPreferences,
+  resolvedTheme,
+} from './preferences.ts';
 
 // Plan 241: solo ProductsPage viaja en el chunk inicial (index + /products);
 // el resto de las rutas se descargan por demanda (React.lazy + Suspense).
@@ -49,8 +58,6 @@ const CommsPage = lazy(() =>
   import('./routes/CommsPage.tsx').then((m) => ({ default: m.CommsPage }))
 );
 
-// Plan 241: aviso mínimo y accesible mientras se descarga el chunk de la
-// ruta; se muestra dentro del Layout, así la navegación sigue disponible.
 function RoutePending(): React.ReactElement {
   return (
     <div className="route-loading" role="status">
@@ -69,14 +76,8 @@ const router = createBrowserRouter([
     element: <Layout />,
     errorElement: <RouteErrorPage />,
     children: [
-      {
-        index: true,
-        element: <ProductsPage />,
-      },
-      {
-        path: 'products',
-        element: <ProductsPage />,
-      },
+      { index: true, element: <ProductsPage /> },
+      { path: 'products', element: <ProductsPage /> },
       { path: 'categories', element: routePage(<CategoriesPage />) },
       { path: 'media', element: routePage(<MediaPage />) },
       { path: 'history', element: routePage(<HistoryPage />) },
@@ -93,8 +94,6 @@ const router = createBrowserRouter([
   },
 ]);
 
-// Navigation-only shortcuts (plan 061 step 4): 'g' then a key, or '?' for
-// help. No destructive action is bound to a key.
 const GOTO_MAP: Record<string, string> = {
   p: '/products',
   c: '/categories',
@@ -110,89 +109,128 @@ const GOTO_MAP: Record<string, string> = {
   '?': '/help',
 };
 
-// Plan 093: one persistent top navigation — previously every page shipped
-// its own partial nav subset (ProductsPage had none).
-const NAV_ITEMS: Array<{ to: string; label: string }> = [
-  { to: '/products', label: 'Productos' },
-  { to: '/categories', label: 'Categorías' },
-  { to: '/bundles', label: 'Vitrina' },
-  { to: '/media', label: 'Medios' },
-  { to: '/import', label: 'Importar' },
-  { to: '/conflicts', label: 'Conflictos' },
-  { to: '/history', label: 'Cambios y recuperación' },
-  { to: '/publish', label: 'Publicación' },
-  { to: '/comms', label: 'Mensajes' },
-  { to: '/diagnostics', label: 'Diagnósticos' },
-  { to: '/settings', label: 'Ajustes' },
-  { to: '/help', label: 'Ayuda' },
+interface NavGroup {
+  label: string;
+  items: Array<{ to: string; label: string; icon: IconName; kbd: string }>;
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Catálogo',
+    items: [
+      { to: '/products', label: 'Productos', icon: 'package', kbd: 'g p' },
+      { to: '/categories', label: 'Categorías', icon: 'layers', kbd: 'g c' },
+      { to: '/bundles', label: 'Vitrina', icon: 'sparkles', kbd: 'g b' },
+      { to: '/media', label: 'Medios', icon: 'image', kbd: 'g m' },
+    ],
+  },
+  {
+    label: 'Operación',
+    items: [
+      { to: '/publish', label: 'Publicación', icon: 'send', kbd: 'g u' },
+      { to: '/import', label: 'Importar', icon: 'upload', kbd: 'g i' },
+      { to: '/comms', label: 'Mensajes', icon: 'message', kbd: 'g w' },
+    ],
+  },
+  {
+    label: 'Sistema',
+    items: [
+      { to: '/history', label: 'Cambios y recuperación', icon: 'history', kbd: 'g h' },
+      { to: '/conflicts', label: 'Conflictos', icon: 'alert-triangle', kbd: 'g f' },
+      { to: '/diagnostics', label: 'Diagnósticos', icon: 'activity', kbd: 'g d' },
+      { to: '/settings', label: 'Ajustes', icon: 'settings', kbd: 'g s' },
+      { to: '/help', label: 'Ayuda', icon: 'help', kbd: '?' },
+    ],
+  },
 ];
 
-function ShortcutLayer(): null {
+function isTypingTarget(target: HTMLElement | null): boolean {
+  return (
+    target?.tagName === 'INPUT' ||
+    target?.tagName === 'TEXTAREA' ||
+    target?.tagName === 'SELECT' ||
+    Boolean(target?.isContentEditable)
+  );
+}
+
+function handleCtrlShortcut(
+  event: KeyboardEvent,
+  navigate: ReturnType<typeof useNavigate>,
+  onOpenPalette: () => void
+): boolean {
+  const key = event.key.toLowerCase();
+  if (key === 'k' && (event.ctrlKey || event.metaKey) && !event.altKey) {
+    event.preventDefault();
+    onOpenPalette();
+    return true;
+  }
+  if (!event.ctrlKey || event.altKey || event.metaKey) return false;
+  switch (key) {
+    case 'n':
+      event.preventDefault();
+      navigate('/products?new=1');
+      return true;
+    case 'e':
+      event.preventDefault();
+      window.dispatchEvent(new CustomEvent('cm-edit-selected'));
+      return true;
+    case 'd':
+      event.preventDefault();
+      window.dispatchEvent(new CustomEvent('cm-duplicate-selected'));
+      return true;
+    case 'f':
+      event.preventDefault();
+      window.dispatchEvent(new CustomEvent('cm-focus-search'));
+      return true;
+    case 'p':
+      if (event.shiftKey) {
+        event.preventDefault();
+        navigate('/publish');
+        return true;
+      }
+      return false;
+    case 'c':
+      if (event.shiftKey) {
+        event.preventDefault();
+        navigate('/publish?commit=1');
+        return true;
+      }
+      return false;
+    default:
+      return false;
+  }
+}
+
+function ShortcutLayer({ onOpenPalette }: { onOpenPalette: () => void }): null {
   const navigate = useNavigate();
   useEffect(() => {
     let gPressed = false;
     const onKeyDown = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-      const typing =
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT' ||
-        target?.isContentEditable;
-      if (typing) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.altKey) {
+        event.preventDefault();
+        onOpenPalette();
+        return;
+      }
+      if (isTypingTarget(event.target as HTMLElement | null)) {
         gPressed = false;
         return;
       }
-
       if (event.key === '?') {
         navigate('/help');
         return;
       }
-      // Plan 097: CRUD shortcuts (guarded against typing contexts above).
-      if (event.ctrlKey && !event.altKey && !event.metaKey) {
-        switch (event.key.toLowerCase()) {
-          case 'n':
-            event.preventDefault();
-            navigate('/products?new=1');
-            return;
-          case 'e':
-            event.preventDefault();
-            window.dispatchEvent(new CustomEvent('cm-edit-selected'));
-            return;
-          case 'd':
-            event.preventDefault();
-            window.dispatchEvent(new CustomEvent('cm-duplicate-selected'));
-            return;
-          case 'f':
-            event.preventDefault();
-            window.dispatchEvent(new CustomEvent('cm-focus-search'));
-            return;
-          case 'p':
-            if (event.shiftKey) {
-              event.preventDefault();
-              navigate('/publish');
-              return;
-            }
-            break;
-          case 'c':
-            if (event.shiftKey) {
-              event.preventDefault();
-              navigate('/publish?commit=1');
-              return;
-            }
-            break;
-        }
-      }
+      if (handleCtrlShortcut(event, navigate, onOpenPalette)) return;
       if (event.key === 'Delete' || event.key === 'Del') {
-        // Archive the selected product (never purge via a key).
         window.dispatchEvent(new CustomEvent('cm-archive-selected'));
         return;
       }
-      if (event.key.toLowerCase() === 'g') {
+      const lower = event.key.toLowerCase();
+      if (lower === 'g') {
         gPressed = true;
         return;
       }
-      if (gPressed && event.key.toLowerCase() in GOTO_MAP) {
-        navigate(GOTO_MAP[event.key.toLowerCase()]);
+      if (gPressed && lower in GOTO_MAP) {
+        navigate(GOTO_MAP[lower]);
         gPressed = false;
         return;
       }
@@ -200,26 +238,169 @@ function ShortcutLayer(): null {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navigate]);
+  }, [navigate, onOpenPalette]);
   return null;
 }
 
-function Layout(): React.ReactElement {
+function BrandMark(): React.ReactElement {
   return (
-    <>
-      <RecoveryBanner />
-      <ShortcutLayer />
-      <nav aria-label="Navegación principal">
-        {NAV_ITEMS.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.to === '/products'}>
-            {({ isActive }) => (
-              <span aria-current={isActive ? 'page' : undefined}>{item.label}</span>
+    <div className="cm-sidebar__mark" aria-hidden="true">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.1"
+      >
+        <path d="M13 3.5 16 1.8" strokeLinecap="round" />
+        <path d="M18 7H7v13h11" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M7 13.5h9" strokeLinecap="round" />
+      </svg>
+    </div>
+  );
+}
+
+function Layout(): React.ReactElement {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => resolvedTheme(loadPreferences()));
+
+  const toggleTheme = useCallback(() => {
+    const prefs = loadPreferences();
+    const nextTheme: 'light' | 'dark' = resolvedTheme(prefs) === 'dark' ? 'light' : 'dark';
+    const nextPrefs = { ...prefs, theme: nextTheme };
+    savePreferences(nextPrefs);
+    applyPreferences(nextPrefs);
+    setTheme(nextTheme);
+  }, []);
+
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+
+  return (
+    <div className="cm-shell">
+      <ShortcutLayer onOpenPalette={openPalette} />
+      {sidebarOpen && (
+        <div
+          className="cm-sidebar-scrim"
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <aside className={`cm-sidebar${sidebarOpen ? ' is-open' : ''}`}>
+        <div className="cm-sidebar__brand">
+          <BrandMark />
+          <div style={{ minWidth: 0 }}>
+            <div className="cm-sidebar__brand-name">El Rincón de Ébano</div>
+            <div className="cm-sidebar__brand-sub">Content Manager</div>
+          </div>
+        </div>
+
+        <nav className="cm-nav" aria-label="Navegación principal">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="cm-nav__group">
+              <div className="cm-nav__group-label">{group.label}</div>
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/products'}
+                  onClick={() => setSidebarOpen(false)}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        className="cm-nav__item-left"
+                        aria-current={isActive ? 'page' : undefined}
+                      >
+                        <Icon name={item.icon} size={15} />
+                        <span>{item.label}</span>
+                      </span>
+                      <span className="cm-nav__kbd" aria-hidden="true">
+                        {item.kbd}
+                      </span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="cm-sidebar__footer">
+          <button
+            type="button"
+            className="cm-rail-btn"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
+            <span>{theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="cm-main-column">
+        <RecoveryBanner />
+        <header className="cm-topbar">
+          <div className="cm-topbar__left">
+            <button
+              type="button"
+              className="btn--ghost btn--icon cm-menu-btn"
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-label="Abrir menú de navegación"
+              aria-expanded={sidebarOpen}
+            >
+              <Icon name="menu" size={18} />
+            </button>
+            <button
+              type="button"
+              className="cm-cmd-trigger"
+              onClick={openPalette}
+              aria-label="Abrir búsqueda rápida (Ctrl+K)"
+            >
+              <span className="cm-cmd-trigger__left">
+                <Icon name="search" size={14} />
+                <span>Buscar producto o ir a…</span>
+              </span>
+              <kbd className="cm-kbd">Ctrl+K</kbd>
+            </button>
+          </div>
+          <div className="cm-topbar__right">
+            <SyncStoreButton setFeedback={setSyncFeedback} setOpError={setSyncError} />
+          </div>
+        </header>
+
+        {(syncError || syncFeedback) && (
+          <div className="cm-topbar-feedback">
+            {syncError && (
+              <Feedback kind="error" onDismiss={() => setSyncError(null)}>
+                {syncError}
+              </Feedback>
             )}
-          </NavLink>
-        ))}
-      </nav>
-      <Outlet />
-    </>
+            {syncFeedback && (
+              <Feedback kind="success" onDismiss={() => setSyncFeedback(null)}>
+                {syncFeedback}
+              </Feedback>
+            )}
+          </div>
+        )}
+
+        <div className="cm-content">
+          <Outlet />
+        </div>
+      </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onToggleTheme={toggleTheme}
+        themeLabel={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+      />
+    </div>
   );
 }
 

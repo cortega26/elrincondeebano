@@ -1,10 +1,9 @@
-// Plan 094: table + gallery views extracted from ProductsPage.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PaginatedResponse, ProductResponse } from '../../api/client.ts';
 import { ProductImage } from './ProductImage.tsx';
+import { Badge } from '../ui/Badge.tsx';
+import { Icon } from '../ui/Icon.tsx';
 
-// Plan 095: double-click a numeric cell to edit it inline; Enter saves
-// (rev-guarded PATCH), Escape cancels.
 function InlineNumberCell({
   value,
   onSave,
@@ -16,16 +15,31 @@ function InlineNumberCell({
 }): React.ReactElement {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
+  const cancelledRef = useRef(false);
+
+  function commit(): void {
+    setEditing(false);
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+    const parsed = Number(draft);
+    if (Number.isFinite(parsed) && parsed !== value) {
+      void onSave(parsed);
+    }
+  }
 
   if (!editing) {
     return (
       <span
-        onDoubleClick={() => {
+        className="cm-inline-editable"
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          cancelledRef.current = false;
           setDraft(String(value));
           setEditing(true);
         }}
         title="Doble clic para editar"
-        style={{ cursor: 'text' }}
       >
         {display}
       </span>
@@ -36,20 +50,19 @@ function InlineNumberCell({
       type="number"
       value={draft}
       autoFocus
+      onClick={(e) => e.stopPropagation()}
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {
+        e.stopPropagation();
         if (e.key === 'Enter') {
-          const parsed = Number(draft);
-          if (Number.isFinite(parsed)) {
-            void onSave(parsed);
-          }
-          setEditing(false);
+          commit();
         } else if (e.key === 'Escape') {
+          cancelledRef.current = true;
           setEditing(false);
         }
       }}
-      onBlur={() => setEditing(false)}
-      style={{ width: '90px', padding: '0.1rem 0.25rem', textAlign: 'right' }}
+      onBlur={commit}
+      style={{ width: '92px', textAlign: 'right', minHeight: '28px', padding: '0.15rem 0.35rem' }}
       aria-label="Editar valor"
     />
   );
@@ -57,6 +70,8 @@ function InlineNumberCell({
 
 export function ProductList({
   data,
+  itemsOverride,
+  categoryLabels,
   viewMode,
   sortField,
   sortDir,
@@ -79,6 +94,8 @@ export function ProductList({
   onClearPreview,
 }: {
   data: PaginatedResponse<ProductResponse> | null;
+  itemsOverride?: ProductResponse[];
+  categoryLabels?: ReadonlyMap<string, string>;
   viewMode: 'table' | 'gallery';
   sortField: string;
   sortDir: 'asc' | 'desc';
@@ -105,7 +122,8 @@ export function ProductList({
   ) => Promise<void>;
   onClearPreview: () => void;
 }): React.ReactElement {
-  const sortedItems = [...(data?.items ?? [])].sort((a, b) => {
+  const sourceItems = itemsOverride ?? data?.items ?? [];
+  const sortedItems = [...sourceItems].sort((a, b) => {
     let cmp: number;
     switch (sortField) {
       case 'name':
@@ -127,354 +145,383 @@ export function ProductList({
     }
     return sortDir === 'asc' ? cmp : -cmp;
   });
+
+  const sortMark = (field: string): string =>
+    sortField === field ? (sortDir === 'asc' ? ' (asc)' : ' (desc)') : '';
+
   return (
     <>
-      {viewMode === 'table' && data && data.items.length > 0 && (
-        <table
-          aria-label="Lista de productos"
-          style={{ width: '100%', borderCollapse: 'collapse' }}
-        >
-          <thead>
-            <tr>
-              <th scope="col" style={{ padding: '0.25rem 0.5rem', width: '2rem' }}>
-                <input
-                  type="checkbox"
-                  aria-label="Seleccionar página"
-                  checked={selectedIds.size > 0 && selectedIds.size === sortedItems.length}
-                  onChange={(e) => onSelectPage(e.target.checked)}
-                />
-              </th>
-              <th
-                scope="col"
-                style={{
-                  textAlign: 'left',
-                  padding: '0.25rem 0.5rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                }}
-                aria-sort={
-                  sortField === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-                }
-                onClick={() => onSort('name')}
-              >
-                Nombre{sortField === 'name' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
-              </th>
-              <th scope="col" style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>
-                Descripción
-              </th>
-              <th
-                scope="col"
-                style={{
-                  textAlign: 'left',
-                  padding: '0.25rem 0.5rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                }}
-                aria-sort={
-                  sortField === 'category'
-                    ? sortDir === 'asc'
-                      ? 'ascending'
-                      : 'descending'
-                    : 'none'
-                }
-                onClick={() => onSort('category')}
-              >
-                Cat.{sortField === 'category' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
-              </th>
-              <th
-                scope="col"
-                style={{
-                  textAlign: 'right',
-                  padding: '0.25rem 0.5rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                }}
-                aria-sort={
-                  sortField === 'price' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-                }
-                onClick={() => onSort('price')}
-              >
-                Precio{sortField === 'price' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
-              </th>
-              <th
-                scope="col"
-                style={{
-                  textAlign: 'right',
-                  padding: '0.25rem 0.5rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                }}
-                aria-sort={
-                  sortField === 'discount'
-                    ? sortDir === 'asc'
-                      ? 'ascending'
-                      : 'descending'
-                    : 'none'
-                }
-                onClick={() => onSort('discount')}
-              >
-                Dto.{sortField === 'discount' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
-              </th>
-              <th scope="col" style={{ textAlign: 'center', padding: '0.25rem 0.5rem' }}>
-                Stock
-              </th>
-              <th scope="col" style={{ padding: '0.25rem 0.5rem' }}>
-                Acciones
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {sortedItems.map((product, idx) => (
-              <tr
+      {viewMode === 'table' && sortedItems.length > 0 && (
+        <div className="cm-table-wrap">
+          <table className="cm-table" aria-label="Lista de productos">
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: '2.25rem' }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Seleccionar página"
+                    checked={selectedIds.size > 0 && selectedIds.size === sortedItems.length}
+                    onChange={(e) => onSelectPage(e.target.checked)}
+                  />
+                </th>
+                <th
+                  scope="col"
+                  className="is-sortable"
+                  aria-sort={
+                    sortField === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
+                  }
+                  onClick={() => onSort('name')}
+                >
+                  Nombre{sortMark('name')}
+                </th>
+                <th scope="col">Descripción</th>
+                <th
+                  scope="col"
+                  className="is-sortable"
+                  aria-sort={
+                    sortField === 'category'
+                      ? sortDir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  onClick={() => onSort('category')}
+                >
+                  Categoría{sortMark('category')}
+                </th>
+                <th
+                  scope="col"
+                  className="is-sortable is-num"
+                  aria-sort={
+                    sortField === 'price'
+                      ? sortDir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  onClick={() => onSort('price')}
+                >
+                  Precio{sortMark('price')}
+                </th>
+                <th
+                  scope="col"
+                  className="is-sortable is-num"
+                  aria-sort={
+                    sortField === 'discount'
+                      ? sortDir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  onClick={() => onSort('discount')}
+                >
+                  Dto.{sortMark('discount')}
+                </th>
+                <th scope="col" style={{ textAlign: 'center' }}>
+                  Stock
+                </th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sortedItems.map((product, idx) => {
+                const finalPrice =
+                  product.discounted_price ?? Math.max(0, product.price - (product.discount ?? 0));
+                return (
+                  <tr
+                    key={product.id ?? product.sku ?? product.name}
+                    className={[
+                      selected?.id === product.id ? 'is-selected' : '',
+                      product.is_archived ? 'is-archived' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => {
+                      onSelect(product);
+                      onEdit(null as unknown as ProductResponse);
+                      onClearPreview();
+                    }}
+                    onDoubleClick={() => {
+                      onEdit(product);
+                      onSelect(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        onSelect(product);
+                        onEdit(null as unknown as ProductResponse);
+                        onClearPreview();
+                      }
+                    }}
+                    tabIndex={0}
+                    role="row"
+                    draggable={canReorder}
+                    aria-grabbed="false"
+                    onDragStart={(e) => onDragStart(e, idx)}
+                    onDragOver={onDragOver}
+                    onDrop={(e) => onDrop(e, idx)}
+                  >
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(product.id ?? '')}
+                        onChange={(e) => onToggleSelect(product.id ?? '', e.target.checked)}
+                        aria-label={`Seleccionar ${product.name}`}
+                      />
+                    </td>
+                    <td>
+                      <div className="cm-product-cell">
+                        {product.image_path ? (
+                          <ProductImage
+                            mediaPath={product.image_avif_path || product.image_path}
+                            alt=""
+                            style={{
+                              width: '40px',
+                              height: '40px',
+                              borderRadius: '6px',
+                              flexShrink: 0,
+                            }}
+                          />
+                        ) : (
+                          <span
+                            className="cm-product-thumb cm-product-thumb--empty"
+                            title="Sin imagen"
+                            aria-hidden="true"
+                          >
+                            <Icon name="image-off" size={15} />
+                          </span>
+                        )}
+                        <div className="cm-product-name">
+                          {product.name}
+                          {product.is_archived ? ' (arch.)' : ''}
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="cm-product-desc" title={product.description || ''}>
+                        {product.description || '—'}
+                      </div>
+                    </td>
+                    <td>
+                      {product.category ? (
+                        <Badge tone="neutral">
+                          {categoryLabels?.get(product.category) ?? product.category}
+                        </Badge>
+                      ) : (
+                        <span>—</span>
+                      )}
+                    </td>
+                    <td className="is-num">
+                      <div className="cm-price-stack">
+                        <InlineNumberCell
+                          value={product.price}
+                          display={`$${product.price.toLocaleString('es-CL')}`}
+                          onSave={(v) => onInlineSave(product.id!, product.rev, 'price', v)}
+                        />
+                        {product.discount > 0 && (
+                          <span className="cm-field__hint">
+                            Final ${finalPrice.toLocaleString('es-CL')}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="is-num">
+                      <InlineNumberCell
+                        value={product.discount}
+                        display={product.discount > 0 ? `${product.discount_percentage}%` : '—'}
+                        onSave={(v) => onInlineSave(product.id!, product.rev, 'discount', v)}
+                      />
+                    </td>
+                    <td style={{ textAlign: 'center' }}>
+                      <button
+                        type="button"
+                        className={`cm-stock-toggle ${
+                          product.stock ? 'cm-stock-toggle--in' : 'cm-stock-toggle--out'
+                        }`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onInlineSave(product.id!, product.rev, 'stock', !product.stock);
+                        }}
+                        title="Clic para cambiar stock"
+                        aria-label={`Cambiar stock de ${product.name}`}
+                      >
+                        <span
+                          className={`cm-status-dot ${
+                            product.stock ? 'cm-status-dot--success' : 'cm-status-dot--danger'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>{product.stock ? 'En stock' : 'Agotado'}</span>
+                      </button>
+                    </td>
+                    <td>
+                      <div className="cm-row-actions">
+                        <button
+                          type="button"
+                          className="btn--sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEdit(product);
+                          }}
+                          aria-label={`Editar ${product.name}`}
+                        >
+                          <Icon name="edit" size={13} />
+                          <span>Editar</span>
+                        </button>
+                        {product.is_archived ? (
+                          <button
+                            type="button"
+                            className="btn--sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onRestore(product.id!, product.rev);
+                            }}
+                            aria-label={`Restaurar ${product.name}`}
+                            title="Restaurar"
+                          >
+                            <Icon name="restore" size={13} />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn--sm btn--ghost"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onArchive(product.id!, product.rev);
+                            }}
+                            aria-label={`Archivar ${product.name}`}
+                            title="Archivar"
+                          >
+                            <Icon name="archive" size={13} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn--sm btn--ghost"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void onDuplicate(product);
+                          }}
+                          aria-label={`Duplicar ${product.name}`}
+                          title="Duplicar"
+                        >
+                          <Icon name="copy" size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn--sm btn--ghost"
+                          style={{ color: 'var(--color-danger)' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (
+                              window.confirm(
+                                `¿Eliminar DEFINITIVAMENTE "${product.name}"? No se puede deshacer.`
+                              )
+                            ) {
+                              void onPurge(product.id!, product.rev);
+                            }
+                          }}
+                          aria-label={`Eliminar definitivamente ${product.name}`}
+                          title="Eliminar definitivamente"
+                        >
+                          <Icon name="trash" size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {viewMode === 'gallery' && sortedItems.length > 0 && (
+        <div className="cm-gallery">
+          {sortedItems.map((product) => {
+            const finalPrice =
+              product.discounted_price ?? Math.max(0, product.price - (product.discount ?? 0));
+            return (
+              <article
                 key={product.id ?? product.sku ?? product.name}
-                style={{
-                  background: product.is_archived
-                    ? '#f5f5f5'
-                    : selected?.id === product.id
-                      ? '#e3f2fd'
-                      : 'transparent',
-                  cursor: 'pointer',
-                }}
+                className={`cm-gallery-card${selected?.id === product.id ? ' is-selected' : ''}`}
                 onClick={() => {
                   onSelect(product);
                   onEdit(null as unknown as ProductResponse);
-                  onClearPreview();
-                }}
-                onDoubleClick={() => {
-                  onEdit(product);
-                  onSelect(null);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     onSelect(product);
                     onEdit(null as unknown as ProductResponse);
-                    onClearPreview();
                   }
                 }}
                 tabIndex={0}
-                role="row"
-                draggable={canReorder}
-                aria-grabbed="false"
-                onDragStart={(e) => onDragStart(e, idx)}
-                onDragOver={onDragOver}
-                onDrop={(e) => onDrop(e, idx)}
+                role="button"
+                aria-label={`${product.name} — $${product.price}`}
               >
-                <td
-                  style={{ padding: '0.25rem 0.5rem', width: '2rem' }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(product.id ?? '')}
-                    onChange={(e) => onToggleSelect(product.id ?? '', e.target.checked)}
-                    aria-label={`Seleccionar ${product.name}`}
-                  />
-                </td>
-                <td style={{ padding: '0.25rem 0.5rem' }}>
-                  {product.name}
-                  {product.is_archived ? ' (arch.)' : ''}
-                </td>
-                <td
-                  style={{
-                    padding: '0.25rem 0.5rem',
-                    maxWidth: '200px',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {product.description || '—'}
-                </td>
-                <td style={{ padding: '0.25rem 0.5rem' }}>{product.category || '—'}</td>
-                <td style={{ padding: '0.25rem 0.5rem', textAlign: 'right' }}>
-                  <InlineNumberCell
-                    value={product.price}
-                    display={`$${product.price.toLocaleString('es-CL')}`}
-                    onSave={(v) => onInlineSave(product.id!, product.rev, 'price', v)}
-                  />
-                </td>
-                <td style={{ padding: '0.25rem 0.5rem', textAlign: 'right' }}>
-                  <InlineNumberCell
-                    value={product.discount}
-                    display={product.discount > 0 ? `${product.discount_percentage}%` : '—'}
-                    onSave={(v) => onInlineSave(product.id!, product.rev, 'discount', v)}
-                  />
-                </td>
-                <td style={{ padding: '0.25rem 0.5rem', textAlign: 'center' }}>
+                <div className="cm-gallery-card__media">
+                  {product.image_path ? (
+                    <ProductImage
+                      mediaPath={product.image_avif_path || product.image_path}
+                      alt={product.name}
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  ) : (
+                    <span
+                      className="cm-field__hint"
+                      style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}
+                    >
+                      <Icon name="image-off" size={16} />
+                      Sin imagen
+                    </span>
+                  )}
+                </div>
+                <div className="cm-gallery-card__body">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.4rem' }}>
+                    <Badge tone="neutral">
+                      {(product.category && categoryLabels?.get(product.category)) ||
+                        product.category ||
+                        'Sin categoría'}
+                    </Badge>
+                    {product.discount > 0 && (
+                      <Badge tone="success">-{product.discount_percentage}%</Badge>
+                    )}
+                  </div>
+                  <h3 className="cm-product-name">{product.name}</h3>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.45rem' }}>
+                    <strong style={{ fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
+                      ${finalPrice.toLocaleString('es-CL')}
+                    </strong>
+                    {product.discount > 0 && (
+                      <span className="cm-price-strike">
+                        ${product.price.toLocaleString('es-CL')}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="cm-gallery-card__footer">
+                  <Badge tone={product.stock ? 'success' : 'danger'}>
+                    <span
+                      className={`cm-status-dot ${
+                        product.stock ? 'cm-status-dot--success' : 'cm-status-dot--danger'
+                      }`}
+                    />
+                    {product.stock ? 'En stock' : 'Agotado'}
+                  </Badge>
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void onInlineSave(product.id!, product.rev, 'stock', !product.stock);
-                    }}
-                    style={{
-                      padding: '0.1rem 0.4rem',
-                      fontSize: '0.85rem',
-                      border: 'none',
-                      background: 'transparent',
-                      cursor: 'pointer',
-                    }}
-                    title="Clic para cambiar stock"
-                    aria-label={`Cambiar stock de ${product.name}`}
-                  >
-                    {product.stock ? '✓' : '✗'}
-                  </button>
-                </td>
-                <td style={{ padding: '0.25rem 0.5rem', whiteSpace: 'nowrap' }}>
-                  <button
+                    type="button"
+                    className="btn--sm"
                     onClick={(e) => {
                       e.stopPropagation();
                       onEdit(product);
                     }}
-                    style={{ padding: '0.1rem 0.4rem', fontSize: '0.85rem' }}
-                    aria-label={`Editar ${product.name}`}
                   >
                     Editar
-                  </button>{' '}
-                  {product.is_archived ? (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void onRestore(product.id!, product.rev);
-                      }}
-                      style={{ padding: '0.1rem 0.4rem', fontSize: '0.85rem' }}
-                      aria-label={`Restaurar ${product.name}`}
-                    >
-                      Rest.
-                    </button>
-                  ) : (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void onArchive(product.id!, product.rev);
-                      }}
-                      style={{ padding: '0.1rem 0.4rem', fontSize: '0.85rem' }}
-                      aria-label={`Archivar ${product.name}`}
-                    >
-                      Arch.
-                    </button>
-                  )}{' '}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void onDuplicate(product);
-                    }}
-                    style={{ padding: '0.1rem 0.4rem', fontSize: '0.85rem' }}
-                    aria-label={`Duplicar ${product.name}`}
-                  >
-                    Dup.
-                  </button>{' '}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      // Plan 095: hard delete is permanent — explicit confirm.
-                      if (
-                        window.confirm(
-                          `¿Eliminar DEFINITIVAMENTE "${product.name}"? No se puede deshacer.`
-                        )
-                      ) {
-                        void onPurge(product.id!, product.rev);
-                      }
-                    }}
-                    style={{
-                      padding: '0.1rem 0.4rem',
-                      fontSize: '0.85rem',
-                      color: 'var(--color-danger)',
-                    }}
-                    aria-label={`Eliminar definitivamente ${product.name}`}
-                  >
-                    Elim.
                   </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {/* Gallery view */}
-      {viewMode === 'gallery' && data && data.items.length > 0 && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
-            gap: '0.75rem',
-          }}
-        >
-          {sortedItems.map((product) => (
-            <div
-              key={product.id ?? product.sku ?? product.name}
-              onClick={() => {
-                onSelect(product);
-                onEdit(null as unknown as ProductResponse);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  onSelect(product);
-                  onEdit(null as unknown as ProductResponse);
-                }
-              }}
-              tabIndex={0}
-              role="button"
-              aria-label={`${product.name} — $${product.price}`}
-              style={{
-                border:
-                  selected?.id === product.id
-                    ? '2px solid var(--color-primary)'
-                    : '1px solid var(--color-border)',
-                borderRadius: 'var(--radius)',
-                padding: '0.75rem',
-                cursor: 'pointer',
-                background: product.is_archived ? '#f5f5f5' : 'white',
-              }}
-            >
-              {product.image_path ? (
-                <ProductImage
-                  mediaPath={product.image_avif_path || product.image_path}
-                  alt={product.name}
-                  style={{
-                    width: '100%',
-                    height: '120px',
-                    borderRadius: 'var(--radius)',
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: '100%',
-                    height: '120px',
-                    background: '#eee',
-                    borderRadius: 'var(--radius)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#999',
-                  }}
-                >
-                  Sin imagen
                 </div>
-              )}
-              <h3 style={{ margin: '0 0 0.25rem', fontSize: '0.95rem' }}>{product.name}</h3>
-              <p style={{ margin: '0.25rem 0', fontSize: '1.1rem', fontWeight: 'bold' }}>
-                ${product.price.toLocaleString('es-CL')}
-              </p>
-              {product.discount > 0 && (
-                <span
-                  style={{
-                    background: '#c8e6c9',
-                    padding: '0.1rem 0.3rem',
-                    borderRadius: '3px',
-                    fontSize: '0.8rem',
-                  }}
-                >
-                  -{product.discount_percentage}%
-                </span>
-              )}
-              <div style={{ marginTop: '0.5rem', fontSize: '0.8rem', color: '#6c757d' }}>
-                {product.category || 'Sin categoría'} · {product.stock ? '✓ Stock' : '✗ Agotado'}
-                {product.is_archived ? ' · Archivado' : ''}
-              </div>
-            </div>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </>

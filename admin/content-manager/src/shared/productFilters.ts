@@ -37,7 +37,8 @@ export function parseQueryFilters(query: Record<string, string | undefined>): Pr
     q: query.q?.trim() || undefined,
     category: query.category?.trim() || undefined,
     archived: query.archived !== undefined ? query.archived === 'true' : undefined,
-    out_of_stock: query.out_of_stock !== undefined ? query.out_of_stock === 'true' : undefined,
+    out_of_stock:
+      query.out_of_stock === 'true' ? true : query.out_of_stock === 'false' ? false : undefined,
     min_price: minPrice,
     max_price: maxPrice,
     discounted_only: query.discounted_only === 'true' ? true : undefined,

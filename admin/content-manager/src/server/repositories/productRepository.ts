@@ -204,6 +204,7 @@ export class ProductRepository {
       if (filters?.archived === false && p.is_archived) return false;
       if (filters?.archived === true && !p.is_archived) return false;
       if (filters?.out_of_stock === true && p.stock) return false;
+      if (filters?.out_of_stock === false && !p.stock) return false;
       if (minPrice !== undefined && !(p.price >= minPrice)) return false;
       if (maxPrice !== undefined && !(p.price <= maxPrice)) return false;
       // Plan 091/195: raw ratio (deliberately unrounded — see the note above

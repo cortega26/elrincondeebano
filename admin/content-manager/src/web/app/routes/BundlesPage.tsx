@@ -1,5 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ContentManagerClient } from '../../api/client.ts';
+import { Badge } from '../ui/Badge.tsx';
+import { EmptyState } from '../ui/EmptyState.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import { TableSkeleton } from '../ui/Skeleton.tsx';
 
 interface ProductRef {
   category: string;
@@ -197,253 +201,456 @@ export function BundlesPage(): React.ReactElement {
 
   return (
     <main role="main" aria-label="Vitrina">
-      <h1>Vitrina</h1>
-
-      {error && (
-        <p role="alert" style={{ color: '#c62828' }}>
-          {error}
-        </p>
-      )}
-      {feedback && (
-        <p role="status" style={{ color: '#2e7d32' }}>
-          {feedback}
-        </p>
-      )}
-      {loading && <p>Cargando…</p>}
-
-      <section aria-label="Combos" style={{ marginBottom: '1.5rem' }}>
-        <h2>Combos ({bundles.length})</h2>
-        {bundles.length === 0 && <p style={{ color: '#6c757d' }}>No hay combos.</p>}
-
-        {bundles.map((bundle, index) => (
-          <fieldset
-            key={index}
-            style={{
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius)',
-              padding: '0.75rem',
-              marginBottom: '0.75rem',
-            }}
+      <div className="cm-page-header">
+        <div className="cm-page-header__title">
+          <h1>Vitrina</h1>
+          <span className="cm-page-header__subtitle">
+            Combos promocionales, productos destacados y categorías visibles en la portada
+          </span>
+        </div>
+        <div className="cm-page-header__actions">
+          <button
+            type="button"
+            onClick={() => setBundles((prev) => [...prev, newBundle()])}
+            aria-label="+ Nuevo combo"
           >
-            <legend>Combo {index + 1}</legend>
-            <div
-              style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}
-            >
-              <label>
-                ID:{' '}
-                <input
-                  value={bundle.id}
-                  onChange={(e) => updateBundle(index, { id: e.currentTarget.value })}
-                  aria-label={`ID del combo ${index + 1}`}
-                  style={{ padding: '0.2rem', width: '140px' }}
-                />
-              </label>
-              <label>
-                Título:{' '}
-                <input
-                  value={bundle.title}
-                  onChange={(e) => updateBundle(index, { title: e.currentTarget.value })}
-                  aria-label={`Título del combo ${index + 1}`}
-                  style={{ padding: '0.2rem', width: '180px' }}
-                />
-              </label>
-              <label>
-                Descripción:{' '}
-                <input
-                  value={bundle.description}
-                  onChange={(e) => updateBundle(index, { description: e.currentTarget.value })}
-                  aria-label={`Descripción del combo ${index + 1}`}
-                  style={{ padding: '0.2rem', width: '220px' }}
-                />
-              </label>
-              <label>
-                Precio bundle (CLP):{' '}
-                <input
-                  type="number"
-                  min="0"
-                  value={bundle.bundlePrice ?? ''}
-                  onChange={(e) =>
-                    updateBundle(index, {
-                      bundlePrice:
-                        e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value),
-                    })
-                  }
-                  aria-label={`Precio del combo ${index + 1}`}
-                  style={{ padding: '0.2rem', width: '110px' }}
-                />
-              </label>
-            </div>
-
-            <ul aria-label={`Items del combo ${index + 1}`} style={{ paddingLeft: '1.25rem' }}>
-              {bundle.items.map((item, itemIndex) => (
-                <li key={`${item.category}-${item.name}`} style={{ marginBottom: '0.25rem' }}>
-                  {item.name} <em>({item.category})</em>{' '}
-                  <button onClick={() => moveItem(index, itemIndex, -1)} aria-label="Subir item">
-                    ↑
-                  </button>{' '}
-                  <button onClick={() => moveItem(index, itemIndex, 1)} aria-label="Bajar item">
-                    ↓
-                  </button>{' '}
-                  <button
-                    onClick={() => removeItem(index, itemIndex)}
-                    aria-label={`Quitar ${item.name}`}
-                  >
-                    Quitar
-                  </button>
-                </li>
-              ))}
-            </ul>
-
-            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
-              <button onClick={() => setPickerFor({ bundleIndex: index })}>
-                + Agregar producto
-              </button>
-              <button onClick={() => duplicateBundle(index)}>Duplicar</button>
-              <button
-                onClick={() => moveBundle(index, -1)}
-                aria-label={`Subir combo ${index + 1}`}
-                disabled={index === 0}
-              >
-                ↑
-              </button>
-              <button
-                onClick={() => moveBundle(index, 1)}
-                aria-label={`Bajar combo ${index + 1}`}
-                disabled={index === bundles.length - 1}
-              >
-                ↓
-              </button>
-              <button
-                onClick={() => {
-                  if (!window.confirm('¿Eliminar este combo del bundle?')) return;
-                  setBundles((prev) => prev.filter((_, i) => i !== index));
-                  setDirty(true);
-                }}
-                aria-label={`Eliminar combo ${index + 1}`}
-              >
-                Eliminar
-              </button>
-            </div>
-          </fieldset>
-        ))}
-
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button onClick={() => setBundles((prev) => [...prev, newBundle()])}>
-            + Nuevo combo
+            <Icon name="plus" size={14} />
+            <span>Nuevo combo</span>
           </button>
-          <button onClick={() => void saveBundles()} disabled={!dirty}>
+          <button
+            type="button"
+            className="btn--primary"
+            onClick={() => void saveBundles()}
+            disabled={!dirty}
+          >
             Guardar combos
           </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="cm-feedback cm-feedback--error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
+      {feedback && (
+        <div className="cm-feedback cm-feedback--success" role="status">
+          <span>{feedback}</span>
+        </div>
+      )}
+      {loading && <TableSkeleton rows={4} label="Cargando…" />}
+
+      <section aria-label="Combos" className="cm-section">
+        <div className="cm-card__header">
+          <h2>Combos ({bundles.length})</h2>
+          {dirty && <Badge tone="warning">Cambios sin guardar</Badge>}
+        </div>
+
+        {bundles.length === 0 && (
+          <EmptyState
+            icon="sparkles"
+            title="No hay combos."
+            description="Crea un combo para agrupar productos complementarios con un precio especial en portada."
+            action={
+              <button
+                type="button"
+                className="btn--primary"
+                onClick={() => setBundles((prev) => [...prev, newBundle()])}
+              >
+                <Icon name="plus" size={14} />
+                <span>Crear primer combo</span>
+              </button>
+            }
+          />
+        )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {bundles.map((bundle, index) => (
+            <fieldset
+              key={index}
+              style={{
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-sm)',
+                padding: '0.9rem 1rem',
+              }}
+            >
+              <legend style={{ padding: '0 0.4rem', fontWeight: 600, fontSize: 'var(--text-sm)' }}>
+                Combo {index + 1}
+              </legend>
+              <div className="cm-form-grid" style={{ marginBottom: '0.75rem' }}>
+                <label className="cm-field">
+                  <span className="cm-field__label">ID</span>
+                  <input
+                    value={bundle.id}
+                    onChange={(e) => updateBundle(index, { id: e.currentTarget.value })}
+                    aria-label={`ID del combo ${index + 1}`}
+                  />
+                </label>
+                <label className="cm-field">
+                  <span className="cm-field__label">Título</span>
+                  <input
+                    value={bundle.title}
+                    onChange={(e) => updateBundle(index, { title: e.currentTarget.value })}
+                    aria-label={`Título del combo ${index + 1}`}
+                  />
+                </label>
+                <label className="cm-field">
+                  <span className="cm-field__label">Descripción</span>
+                  <input
+                    value={bundle.description}
+                    onChange={(e) => updateBundle(index, { description: e.currentTarget.value })}
+                    aria-label={`Descripción del combo ${index + 1}`}
+                  />
+                </label>
+                <label className="cm-field">
+                  <span className="cm-field__label">Precio bundle (CLP)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={bundle.bundlePrice ?? ''}
+                    onChange={(e) =>
+                      updateBundle(index, {
+                        bundlePrice:
+                          e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value),
+                      })
+                    }
+                    aria-label={`Precio del combo ${index + 1}`}
+                  />
+                </label>
+              </div>
+
+              <ul
+                aria-label={`Items del combo ${index + 1}`}
+                style={{
+                  listStyle: 'none',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.35rem',
+                  marginBottom: '0.75rem',
+                }}
+              >
+                {bundle.items.map((item, itemIndex) => (
+                  <li
+                    key={`${item.category}-${item.name}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.5rem',
+                      padding: '0.35rem 0.6rem',
+                      background: 'var(--color-surface-subtle)',
+                      borderRadius: 'var(--radius-sm)',
+                    }}
+                  >
+                    <span>
+                      <strong>{item.name}</strong> <Badge tone="neutral">{item.category}</Badge>
+                    </span>
+                    <span className="cm-row-actions">
+                      <button
+                        type="button"
+                        className="btn--sm btn--ghost"
+                        onClick={() => moveItem(index, itemIndex, -1)}
+                        aria-label="Subir item"
+                      >
+                        Subir
+                      </button>
+                      <button
+                        type="button"
+                        className="btn--sm btn--ghost"
+                        onClick={() => moveItem(index, itemIndex, 1)}
+                        aria-label="Bajar item"
+                      >
+                        Bajar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn--sm btn--danger"
+                        onClick={() => removeItem(index, itemIndex)}
+                        aria-label={`Quitar ${item.name}`}
+                      >
+                        Quitar
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn--sm"
+                  onClick={() => setPickerFor({ bundleIndex: index })}
+                  aria-label="+ Agregar producto"
+                >
+                  <Icon name="plus" size={13} />
+                  <span>Agregar producto</span>
+                </button>
+                <button type="button" className="btn--sm" onClick={() => duplicateBundle(index)}>
+                  <Icon name="copy" size={13} />
+                  <span>Duplicar</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn--sm btn--ghost"
+                  onClick={() => moveBundle(index, -1)}
+                  aria-label={`Subir combo ${index + 1}`}
+                  disabled={index === 0}
+                >
+                  Subir
+                </button>
+                <button
+                  type="button"
+                  className="btn--sm btn--ghost"
+                  onClick={() => moveBundle(index, 1)}
+                  aria-label={`Bajar combo ${index + 1}`}
+                  disabled={index === bundles.length - 1}
+                >
+                  Bajar
+                </button>
+                <button
+                  type="button"
+                  className="btn--sm btn--danger"
+                  onClick={() => {
+                    if (!window.confirm('¿Eliminar este combo del bundle?')) return;
+                    setBundles((prev) => prev.filter((_, i) => i !== index));
+                    setDirty(true);
+                  }}
+                  aria-label={`Eliminar combo ${index + 1}`}
+                >
+                  <Icon name="trash" size={13} />
+                  <span>Eliminar</span>
+                </button>
+              </div>
+            </fieldset>
+          ))}
         </div>
       </section>
 
       {pickerFor && (
-        <section aria-label="Buscar producto" style={{ marginBottom: '1.5rem' }}>
-          <h3>Buscar producto</h3>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.currentTarget.value)}
-            placeholder="Nombre del producto…"
-            style={{ padding: '0.25rem', width: '260px' }}
-            autoFocus
-          />{' '}
-          <select
-            value={pickerCategory}
-            onChange={(e) => setPickerCategory(e.currentTarget.value)}
-            aria-label="Filtrar por categoría"
-            style={{ padding: '0.25rem' }}
+        <section aria-label="Buscar producto" className="cm-section">
+          <div className="cm-card__header">
+            <h3>Buscar producto para agregar</h3>
+            <button type="button" className="btn--sm" onClick={() => setPickerFor(null)}>
+              Cancelar
+            </button>
+          </div>
+          <div
+            style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}
           >
-            <option value="">Todas las categorías</option>
-            {categories.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.key}
-              </option>
-            ))}
-          </select>
-          <ul style={{ paddingLeft: '1.25rem', maxHeight: '200px', overflowY: 'auto' }}>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.currentTarget.value)}
+              placeholder="Nombre del producto…"
+              style={{ flex: '1 1 220px' }}
+              autoFocus
+            />
+            <select
+              value={pickerCategory}
+              onChange={(e) => setPickerCategory(e.currentTarget.value)}
+              aria-label="Filtrar por categoría"
+            >
+              <option value="">Todas las categorías</option>
+              {categories.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.key}
+                </option>
+              ))}
+            </select>
+          </div>
+          <ul
+            style={{
+              listStyle: 'none',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+              gap: '0.4rem',
+              maxHeight: '220px',
+              overflowY: 'auto',
+            }}
+          >
             {filteredProducts.slice(0, 30).map((p) => (
               <li key={p.id}>
                 <button
+                  type="button"
+                  className="btn--sm"
+                  style={{ width: '100%', justifyContent: 'space-between' }}
                   onClick={() => {
                     const item = { category: p.category, name: p.name };
                     if (pickerFor === 'featured') addFeaturedStaple(item);
                     else addItem(pickerFor.bundleIndex, item);
                   }}
                 >
-                  {p.name} ({p.category})
+                  <span>{p.name}</span>
+                  <Badge tone="neutral">{p.category}</Badge>
                 </button>
               </li>
             ))}
           </ul>
-          <button onClick={() => setPickerFor(null)}>Cancelar</button>
         </section>
       )}
 
-      <section aria-label="Destacados" style={{ marginBottom: '1.5rem' }}>
-        <h2>Destacados</h2>
+      <section aria-label="Destacados" className="cm-section">
+        <div className="cm-card__header">
+          <h2>Destacados</h2>
+          <div style={{ display: 'flex', gap: '0.45rem' }}>
+            <button
+              type="button"
+              className="btn--sm"
+              onClick={() => setPickerFor('featured')}
+              aria-label="+ Agregar destacado"
+            >
+              <Icon name="plus" size={13} />
+              <span>Agregar destacado</span>
+            </button>
+            <button
+              type="button"
+              className="btn--sm btn--primary"
+              onClick={() => void saveFeatured()}
+              disabled={!dirty}
+            >
+              Guardar destacados
+            </button>
+          </div>
+        </div>
 
-        <h3>Productos destacados</h3>
-        <ul aria-label="Productos destacados" style={{ paddingLeft: '1.25rem' }}>
+        <h3 style={{ marginBottom: '0.5rem' }}>Productos destacados</h3>
+        <ul
+          aria-label="Productos destacados"
+          style={{
+            listStyle: 'none',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.35rem',
+            marginBottom: '1rem',
+          }}
+        >
           {featured.featuredStaples.map((item, index) => (
-            <li key={`${item.category}-${item.name}`}>
-              {item.name} <em>({item.category})</em>{' '}
-              <button onClick={() => moveStaple(index, -1)} aria-label="Subir destacado">
-                ↑
-              </button>{' '}
-              <button onClick={() => moveStaple(index, 1)} aria-label="Bajar destacado">
-                ↓
-              </button>{' '}
-              <button
-                onClick={() =>
-                  setFeatured((prev) => ({
-                    ...prev,
-                    featuredStaples: prev.featuredStaples.filter((_, i) => i !== index),
-                  }))
-                }
-                aria-label={`Quitar destacado ${item.name}`}
-              >
-                Quitar
-              </button>
+            <li
+              key={`${item.category}-${item.name}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+                padding: '0.35rem 0.65rem',
+                background: 'var(--color-surface-subtle)',
+                borderRadius: 'var(--radius-sm)',
+              }}
+            >
+              <span>
+                <strong>{item.name}</strong> <Badge tone="neutral">{item.category}</Badge>
+              </span>
+              <span className="cm-row-actions">
+                <button
+                  type="button"
+                  className="btn--sm btn--ghost"
+                  onClick={() => moveStaple(index, -1)}
+                  aria-label="Subir destacado"
+                >
+                  Subir
+                </button>
+                <button
+                  type="button"
+                  className="btn--sm btn--ghost"
+                  onClick={() => moveStaple(index, 1)}
+                  aria-label="Bajar destacado"
+                >
+                  Bajar
+                </button>
+                <button
+                  type="button"
+                  className="btn--sm btn--danger"
+                  onClick={() =>
+                    setFeatured((prev) => ({
+                      ...prev,
+                      featuredStaples: prev.featuredStaples.filter((_, i) => i !== index),
+                    }))
+                  }
+                  aria-label={`Quitar destacado ${item.name}`}
+                >
+                  Quitar
+                </button>
+              </span>
             </li>
           ))}
         </ul>
-        <button onClick={() => setPickerFor('featured')}>+ Agregar destacado</button>
 
-        <h3>Categorías destacadas</h3>
-        <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap' }}>
-          <fieldset style={{ border: '1px solid var(--color-border)', padding: '0.5rem' }}>
-            <legend>Primarias</legend>
-            {categories.map((c) => (
-              <label key={c.key} style={{ display: 'block' }}>
-                <input
-                  type="checkbox"
-                  checked={featured.primaryCategories.includes(c.key)}
-                  onChange={() => toggleCategory(c.key, 'primary')}
-                />{' '}
-                {c.key}
-              </label>
-            ))}
+        <h3 style={{ marginBottom: '0.5rem' }}>Categorías destacadas</h3>
+        <div className="cm-two-col">
+          <fieldset
+            style={{
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '0.75rem',
+            }}
+          >
+            <legend style={{ padding: '0 0.35rem', fontWeight: 600, fontSize: 'var(--text-sm)' }}>
+              Primarias
+            </legend>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
+                gap: '0.35rem',
+              }}
+            >
+              {categories.map((c) => (
+                <label
+                  key={c.key}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: 'var(--text-sm)',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={featured.primaryCategories.includes(c.key)}
+                    onChange={() => toggleCategory(c.key, 'primary')}
+                  />
+                  <span>{c.key}</span>
+                </label>
+              ))}
+            </div>
           </fieldset>
-          <fieldset style={{ border: '1px solid var(--color-border)', padding: '0.5rem' }}>
-            <legend>Secundarias</legend>
-            {categories.map((c) => (
-              <label key={c.key} style={{ display: 'block' }}>
-                <input
-                  type="checkbox"
-                  checked={featured.secondaryCategories.includes(c.key)}
-                  onChange={() => toggleCategory(c.key, 'secondary')}
-                />{' '}
-                {c.key}
-              </label>
-            ))}
+          <fieldset
+            style={{
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '0.75rem',
+            }}
+          >
+            <legend style={{ padding: '0 0.35rem', fontWeight: 600, fontSize: 'var(--text-sm)' }}>
+              Secundarias
+            </legend>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
+                gap: '0.35rem',
+              }}
+            >
+              {categories.map((c) => (
+                <label
+                  key={c.key}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: 'var(--text-sm)',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={featured.secondaryCategories.includes(c.key)}
+                    onChange={() => toggleCategory(c.key, 'secondary')}
+                  />
+                  <span>{c.key}</span>
+                </label>
+              ))}
+            </div>
           </fieldset>
-        </div>
-
-        <div style={{ marginTop: '0.5rem' }}>
-          <button onClick={() => void saveFeatured()} disabled={!dirty}>
-            Guardar destacados
-          </button>
         </div>
       </section>
     </main>

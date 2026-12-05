@@ -23,7 +23,8 @@ const MAGIC_BYTES: Record<string, (buf: Buffer) => boolean> = {
   'image/avif': (b) =>
     b.length >= 12 &&
     b.toString('ascii', 4, 8) === 'ftyp' &&
-    (b.toString('ascii', 8, 12).includes('avif') || b.toString('ascii', 8, 12).includes('avis')),
+    (b.toString('ascii', 8, Math.min(b.length, 64)).includes('avif') ||
+      b.toString('ascii', 8, Math.min(b.length, 64)).includes('avis')),
   'image/gif': (b) =>
     b.length >= 6 &&
     (b.toString('ascii', 0, 6) === 'GIF87a' || b.toString('ascii', 0, 6) === 'GIF89a'),

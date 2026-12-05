@@ -1,6 +1,7 @@
-// Plan 094: bulk operations bar + preview results extracted from
-// ProductsPage.
 import type { PaginatedResponse, ProductResponse } from '../../api/client.ts';
+import type { CategoryRecord } from '../../../shared/schemas/category.ts';
+import { Badge } from '../ui/Badge.tsx';
+import { Icon } from '../ui/Icon.tsx';
 
 export interface BulkChange {
   product_id: string;
@@ -12,6 +13,7 @@ export interface BulkChange {
 
 export function BulkOpsBar({
   data,
+  categories = [],
   bulkAction,
   setBulkAction,
   bulkValue,
@@ -23,6 +25,7 @@ export function BulkOpsBar({
   undoCount,
   redoCount,
   selectionCount,
+  mobileToolsOpen = false,
   onPreview,
   onApply,
   onReorder,
@@ -30,6 +33,7 @@ export function BulkOpsBar({
   onRedo,
 }: {
   data: PaginatedResponse<ProductResponse> | null;
+  categories?: CategoryRecord[];
   bulkAction: string;
   setBulkAction: (v: string) => void;
   bulkValue: string;
@@ -41,6 +45,7 @@ export function BulkOpsBar({
   undoCount: number;
   redoCount: number;
   selectionCount: number;
+  mobileToolsOpen?: boolean;
   onPreview: () => void;
   onApply: () => void;
   onReorder: () => void;
@@ -50,27 +55,24 @@ export function BulkOpsBar({
   return (
     <>
       <div
-        style={{
-          display: 'flex',
-          gap: '0.5rem',
-          marginBottom: '1rem',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-        }}
+        className={`cm-bulk-bar${selectionCount > 0 ? ' cm-bulk-bar--has-selection' : ''}`}
+        data-mobile-open={mobileToolsOpen ? 'true' : 'false'}
       >
+        <span className="cm-field__hint" style={{ fontWeight: 600 }}>
+          Edición masiva:
+        </span>
+        {selectionCount > 0 && <Badge tone="brand">{selectionCount} seleccionados</Badge>}
+
         <select
           value={bulkAction}
           onChange={(e) => {
-            // Plan 088: the value control changes shape with the action —
-            // reset it so a stale value (e.g. a price '10' becoming the
-            // stock toggle) can never silently flip semantics.
             setBulkAction(e.target.value);
             if (e.target.value === 'set_stock') setBulkValue('true');
-            else if (e.target.value === 'set_category') setBulkValue('');
+            else if (e.target.value === 'set_category') setBulkValue(categories[0]?.key ?? '');
             else setBulkValue('10');
           }}
-          style={{ padding: '0.25rem' }}
           aria-label="Acción masiva"
+          style={{ minHeight: '28px' }}
         >
           <option value="set_discount_percent">Dto. %</option>
           <option value="set_discount_fixed">Dto. fijo</option>
@@ -78,15 +80,30 @@ export function BulkOpsBar({
           <option value="set_stock">Stock ON/OFF</option>
           <option value="set_category">Categoría</option>
         </select>
+
         {bulkAction === 'set_stock' ? (
           <select
             value={bulkValue}
             onChange={(e) => setBulkValue(e.target.value)}
-            style={{ padding: '0.25rem' }}
             aria-label="Valor de stock"
+            style={{ minHeight: '28px' }}
           >
             <option value="true">Con stock</option>
             <option value="false">Sin stock</option>
+          </select>
+        ) : bulkAction === 'set_category' && categories.length > 0 ? (
+          <select
+            value={bulkValue}
+            onChange={(e) => setBulkValue(e.target.value)}
+            aria-label="Categoría destino"
+            style={{ minHeight: '28px' }}
+          >
+            <option value="">Elegir categoría…</option>
+            {categories.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.display_name?.default ?? c.key}
+              </option>
+            ))}
           </select>
         ) : (
           <input
@@ -94,21 +111,18 @@ export function BulkOpsBar({
             value={bulkValue}
             onChange={(e) => setBulkValue(e.target.value)}
             placeholder={bulkAction === 'set_category' ? 'categoría' : 'valor'}
-            style={{ padding: '0.25rem 0.5rem', width: '100px' }}
+            style={{ width: '98px', minHeight: '28px' }}
           />
         )}
-        {/* Plan 088/097: bulk scope is explicit when the view is a subset
-            or a checkbox selection is active */}
+
         {data && (data.total > data.items.length || selectionCount > 0) && (
-          <label
-            style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem' }}
-          >
-            Ámbito:
+          <label className="cm-filter-field">
+            <span>Ámbito:</span>
             <select
               value={bulkScope}
-              onChange={(e) => setBulkScope(e.target.value as 'page' | 'all')}
-              style={{ padding: '0.25rem' }}
+              onChange={(e) => setBulkScope(e.target.value as 'page' | 'all' | 'selection')}
               aria-label="Ámbito de la operación masiva"
+              style={{ minHeight: '28px' }}
             >
               <option value="page">Página ({data.items.length})</option>
               <option value="all">Todos los que coinciden ({data.total})</option>
@@ -116,57 +130,65 @@ export function BulkOpsBar({
             </select>
           </label>
         )}
-        <button onClick={() => void onPreview()} style={{ padding: '0.25rem 0.75rem' }}>
+
+        <button type="button" className="btn--sm" onClick={() => void onPreview()}>
           Vista previa
         </button>
-        <button onClick={() => void onApply()} style={{ padding: '0.25rem 0.75rem' }}>
+        <button
+          type="button"
+          className={`btn--sm${selectionCount > 0 || (bulkPreview && bulkPreview.length > 0) ? ' btn--primary' : ''}`}
+          onClick={() => void onApply()}
+        >
           Aplicar
         </button>
-        <button
-          onClick={() => void onReorder()}
-          disabled={!canReorder}
-          style={{ padding: '0.25rem 0.75rem', marginLeft: 'auto', opacity: canReorder ? 1 : 0.5 }}
-          title={
-            canReorder
-              ? 'Reordenar por orden actual'
-              : 'Reorder requiere catálogo completo sin filtros y orden por defecto'
-          }
-        >
-          ⇅ Reordenar
-        </button>
-        {undoCount > 0 && (
+
+        <div className="cm-filter-actions">
+          {undoCount > 0 && (
+            <button
+              type="button"
+              className="btn--sm"
+              onClick={() => void onUndo()}
+              title="Deshacer última operación masiva"
+              aria-label={`↩ Deshacer (${undoCount})`}
+            >
+              <Icon name="undo" size={13} />
+              <span>Deshacer ({undoCount})</span>
+            </button>
+          )}
+          {redoCount > 0 && (
+            <button
+              type="button"
+              className="btn--sm"
+              onClick={() => void onRedo()}
+              title="Rehacer la operación deshecha"
+              aria-label={`↪ Rehacer (${redoCount})`}
+            >
+              <Icon name="redo" size={13} />
+              <span>Rehacer ({redoCount})</span>
+            </button>
+          )}
           <button
-            onClick={() => void onUndo()}
-            style={{ padding: '0.25rem 0.75rem' }}
-            title="Deshacer última operación masiva"
+            type="button"
+            className="btn--sm"
+            onClick={() => void onReorder()}
+            disabled={!canReorder}
+            aria-label="⇅ Reordenar"
+            title={
+              canReorder
+                ? 'Reordenar por orden actual'
+                : 'Reorder requiere catálogo completo sin filtros y orden por defecto'
+            }
           >
-            ↩ Deshacer ({undoCount})
+            <Icon name="arrows-up-down" size={13} />
+            <span>Reordenar</span>
           </button>
-        )}
-        {redoCount > 0 && (
-          <button
-            onClick={() => void onRedo()}
-            style={{ padding: '0.25rem 0.75rem' }}
-            title="Rehacer la operación deshecha"
-          >
-            ↪ Rehacer ({redoCount})
-          </button>
-        )}
+        </div>
       </div>
 
       {bulkPreview && bulkPreview.length > 0 && (
-        <div
-          style={{
-            background: '#fff3e0',
-            padding: '0.5rem',
-            marginBottom: '0.5rem',
-            borderRadius: 'var(--radius)',
-            maxHeight: '200px',
-            overflowY: 'auto',
-          }}
-        >
+        <div className="cm-bulk-preview">
           <strong>Cambios ({bulkPreview.length}):</strong>
-          <table style={{ width: '100%', fontSize: '0.85rem' }}>
+          <table className="cm-table" style={{ marginTop: '0.45rem' }}>
             <thead>
               <tr>
                 <th>Producto</th>
@@ -179,9 +201,11 @@ export function BulkOpsBar({
               {bulkPreview.map((c, i) => (
                 <tr key={`${c.product_id}-${i}`}>
                   <td>{c.name}</td>
-                  <td>{c.field}</td>
+                  <td>
+                    <code>{c.field}</code>
+                  </td>
                   <td>{String(c.old_value)}</td>
-                  <td style={{ fontWeight: 'bold' }}>{String(c.new_value)}</td>
+                  <td style={{ fontWeight: 700 }}>{String(c.new_value)}</td>
                 </tr>
               ))}
             </tbody>

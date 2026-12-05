@@ -346,69 +346,64 @@ export function CategoriesPage(): React.ReactElement {
 
   return (
     <main role="main" aria-label="Categorías">
-      <h1>Categorías ({filteredCategories.length})</h1>
+      <div className="cm-page-header">
+        <div className="cm-page-header__title">
+          <h1>Categorías ({filteredCategories.length})</h1>
+          <span className="cm-page-header__subtitle">
+            Taxonomía del catálogo, grupos de navegación y subcategorías
+          </span>
+        </div>
+      </div>
 
       {/* Plan 096: search + status filter + expand/collapse all */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '0.5rem',
-          marginBottom: '0.75rem',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-        }}
-      >
-        <input
-          type="search"
-          value={categorySearch}
-          onChange={(e) => setCategorySearch(e.currentTarget.value)}
-          placeholder="Buscar por nombre, key o slug…"
-          style={{ padding: '0.25rem 0.5rem', width: '220px' }}
-          aria-label="Buscar categoría"
-        />
-        <select
-          value={categoryStatus}
-          onChange={(e) => setCategoryStatus(e.currentTarget.value)}
-          aria-label="Filtrar por estado"
-          style={{ padding: '0.25rem' }}
-        >
-          <option value="all">Todas</option>
-          <option value="active">Activas</option>
-          <option value="inactive">Inactivas</option>
-        </select>
-        <button
-          onClick={() => {
-            setExpandedCategories(new Set(categories.map((c) => c.id)));
-          }}
-          style={{ padding: '0.25rem 0.75rem', fontSize: '0.85rem' }}
-        >
-          Expandir todo
-        </button>
-        <button
-          onClick={() => setExpandedCategories(new Set())}
-          style={{ padding: '0.25rem 0.75rem', fontSize: '0.85rem' }}
-        >
-          Colapsar todo
-        </button>
+      <div className="cm-filter-bar">
+        <div className="cm-filter-row">
+          <input
+            type="search"
+            value={categorySearch}
+            onChange={(e) => setCategorySearch(e.currentTarget.value)}
+            placeholder="Buscar por nombre, key o slug…"
+            style={{ width: '240px' }}
+            aria-label="Buscar categoría"
+          />
+          <select
+            value={categoryStatus}
+            onChange={(e) => setCategoryStatus(e.currentTarget.value)}
+            aria-label="Filtrar por estado"
+          >
+            <option value="all">Todas</option>
+            <option value="active">Activas</option>
+            <option value="inactive">Inactivas</option>
+          </select>
+          <button
+            type="button"
+            className="btn--sm"
+            onClick={() => {
+              setExpandedCategories(new Set(categories.map((c) => c.id)));
+            }}
+          >
+            Expandir todo
+          </button>
+          <button
+            type="button"
+            className="btn--sm"
+            onClick={() => setExpandedCategories(new Set())}
+          >
+            Colapsar todo
+          </button>
+        </div>
       </div>
 
       {/* Navigation */}
 
       {statusMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          style={{
-            background: '#e8f5e9',
-            padding: '0.5rem',
-            marginBottom: '0.5rem',
-            borderRadius: 'var(--radius)',
-          }}
-        >
-          {statusMessage}
+        <div role="status" aria-live="polite" className="cm-feedback cm-feedback--success">
+          <span>{statusMessage}</span>
           <button
+            type="button"
+            className="cm-feedback__close"
             onClick={() => clear()}
-            style={{ marginLeft: '0.5rem', background: 'none', border: 'none', cursor: 'pointer' }}
+            aria-label="Descartar aviso"
           >
             ×
           </button>
@@ -418,16 +413,13 @@ export function CategoriesPage(): React.ReactElement {
       {page.loading && <p>Cargando…</p>}
 
       {/* Nav Groups */}
-      <section aria-label="Grupos de navegación" style={{ marginBottom: '1.5rem' }}>
-        <h2>
-          Grupos ({groups.length})
-          <button
-            onClick={() => setAddingGroup(true)}
-            style={{ marginLeft: '0.5rem', fontSize: '0.9rem', padding: '0.1rem 0.5rem' }}
-          >
+      <section aria-label="Grupos de navegación" className="cm-card">
+        <div className="cm-card__header">
+          <h2>Grupos ({groups.length})</h2>
+          <button type="button" className="btn--sm" onClick={() => setAddingGroup(true)}>
             + Añadir
           </button>
-        </h2>
+        </div>
         {addingGroup && (
           <CategoryForm
             fields={['id', 'display_name']}

@@ -17,6 +17,10 @@ const { mockApi } = vi.hoisted(() => {
     getBundles: vi.fn(),
     getFeatured: vi.fn(),
     getMedia: vi.fn(),
+    uploadMedia: vi.fn(),
+    createIntent: vi.fn(),
+    runIntent: vi.fn(),
+    applyIntent: vi.fn(),
     getProduct: vi.fn(),
     updateProduct: vi.fn(),
     deleteProduct: vi.fn(),
@@ -66,6 +70,10 @@ vi.mock('@web/api/client.ts', async (importOriginal) => {
     getBundles = mockApi.getBundles;
     getFeatured = mockApi.getFeatured;
     getMedia = mockApi.getMedia;
+    uploadMedia = mockApi.uploadMedia;
+    createIntent = mockApi.createIntent;
+    runIntent = mockApi.runIntent;
+    applyIntent = mockApi.applyIntent;
     getProduct = mockApi.getProduct;
     updateProduct = mockApi.updateProduct;
     deleteProduct = mockApi.deleteProduct;

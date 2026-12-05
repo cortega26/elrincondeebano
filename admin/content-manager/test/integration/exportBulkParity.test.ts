@@ -354,10 +354,16 @@ const PARITY_CASES: ParityCase[] = [
     expected: ['p4', 'p5'],
   },
   {
-    name: 'out_of_stock',
+    name: 'out_of_stock=true',
     query: 'out_of_stock=true',
     body: { out_of_stock: true },
     expected: ['p2', 'p7'],
+  },
+  {
+    name: 'out_of_stock=false (in stock only)',
+    query: 'out_of_stock=false',
+    body: { out_of_stock: false },
+    expected: ['p1', 'p3', 'p4', 'p5', 'p6'],
   },
   {
     name: 'archived=true',

@@ -61,7 +61,7 @@ export function useProductsQuery(): {
     q: q || undefined,
     category: category || undefined,
     archived: archived === 'true' ? true : archived === 'false' ? false : undefined,
-    out_of_stock: outOfStock === 'true' ? true : undefined,
+    out_of_stock: outOfStock === 'true' ? true : outOfStock === 'false' ? false : undefined,
     min_price: minPrice ? Number(minPrice) : undefined,
     max_price: maxPrice ? Number(maxPrice) : undefined,
     discounted_only: discountedOnly === 'true' ? true : undefined,

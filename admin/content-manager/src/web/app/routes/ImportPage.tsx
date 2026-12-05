@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { ContentManagerClient } from '../../api/client.ts';
+import { Badge } from '../ui/Badge.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import { TableSkeleton } from '../ui/Skeleton.tsx';
 
 const client = new ContentManagerClient();
 import type {
@@ -155,169 +158,236 @@ export function ImportPage(): React.ReactElement {
 
   return (
     <main role="main" aria-label="Importar catálogo">
-      <h1>Importar catálogo</h1>
-
-      <div style={{ marginBottom: '1rem' }}>
-        <label htmlFor="import-file" style={{ display: 'block', marginBottom: '0.25rem' }}>
-          Archivo JSON del catálogo
-        </label>
-        <input
-          id="import-file"
-          type="file"
-          accept=".json,application/json"
-          onChange={(e) => handleFile(e.currentTarget.files?.[0])}
-        />
-        {fileName && (
-          <p style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-            {fileName}
-            {fileSize !== null ? ` — ${Math.round(fileSize / 1024)} KB` : ''}
-          </p>
-        )}
-      </div>
-
-      <details style={{ marginBottom: '1rem' }}>
-        <summary>Pegar JSON (ruta experta)</summary>
-        <textarea
-          aria-label="Pegar catálogo JSON"
-          rows={12}
-          cols={80}
-          value={input}
-          onChange={(e) => setInput(e.currentTarget.value)}
-          placeholder='Pega aquí el catálogo JSON... Ej: { "products": [...] }'
-          style={{
-            width: '100%',
-            fontFamily: 'monospace',
-            fontSize: '0.85rem',
-            marginTop: '0.5rem',
-          }}
-        />
-      </details>
-
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-        <button onClick={handlePreview} disabled={loading || !hasInput}>
-          Vista previa
-        </button>
-        {preview && actionable && allResolved && !approvalPending && (
-          <button onClick={() => setApprovalPending(true)} disabled={loading}>
-            Revisar y aprobar aplicación
-          </button>
-        )}
+      <div className="cm-page-header">
+        <div className="cm-page-header__title">
+          <h1>Importar catálogo</h1>
+          <span className="cm-page-header__subtitle">
+            Sube o pega un JSON del catálogo, previsualiza diferencias y resuelve conflictos antes
+            de aplicar
+          </span>
+        </div>
       </div>
 
       {error && (
-        <p role="alert" style={{ color: '#c62828' }}>
-          {error}
-        </p>
+        <div className="cm-feedback cm-feedback--error" role="alert">
+          <span className="cm-feedback__content">
+            <Icon name="alert-triangle" size={15} />
+            <span>{error}</span>
+          </span>
+        </div>
       )}
-      {loading && <p>Cargando…</p>}
 
       {result && (
-        <div style={{ marginBottom: '1rem' }}>
-          <p style={{ color: '#2e7d32' }}>
-            Creados: {result.created}, actualizados: {result.updated}, omitidos: {result.skipped} —
-            revisión {result.resulting_revision}
-          </p>
+        <div className="cm-feedback cm-feedback--success" role="status">
+          <span className="cm-feedback__content">
+            <Icon name="check" size={15} />
+            <span>
+              Creados: {result.created}, actualizados: {result.updated}, omitidos: {result.skipped}{' '}
+              — revisión {result.resulting_revision}
+            </span>
+          </span>
           {result.errors && result.errors.length > 0 && (
-            <button onClick={downloadErrorReport}>Descargar informe de errores</button>
+            <button type="button" className="btn--sm" onClick={downloadErrorReport}>
+              Descargar informe de errores
+            </button>
           )}
         </div>
       )}
 
+      <section className="cm-section">
+        <div className="cm-form">
+          <div className="cm-dropzone" style={{ textAlign: 'left' }}>
+            <label
+              htmlFor="import-file"
+              className="cm-dropzone__title"
+              style={{ cursor: 'pointer' }}
+            >
+              <Icon name="upload" size={16} />
+              <span>Archivo JSON del catálogo</span>
+            </label>
+            <div
+              style={{
+                marginTop: '0.6rem',
+                display: 'flex',
+                gap: '0.6rem',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+              }}
+            >
+              <input
+                id="import-file"
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => handleFile(e.currentTarget.files?.[0])}
+              />
+              {fileName && (
+                <Badge tone="brand">
+                  {fileName}
+                  {fileSize !== null ? ` — ${Math.round(fileSize / 1024)} KB` : ''}
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          <details>
+            <summary className="cm-field__hint" style={{ cursor: 'pointer', fontWeight: 600 }}>
+              Pegar JSON (ruta experta)
+            </summary>
+            <textarea
+              aria-label="Pegar catálogo JSON"
+              rows={10}
+              cols={80}
+              value={input}
+              onChange={(e) => setInput(e.currentTarget.value)}
+              placeholder='Pega aquí el catálogo JSON... Ej: { "products": [...] }'
+              style={{
+                width: '100%',
+                fontFamily: 'var(--font-mono)',
+                fontSize: 'var(--text-xs)',
+                marginTop: '0.5rem',
+              }}
+            />
+          </details>
+
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn--primary"
+              onClick={handlePreview}
+              disabled={loading || !hasInput}
+            >
+              Vista previa
+            </button>
+            {preview && actionable && allResolved && !approvalPending && (
+              <button
+                type="button"
+                className="btn--primary"
+                onClick={() => setApprovalPending(true)}
+                disabled={loading}
+              >
+                Revisar y aprobar aplicación
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {loading && <TableSkeleton rows={4} label="Cargando…" />}
+
       {preview && (
-        <div style={{ marginBottom: '1rem' }}>
-          <p>
-            <strong>{preview.summary.additions}</strong> creaciones,{' '}
-            <strong>{preview.summary.updates}</strong> actualizaciones,{' '}
-            <strong>{preview.summary.unchanged}</strong> sin cambios,{' '}
-            <strong>{preview.summary.invalid}</strong> inválidos —{' '}
-            <strong>{preview.summary.conflicts}</strong> conflictos,{' '}
-            <strong>{resolvedCount}</strong> resueltos, <strong>{pendingCount}</strong> pendientes
+        <section className="cm-section" style={{ marginTop: '1rem' }}>
+          <div className="cm-card__header">
+            <h2>Vista previa de importación</h2>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <Badge tone="success">{preview.summary.additions} creaciones</Badge>
+              <Badge tone="brand">{preview.summary.updates} actualizaciones</Badge>
+              <Badge tone="neutral">{preview.summary.unchanged} sin cambios</Badge>
+              {preview.summary.invalid > 0 && (
+                <Badge tone="danger">{preview.summary.invalid} inválidos</Badge>
+              )}
+              {preview.summary.conflicts > 0 && (
+                <Badge tone="warning">
+                  {preview.summary.conflicts} conflictos ({resolvedCount} resueltos, {pendingCount}{' '}
+                  pendientes)
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          <p className="cm-sr-only">
+            {preview.summary.additions} creaciones, {preview.summary.updates} actualizaciones,{' '}
+            {preview.summary.unchanged} sin cambios, {preview.summary.invalid} inválidos —{' '}
+            {preview.summary.conflicts} conflictos, {resolvedCount} resueltos, {pendingCount}{' '}
+            pendientes
           </p>
 
           {preview.validation_errors.length > 0 && (
-            <ul role="list" aria-label="Errores de validación">
-              {preview.validation_errors.map((v) => (
-                <li key={`${v.product_name}-${v.message}`}>
-                  {v.product_name}: {v.message}
-                </li>
-              ))}
-            </ul>
+            <div className="cm-feedback cm-feedback--error" style={{ display: 'block' }}>
+              <ul role="list" aria-label="Errores de validación" style={{ paddingLeft: '1.25rem' }}>
+                {preview.validation_errors.map((v) => (
+                  <li key={`${v.product_name}-${v.message}`}>
+                    {v.product_name}: {v.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
           {conflicts.length > 0 && (
-            <table
-              aria-label="Conflictos de importación"
-              style={{ width: '100%', borderCollapse: 'collapse' }}
-            >
-              <thead>
-                <tr>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Producto</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Campo</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Valor actual</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Valor entrante</th>
-                  <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Resolución</th>
-                </tr>
-              </thead>
-              <tbody>
-                {conflicts.map((c) => (
-                  <tr
-                    key={`${c.product_id}-${c.field}`}
-                    style={{ borderBottom: '1px solid var(--color-border)' }}
-                  >
-                    <td style={{ padding: '0.25rem 0.5rem' }}>{c.product_name}</td>
-                    <td style={{ padding: '0.25rem 0.5rem' }}>{c.field}</td>
-                    <td style={{ padding: '0.25rem 0.5rem' }}>{String(c.local_value)}</td>
-                    <td style={{ padding: '0.25rem 0.5rem' }}>{String(c.incoming_value)}</td>
-                    <td style={{ padding: '0.25rem 0.5rem' }}>
-                      <select
-                        aria-label={`Resolución de ${c.product_name} / ${c.field}`}
-                        value={resolutions[c.product_id]?.[c.field] ?? ''}
-                        onChange={(e) =>
-                          handleResolution(
-                            c.product_id,
-                            c.field,
-                            e.currentTarget.value as 'keep_local' | 'use_incoming'
-                          )
-                        }
-                      >
-                        <option value="">Elegir…</option>
-                        <option value="keep_local">Mantener local</option>
-                        <option value="use_incoming">Usar entrante</option>
-                      </select>
-                    </td>
+            <div className="cm-table-wrap">
+              <table className="cm-table" aria-label="Conflictos de importación">
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th>Campo</th>
+                    <th>Valor actual</th>
+                    <th>Valor entrante</th>
+                    <th>Resolución</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {conflicts.map((c) => (
+                    <tr key={`${c.product_id}-${c.field}`}>
+                      <td>{c.product_name}</td>
+                      <td>
+                        <code>{c.field}</code>
+                      </td>
+                      <td>{String(c.local_value)}</td>
+                      <td>{String(c.incoming_value)}</td>
+                      <td>
+                        <select
+                          aria-label={`Resolución de ${c.product_name} / ${c.field}`}
+                          value={resolutions[c.product_id]?.[c.field] ?? ''}
+                          onChange={(e) =>
+                            handleResolution(
+                              c.product_id,
+                              c.field,
+                              e.currentTarget.value as 'keep_local' | 'use_incoming'
+                            )
+                          }
+                        >
+                          <option value="">Elegir…</option>
+                          <option value="keep_local">Mantener local</option>
+                          <option value="use_incoming">Usar entrante</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
 
           {approvalPending && (
             <div
               role="dialog"
               aria-label="Confirmar aplicación de importación"
-              style={{
-                border: '1px solid var(--color-border)',
-                padding: '1rem',
-                marginTop: '1rem',
-              }}
+              className="cm-section"
+              style={{ marginTop: '1rem', background: 'var(--color-surface-subtle)' }}
             >
-              <h2>Confirmar aplicación</h2>
-              <p>
+              <h2 style={{ marginBottom: '0.4rem' }}>Confirmar aplicación</h2>
+              <p style={{ marginBottom: '0.75rem' }}>
                 Se crearán <strong>{preview.summary.additions}</strong> productos y se actualizarán{' '}
                 <strong>{preview.summary.updates}</strong>. Los campos{' '}
                 <strong>Mantener local</strong> no se tocan.
               </p>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button onClick={handleApply} disabled={loading} autoFocus>
+                <button
+                  type="button"
+                  className="btn--primary"
+                  onClick={handleApply}
+                  disabled={loading}
+                  autoFocus
+                >
                   Confirmar aplicación
                 </button>
-                <button onClick={() => setApprovalPending(false)} disabled={loading}>
+                <button type="button" onClick={() => setApprovalPending(false)} disabled={loading}>
                   Cancelar
                 </button>
               </div>
             </div>
           )}
-        </div>
+        </section>
       )}
     </main>
   );

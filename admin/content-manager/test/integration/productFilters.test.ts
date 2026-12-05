@@ -85,8 +85,9 @@ test('archived tri-state', () => {
   expect(ids({ archived: true }).ids).toEqual(['c']);
 });
 
-test('out_of_stock, min/max price (0 honored, not skipped)', () => {
+test('out_of_stock tri-state, min/max price (0 honored, not skipped)', () => {
   expect(ids({ out_of_stock: true }).ids).toEqual(['b']);
+  expect(ids({ out_of_stock: false }).ids).toEqual(['c', 'a', 'd', 'e', 'f']);
   expect(ids({ min_price: 1000 }).ids).toEqual(['b', 'a', 'e']);
   expect(ids({ min_price: 0 }).total).toBe(6);
   expect(ids({ max_price: 500 }).ids).toEqual(['c', 'd', 'f']);

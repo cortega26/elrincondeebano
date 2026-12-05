@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "world": "cuaderno-de-despacho",
+  "mode": "operate",
+  "seed": "seed:5c859affb69d1206",
+  "tokens": {
+    "colors": {
+      "light": {
+        "bg": "#ffffff",
+        "surface": "#ffffff",
+        "surfaceSubtle": "#f6f7f5",
+        "surfaceHover": "#f1f4f1",
+        "railBg": "#edf1ee",
+        "railHover": "#e2e8e4",
+        "railActive": "#dce6e0",
+        "railBorder": "#dce2dd",
+        "text": "#141d19",
+        "muted": "#526059",
+        "subtle": "#53615a",
+        "primary": "#1b5e4b",
+        "primaryHover": "#144839",
+        "primarySoft": "#e6f1ed",
+        "primaryFg": "#ffffff",
+        "success": "#16653d",
+        "successBg": "#ecf7f1",
+        "warning": "#924a0a",
+        "warningBg": "#fef6e9",
+        "danger": "#b42323",
+        "dangerBg": "#fdf2f2",
+        "info": "#155572",
+        "infoBg": "#edf6fb",
+        "border": "#e2e6e2",
+        "borderStrong": "#c8cfc9"
+      },
+      "dark": {
+        "bg": "#0f1512",
+        "surface": "#141c18",
+        "surfaceSubtle": "#18221d",
+        "surfaceHover": "#1e2a24",
+        "railBg": "#121916",
+        "railActive": "#1f3129",
+        "text": "#eaf1ec",
+        "muted": "#9ab0a5",
+        "primary": "#52b79a",
+        "primaryHover": "#6bc8ad",
+        "primaryFg": "#0a1612",
+        "border": "#24302a",
+        "borderStrong": "#374840"
+      }
+    },
+    "typography": {
+      "sans": "'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif",
+      "mono": "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
+      "scale": {
+        "xs": "0.75rem",
+        "sm": "0.8125rem",
+        "base": "0.875rem",
+        "md": "1rem",
+        "lg": "1.1875rem",
+        "xl": "1.4375rem"
+      }
+    },
+    "layout": {
+      "sidebarWidth": "232px",
+      "topbarHeight": "52px",
+      "controlMinHeight": "34px",
+      "radiusSm": "6px",
+      "radius": "8px",
+      "radiusLg": "12px"
+    }
+  },
+  "primitives": [
+    "src/web/app/ui/Icon.tsx",
+    "src/web/app/ui/Drawer.tsx",
+    "src/web/app/ui/Modal.tsx",
+    "src/web/app/ui/Badge.tsx",
+    "src/web/app/ui/Skeleton.tsx",
+    "src/web/app/ui/EmptyState.tsx"
+  ]
+}

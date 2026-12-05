@@ -7,6 +7,9 @@ import {
 import { MEDIA_STATUS_LABEL } from '../components/statusLabels.ts';
 import { useFeedback } from '../hooks/useFeedback.ts';
 import { useResource } from '../hooks/useResource.ts';
+import { Badge, type BadgeTone } from '../ui/Badge.tsx';
+import { StatCard } from '../ui/StatCard.tsx';
+import { Icon } from '../ui/Icon.tsx';
 
 const client = new ContentManagerClient();
 
@@ -86,6 +89,7 @@ export function MediaPage(): React.ReactElement {
   const [productId, setProductId] = useState('');
   const [intentType, setIntentType] = useState<'avif' | 'variant'>('avif');
   const [ogCategory, setOgCategory] = useState('');
+  const [dragOver, setDragOver] = useState(false);
 
   const handleFile = async (file: File | undefined): Promise<void> => {
     clear();
@@ -251,46 +255,143 @@ export function MediaPage(): React.ReactElement {
   const alertMessage = actionError ?? media.error;
   const statusMessage = feedback && feedback.kind !== 'error' ? feedback.message : null;
 
+  const statusTone = (s: string): BadgeTone => {
+    if (s === 'active' || s === 'succeeded' || s === 'applied') return 'success';
+    if (s === 'failed' || s === 'missing') return 'danger';
+    if (s === 'orphan' || s === 'pending' || s === 'staged') return 'warning';
+    if (s === 'running' || s === 'generated') return 'info';
+    return 'neutral';
+  };
+
   return (
     <main role="main" aria-label="Medios">
-      <h1>Medios y derivados ({summary.total ?? 0} archivos)</h1>
+      <div className="cm-page-header">
+        <div className="cm-page-header__title">
+          <h1>Medios y derivados ({(summary.total ?? 0).toLocaleString('es-CL')} archivos)</h1>
+          <span className="cm-page-header__subtitle">
+            Sube imágenes, genera derivados AVIF/WebP y administra imágenes OG de categorías
+          </span>
+        </div>
+      </div>
+
+      <section className="cm-kpi-grid" aria-label="Resumen de medios">
+        <StatCard
+          label="Activos"
+          value={(summary.active ?? 0).toLocaleString('es-CL')}
+          tone="success"
+          active={filter === 'active'}
+          onClick={() => setFilter(filter === 'active' ? 'all' : 'active')}
+        />
+        <StatCard
+          label="Huérfanos"
+          value={(summary.orphans ?? 0).toLocaleString('es-CL')}
+          tone={(summary.orphans ?? 0) > 0 ? 'warning' : 'neutral'}
+          active={filter === 'orphan'}
+          onClick={() => setFilter(filter === 'orphan' ? 'all' : 'orphan')}
+        />
+        <StatCard
+          label="Generados"
+          value={(summary.generated ?? 0).toLocaleString('es-CL')}
+          tone="brand"
+          active={filter === 'generated'}
+          onClick={() => setFilter(filter === 'generated' ? 'all' : 'generated')}
+        />
+        <StatCard
+          label="Faltantes"
+          value={(summary.missing ?? 0).toLocaleString('es-CL')}
+          tone={(summary.missing ?? 0) > 0 ? 'danger' : 'neutral'}
+          active={filter === 'missing'}
+          onClick={() => setFilter(filter === 'missing' ? 'all' : 'missing')}
+        />
+      </section>
 
       {alertMessage && (
-        <p role="alert" style={{ color: '#c62828' }}>
-          {alertMessage}
-        </p>
+        <div className="cm-feedback cm-feedback--error" role="alert">
+          <span>{alertMessage}</span>
+        </div>
       )}
       {statusMessage && (
-        <p role="status" style={{ color: '#2e7d32' }}>
-          {statusMessage}
-        </p>
+        <div className="cm-feedback cm-feedback--success" role="status">
+          <span>{statusMessage}</span>
+        </div>
       )}
-      {loading && <p>Cargando…</p>}
+      {loading && <p aria-live="polite">Cargando…</p>}
 
-      <section aria-label="Subir y crear intent" style={{ marginBottom: '1.5rem' }}>
-        <h2>Ingesta y derivados</h2>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <label>
-            Archivo:{' '}
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
-              onChange={(e) => void handleFile(e.currentTarget.files?.[0])}
-            />
-          </label>
-          {fileName && <span style={{ fontSize: '0.85rem', color: '#6c757d' }}>{fileName}</span>}
-          <label>
-            Destino:{' '}
+      <section aria-label="Subir y crear intent" className="cm-card">
+        <div className="cm-card__header">
+          <h2>Ingesta y derivados</h2>
+          <span className="cm-field__hint">1. Subir archivo → 2. Destino → 3. Crear y aplicar</span>
+        </div>
+
+        <div className="cm-form-grid">
+          <div className="cm-field cm-field--full">
+            <label
+              className={`cm-dropzone${dragOver ? ' is-dragover' : ''}`}
+              style={{
+                textAlign: 'left',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.85rem',
+                flexWrap: 'wrap',
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                void handleFile(e.dataTransfer.files?.[0]);
+              }}
+            >
+              <div>
+                <div className="cm-dropzone__title">
+                  <span className="cm-step-badge">1</span>
+                  Archivo de imagen (PNG, JPG, WebP, AVIF o GIF)
+                </div>
+                <div className="cm-dropzone__sub">
+                  {fileName ? (
+                    <span>
+                      Seleccionado: <strong>{fileName}</strong>
+                    </span>
+                  ) : (
+                    'Arrastra una foto aquí o haz clic para seleccionar desde tu equipo.'
+                  )}
+                </div>
+              </div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                <input
+                  type="file"
+                  className="cm-sr-only"
+                  accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+                  onChange={(e) => void handleFile(e.currentTarget.files?.[0])}
+                />
+                <span className="cm-dropzone__trigger">
+                  <Icon name="upload" size={14} />
+                  <span>{fileName ? 'Cambiar archivo' : 'Elegir imagen'}</span>
+                </span>
+                {fileName && <Badge tone="info">{fileName}</Badge>}
+              </div>
+            </label>
+          </div>
+
+          <label className="cm-field">
+            <span className="cm-field__label">
+              <span className="cm-step-badge">2</span>Destino
+            </span>
             <input
               type="text"
               value={targetPath}
               onChange={(e) => setTargetPath(e.currentTarget.value)}
-              style={{ width: '220px', padding: '0.25rem' }}
+              placeholder="assets/images/producto.png"
               aria-label="Ruta destino"
             />
           </label>
-          <label>
-            Producto:{' '}
+
+          <label className="cm-field">
+            <span className="cm-field__label">Producto</span>
             <select
               value={productId}
               onChange={(e) => setProductId(e.currentTarget.value)}
@@ -304,8 +405,9 @@ export function MediaPage(): React.ReactElement {
               ))}
             </select>
           </label>
-          <label>
-            Tipo:{' '}
+
+          <label className="cm-field">
+            <span className="cm-field__label">Tipo de derivado</span>
             <select
               value={intentType}
               onChange={(e) => setIntentType(e.currentTarget.value as 'avif' | 'variant')}
@@ -315,14 +417,36 @@ export function MediaPage(): React.ReactElement {
               <option value="variant">Variant 480</option>
             </select>
           </label>
-          <button onClick={() => void createIntent(intentType)} disabled={loading}>
-            Crear intent
-          </button>
+
+          <div
+            className="cm-field"
+            style={{ justifyContent: 'flex-end', alignItems: 'flex-start' }}
+          >
+            <button
+              type="button"
+              className="btn--primary"
+              onClick={() => void createIntent(intentType)}
+              disabled={loading}
+            >
+              <Icon name="plus" size={14} />
+              <span>Crear intent</span>
+            </button>
+          </div>
         </div>
 
-        <div style={{ marginTop: '0.75rem' }}>
-          <label>
-            OG de categoría:{' '}
+        <div
+          style={{
+            marginTop: '1rem',
+            paddingTop: '0.85rem',
+            borderTop: '1px solid var(--color-border)',
+            display: 'flex',
+            gap: '0.6rem',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+          }}
+        >
+          <label className="cm-filter-field">
+            <span>OG de categoría:</span>
             <select
               value={ogCategory}
               onChange={(e) => setOgCategory(e.currentTarget.value)}
@@ -335,14 +459,18 @@ export function MediaPage(): React.ReactElement {
                 </option>
               ))}
             </select>
-          </label>{' '}
+          </label>
           <button
+            type="button"
+            className="btn--sm"
             onClick={() => void createIntent('og', { category_slug: ogCategory })}
             disabled={!ogCategory || loading}
           >
             Generar OG
-          </button>{' '}
+          </button>
           <button
+            type="button"
+            className="btn--sm btn--danger"
             onClick={() => void createIntent('og-delete', { category_slug: ogCategory })}
             disabled={!ogCategory || loading}
           >
@@ -351,171 +479,210 @@ export function MediaPage(): React.ReactElement {
         </div>
       </section>
 
-      <section aria-label="Intents" style={{ marginBottom: '1.5rem' }}>
-        <h2>Intents ({intents.length})</h2>
-        {intents.length > 0 && (
-          <p style={{ fontSize: '0.85rem', color: '#6c757d' }}>
-            {Object.entries(statusCounts())
-              .map(([status, count]) => `${status}: ${count}`)
-              .join(' · ')}
-          </p>
-        )}
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
-          <span style={{ alignSelf: 'center', fontSize: '0.9rem' }}>
-            {selectedIntents.size} seleccionados
-          </span>
-          <button onClick={() => void handleBatch('run')} disabled={selectedIntents.size === 0}>
-            Ejecutar seleccionados
-          </button>
-          <button onClick={() => void handleBatch('cancel')} disabled={selectedIntents.size === 0}>
-            Cancelar seleccionados
-          </button>
-          <button
-            onClick={() => {
-              if (
-                window.confirm(
-                  `¿Descartar ${selectedIntents.size} intents seleccionados? Solo se elimina staging.`
-                )
-              ) {
-                void handleBatch('discard');
-              }
-            }}
-            disabled={selectedIntents.size === 0}
-          >
-            Descartar seleccionados
-          </button>
+      <section aria-label="Intents" className="cm-card">
+        <div className="cm-card__header">
+          <div>
+            <h2>Intents ({intents.length})</h2>
+            {intents.length > 0 && (
+              <p className="cm-field__hint">
+                {Object.entries(statusCounts())
+                  .map(([status, count]) => `${status}: ${count}`)
+                  .join(' · ')}
+              </p>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <Badge tone={selectedIntents.size > 0 ? 'brand' : 'neutral'}>
+              {selectedIntents.size} seleccionados
+            </Badge>
+            <button
+              type="button"
+              className="btn--sm"
+              onClick={() => void handleBatch('run')}
+              disabled={selectedIntents.size === 0}
+            >
+              Ejecutar seleccionados
+            </button>
+            <button
+              type="button"
+              className="btn--sm"
+              onClick={() => void handleBatch('cancel')}
+              disabled={selectedIntents.size === 0}
+            >
+              Cancelar seleccionados
+            </button>
+            <button
+              type="button"
+              className="btn--sm btn--danger"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `¿Descartar ${selectedIntents.size} intents seleccionados? Solo se elimina staging.`
+                  )
+                ) {
+                  void handleBatch('discard');
+                }
+              }}
+              disabled={selectedIntents.size === 0}
+            >
+              Descartar seleccionados
+            </button>
+          </div>
         </div>
-        {intents.length === 0 && <p style={{ color: '#6c757d' }}>No hay intents.</p>}
+
+        {intents.length === 0 && <p className="cm-field__hint">No hay intents pendientes.</p>}
         {intents.length > 0 && (
-          <table
-            aria-label="Intents de medios"
-            style={{ width: '100%', borderCollapse: 'collapse' }}
-          >
+          <div className="cm-table-wrap">
+            <table className="cm-table" aria-label="Intents de medios">
+              <thead>
+                <tr>
+                  <th style={{ width: '2.25rem' }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Seleccionar todos los intents"
+                      checked={intents.length > 0 && selectedIntents.size === intents.length}
+                      onChange={(e) => {
+                        setSelectedIntents(
+                          e.target.checked ? new Set(intents.map((i) => i.id)) : new Set()
+                        );
+                      }}
+                    />
+                  </th>
+                  <th>Intent</th>
+                  <th>Tipo</th>
+                  <th>Estado</th>
+                  <th>Progreso</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {intents.map((intent) => (
+                  <tr key={intent.id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Seleccionar intent ${intent.id}`}
+                        checked={selectedIntents.has(intent.id)}
+                        onChange={(e) => toggleIntent(intent.id, e.target.checked)}
+                      />
+                    </td>
+                    <td>
+                      <code>{intent.id}</code>
+                      <div className="cm-field__hint">{intent.target_path ?? ''}</div>
+                      {intent.errors.length > 0 && (
+                        <div className="cm-field__error">{intent.errors.join('; ')}</div>
+                      )}
+                    </td>
+                    <td>
+                      <Badge tone="neutral">{intent.type}</Badge>
+                    </td>
+                    <td>
+                      <Badge tone={statusTone(intent.status)}>
+                        {MEDIA_STATUS_LABEL[intent.status] ?? intent.status}
+                      </Badge>
+                    </td>
+                    <td>
+                      <progress max={100} value={intent.progress} style={{ width: '84px' }} />
+                    </td>
+                    <td>
+                      <div className="cm-row-actions">
+                        {(intent.status === 'pending' ||
+                          intent.status === 'failed' ||
+                          intent.status === 'cancelled') && (
+                          <button
+                            type="button"
+                            className="btn--sm btn--primary"
+                            onClick={() => void intentAction(intent.id, 'run')}
+                          >
+                            Ejecutar
+                          </button>
+                        )}
+                        {intent.status === 'running' && (
+                          <button
+                            type="button"
+                            className="btn--sm"
+                            onClick={() => void intentAction(intent.id, 'cancel')}
+                          >
+                            Cancelar
+                          </button>
+                        )}
+                        {intent.status === 'succeeded' && (
+                          <button
+                            type="button"
+                            className="btn--sm btn--primary"
+                            onClick={() => void intentAction(intent.id, 'apply')}
+                          >
+                            Aplicar
+                          </button>
+                        )}
+                        {intent.status !== 'running' && (
+                          <button
+                            type="button"
+                            className="btn--sm btn--ghost"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `¿Descartar el intent ${intent.id}? Solo se elimina staging.`
+                                )
+                              ) {
+                                void intentAction(intent.id, 'discard');
+                              }
+                            }}
+                          >
+                            Descartar
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section aria-label="Inventario" className="cm-card">
+        <div className="cm-card__header">
+          <h2>Inventario ({filtered.length})</h2>
+          <label className="cm-filter-field">
+            <span>Estado:</span>
+            <select value={filter} onChange={(e) => setFilter(e.currentTarget.value)}>
+              <option value="all">Todos</option>
+              <option value="active">Activos</option>
+              <option value="orphan">Huérfanos</option>
+              <option value="generated">Generados</option>
+              <option value="staged">Staging</option>
+              <option value="missing">Faltantes</option>
+            </select>
+          </label>
+        </div>
+        <div className="cm-table-wrap">
+          <table className="cm-table" aria-label="Inventario de medios">
             <thead>
               <tr>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>
-                  <input
-                    type="checkbox"
-                    aria-label="Seleccionar todos los intents"
-                    checked={intents.length > 0 && selectedIntents.size === intents.length}
-                    onChange={(e) => {
-                      setSelectedIntents(
-                        e.target.checked ? new Set(intents.map((i) => i.id)) : new Set()
-                      );
-                    }}
-                  />
-                </th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Intent</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Tipo</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Estado</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Progreso</th>
-                <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Acciones</th>
+                <th>Archivo</th>
+                <th>Estado</th>
+                <th>Producto</th>
               </tr>
             </thead>
             <tbody>
-              {intents.map((intent) => (
-                <tr key={intent.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Seleccionar intent ${intent.id}`}
-                      checked={selectedIntents.has(intent.id)}
-                      onChange={(e) => toggleIntent(intent.id, e.target.checked)}
-                    />
+              {filtered.map((entry) => (
+                <tr key={entry.path}>
+                  <td>
+                    <code>{entry.path}</code>
                   </td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    <code>{intent.id}</code>
-                    <div style={{ fontSize: '0.8rem', color: '#6c757d' }}>
-                      {intent.target_path ?? ''}
-                    </div>
-                    {intent.errors.length > 0 && (
-                      <div style={{ fontSize: '0.8rem', color: '#c62828' }}>
-                        {intent.errors.join('; ')}
-                      </div>
-                    )}
+                  <td>
+                    <Badge tone={statusTone(entry.status)}>
+                      {MEDIA_STATUS_LABEL[entry.status] ?? entry.status}
+                    </Badge>
                   </td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>{intent.type}</td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    {MEDIA_STATUS_LABEL[intent.status] ?? intent.status}
-                  </td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    <progress max={100} value={intent.progress} style={{ width: '80px' }} />
-                  </td>
-                  <td style={{ padding: '0.25rem 0.5rem' }}>
-                    {(intent.status === 'pending' ||
-                      intent.status === 'failed' ||
-                      intent.status === 'cancelled') && (
-                      <button onClick={() => void intentAction(intent.id, 'run')}>Ejecutar</button>
-                    )}{' '}
-                    {intent.status === 'running' && (
-                      <button onClick={() => void intentAction(intent.id, 'cancel')}>
-                        Cancelar
-                      </button>
-                    )}{' '}
-                    {intent.status === 'succeeded' && (
-                      <button onClick={() => void intentAction(intent.id, 'apply')}>Aplicar</button>
-                    )}{' '}
-                    {intent.status !== 'running' && (
-                      <button
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `¿Descartar el intent ${intent.id}? Solo se elimina staging.`
-                            )
-                          ) {
-                            void intentAction(intent.id, 'discard');
-                          }
-                        }}
-                      >
-                        Descartar
-                      </button>
-                    )}
-                  </td>
+                  <td>{entry.productName ?? '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        )}
-      </section>
-
-      <section aria-label="Inventario">
-        <h2>Inventario</h2>
-        <label>
-          Estado:{' '}
-          <select value={filter} onChange={(e) => setFilter(e.currentTarget.value)}>
-            <option value="all">Todos</option>
-            <option value="active">Activos</option>
-            <option value="orphan">Huérfanos</option>
-            <option value="generated">Generados</option>
-            <option value="staged">Staging</option>
-            <option value="missing">Faltantes</option>
-          </select>
-        </label>
-        <table
-          aria-label="Inventario de medios"
-          style={{ width: '100%', borderCollapse: 'collapse', marginTop: '0.5rem' }}
-        >
-          <thead>
-            <tr>
-              <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Archivo</th>
-              <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Estado</th>
-              <th style={{ textAlign: 'left', padding: '0.25rem 0.5rem' }}>Producto</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((entry) => (
-              <tr key={entry.path} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                <td style={{ padding: '0.25rem 0.5rem' }}>
-                  <code>{entry.path}</code>
-                </td>
-                <td style={{ padding: '0.25rem 0.5rem' }}>
-                  {MEDIA_STATUS_LABEL[entry.status] ?? entry.status}
-                </td>
-                <td style={{ padding: '0.25rem 0.5rem' }}>{entry.productName ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        </div>
       </section>
     </main>
   );
