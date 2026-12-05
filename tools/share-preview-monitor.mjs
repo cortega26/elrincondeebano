@@ -15,10 +15,11 @@ import { parseOptionalIntegerOption, writeJsonReport } from './utils/cli.mjs';
 import { logger } from './utils/logger.mjs';
 
 const DEFAULT_BASE_URL = 'https://www.elrincondeebano.com';
+const APEX_BASE_URL = 'https://elrincondeebano.com';
 const DEFAULT_TIMEOUT_MS = 15000;
 const DEFAULT_REPORT_PATH = path.resolve('reports', 'share-preview', 'latest.json');
 const ALLOWED_HOSTS = new Set(['www.elrincondeebano.com', 'elrincondeebano.com']);
-const ALLOWED_ORIGINS = new Set(['https://www.elrincondeebano.com', 'https://elrincondeebano.com']);
+const ALLOWED_ORIGINS = new Set([DEFAULT_BASE_URL, APEX_BASE_URL]);
 const WHATSAPP_BOT_HEADERS = Object.freeze({
   accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
   'accept-language': 'en-US,en;q=0.8',
@@ -76,10 +77,10 @@ function toAllowlistedFetchUrl(target) {
   const suffix = `${target.pathname}${target.search}${target.hash}`;
 
   switch (target.origin) {
-    case 'https://www.elrincondeebano.com':
-      return new URL(suffix, 'https://www.elrincondeebano.com');
-    case 'https://elrincondeebano.com':
-      return new URL(suffix, 'https://elrincondeebano.com');
+    case DEFAULT_BASE_URL:
+      return new URL(suffix, DEFAULT_BASE_URL);
+    case APEX_BASE_URL:
+      return new URL(suffix, APEX_BASE_URL);
     default:
       fail(`Probe target must use an allowlisted origin: ${target.toString()}`);
   }

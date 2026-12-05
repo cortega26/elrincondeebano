@@ -2,47 +2,45 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { createRecoveryBannerController } from '../astro-poc/src/scripts/storefront/recovery-banner.js';
 
+let storageData;
+let storefrontStorage;
+
+beforeEach(() => {
+  storageData = new Map();
+  storefrontStorage = {
+    loadJson: vi.fn((key, fallback) => (storageData.has(key) ? storageData.get(key) : fallback)),
+    saveJson: vi.fn((key, value) => {
+      storageData.set(key, value);
+      return true;
+    }),
+  };
+  document.body.innerHTML = '';
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.body.innerHTML = '';
+});
+
+function makeController(overrides = {}) {
+  const dependencies = {
+    storefrontStorage,
+    loadCart: vi.fn(() => []),
+    saveCart: vi.fn(() => true),
+    updateBadge: vi.fn(),
+    renderCart: vi.fn(),
+    syncAllActionAreas: vi.fn(),
+    showCartSaveError: vi.fn(),
+    hidePostSubmitToast: vi.fn(),
+    onCartCleared: vi.fn(),
+    ...overrides,
+  };
+  return { controller: createRecoveryBannerController(dependencies), dependencies };
+}
+
 // This module keeps order-completion and service-onboarding responsibilities;
 // the disruptive cart recovery banner was deliberately removed site-wide.
 describe('storefront order-completion controller', () => {
-  let storageData;
-  let storefrontStorage;
-
-  beforeEach(() => {
-    storageData = new Map();
-    storefrontStorage = {
-      loadJson: vi.fn((key, fallback) =>
-        storageData.has(key) ? storageData.get(key) : fallback
-      ),
-      saveJson: vi.fn((key, value) => {
-        storageData.set(key, value);
-        return true;
-      }),
-    };
-    document.body.innerHTML = '';
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    document.body.innerHTML = '';
-  });
-
-  function makeController(overrides = {}) {
-    const dependencies = {
-      storefrontStorage,
-      loadCart: vi.fn(() => []),
-      saveCart: vi.fn(() => true),
-      updateBadge: vi.fn(),
-      renderCart: vi.fn(),
-      syncAllActionAreas: vi.fn(),
-      showCartSaveError: vi.fn(),
-      hidePostSubmitToast: vi.fn(),
-      onCartCleared: vi.fn(),
-      ...overrides,
-    };
-    return { controller: createRecoveryBannerController(dependencies), dependencies };
-  }
-
   it('does not expose banner, dismissal or TTL behavior', () => {
     const { controller } = makeController();
     expect(Object.keys(controller).sort()).toEqual(['initServiceOnboarding', 'markOrderAsSent']);

@@ -54,6 +54,16 @@ function makeController(container, totalElement, overrides = {}) {
   });
 }
 
+function mountCart() {
+  const container = document.createElement('div');
+  container.id = 'cart-items';
+  document.body.appendChild(container);
+  const totalElement = document.createElement('div');
+  totalElement.id = 'cart-total';
+  document.body.appendChild(totalElement);
+  return { container, totalElement, controller: makeController(container, totalElement) };
+}
+
 beforeEach(() => {
   document.body.innerHTML = '';
 });
@@ -65,14 +75,7 @@ afterEach(() => {
 
 describe('cart-view money math', () => {
   it('renders subtotal and total using effective price', () => {
-    const container = document.createElement('div');
-    container.id = 'cart-items';
-    document.body.appendChild(container);
-    const totalElement = document.createElement('div');
-    totalElement.id = 'cart-total';
-    document.body.appendChild(totalElement);
-
-    const controller = makeController(container, totalElement);
+    const { container, totalElement, controller } = mountCart();
 
     const cart = [
       {
@@ -103,11 +106,7 @@ describe('cart-view money math', () => {
   });
 
   it('clamps effective price to zero when discount exceeds price', () => {
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    const totalElement = document.createElement('div');
-    document.body.appendChild(totalElement);
-    const controller = makeController(container, totalElement);
+    const { container, totalElement, controller } = mountCart();
     const cart = [
       { id: 'p2', name: 'Gratis', price: 1000, discount: 1500, image: '', quantity: 1 },
     ];
@@ -118,14 +117,7 @@ describe('cart-view money math', () => {
   });
 
   it('removes share row when last item is removed', () => {
-    const container = document.createElement('div');
-    container.id = 'cart-items';
-    document.body.appendChild(container);
-    const totalElement = document.createElement('div');
-    totalElement.id = 'cart-total';
-    document.body.appendChild(totalElement);
-
-    const controller = makeController(container, totalElement);
+    const { container, totalElement, controller } = mountCart();
 
     const cart = [{ id: 'p1', name: 'Pan', price: 1000, discount: 200, image: '', quantity: 1 }];
     controller.renderCart(cart);
@@ -143,11 +135,7 @@ describe('cart-view money math', () => {
   });
 
   it('updates subtotal via targeted quantity change using effective price', () => {
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    const totalElement = document.createElement('div');
-    document.body.appendChild(totalElement);
-    const controller = makeController(container, totalElement);
+    const { container, totalElement, controller } = mountCart();
 
     controller.renderCart([
       { id: 'p1', name: 'Leche', price: 1000, discount: 200, image: '', quantity: 1 },

@@ -15,12 +15,13 @@ import { normalizeBaseUrl } from './share-preview-monitor.mjs';
 import { logger } from './utils/logger.mjs';
 
 const DEFAULT_BASE_URL = 'https://www.elrincondeebano.com';
+const APEX_BASE_URL = 'https://elrincondeebano.com';
 const DEFAULT_ROUTE = '/';
 const DEFAULT_TIMEOUT_MS = 15000;
 const DEFAULT_ATTEMPTS = 5;
 const DEFAULT_REPORT_PATH = path.resolve('reports', 'share-preview', 'diagnostics-home.json');
 const ALLOWED_HOSTS = new Set(['www.elrincondeebano.com', 'elrincondeebano.com']);
-const ALLOWED_ORIGINS = new Set(['https://www.elrincondeebano.com', 'https://elrincondeebano.com']);
+const ALLOWED_ORIGINS = new Set([DEFAULT_BASE_URL, APEX_BASE_URL]);
 const CHALLENGE_PATTERN =
   /attention required|just a moment|cf-browser-verification|cdn-cgi\/challenge-platform|enable javascript and cookies/i;
 
@@ -168,10 +169,10 @@ function toAllowlistedFetchUrl(target) {
   const suffix = `${target.pathname}${target.search}${target.hash}`;
 
   switch (target.origin) {
-    case 'https://www.elrincondeebano.com':
-      return new URL(suffix, 'https://www.elrincondeebano.com');
-    case 'https://elrincondeebano.com':
-      return new URL(suffix, 'https://elrincondeebano.com');
+    case DEFAULT_BASE_URL:
+      return new URL(suffix, DEFAULT_BASE_URL);
+    case APEX_BASE_URL:
+      return new URL(suffix, APEX_BASE_URL);
     default:
       throw new Error(`Probe target must use an allowlisted origin: ${target.toString()}`);
   }

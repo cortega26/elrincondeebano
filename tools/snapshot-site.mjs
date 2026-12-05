@@ -217,16 +217,7 @@ async function runCli() {
     });
 
     if (removedSnapshot) {
-      const artifactPath = resolveSnapshotPath(removedSnapshot.file);
-      if (artifactPath) {
-        try {
-          await unlink(artifactPath);
-        } catch (error) {
-          if (error.code !== 'ENOENT') {
-            throw error;
-          }
-        }
-      }
+      await unlinkIfExists(resolveSnapshotPath(removedSnapshot.file));
     }
 
     logger.info('snapshot-created', { snapshot: entry });
@@ -235,6 +226,19 @@ async function runCli() {
       await appendSnapshotMetadata(manifestPath, removedSnapshot);
     }
     throw error;
+  }
+}
+
+async function unlinkIfExists(artifactPath) {
+  if (!artifactPath) {
+    return;
+  }
+  try {
+    await unlink(artifactPath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      throw error;
+    }
   }
 }
 

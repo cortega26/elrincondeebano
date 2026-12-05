@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Landing de impresiones', () => {
+test.describe('Landing de impresiones — descubrimiento y controles', () => {
   test('is discoverable from the store and has correct metadata', async ({ page }) => {
     await page.goto('/');
     const homeLink = page.locator('.home-entry__help-link[href="/impresiones/"]');
@@ -25,7 +25,9 @@ test.describe('Landing de impresiones', () => {
     );
   });
 
-  test('offers discoverable minus/plus buttons that update prices and enforce zero', async ({ page }) => {
+  test('offers discoverable minus/plus buttons that update prices and enforce zero', async ({
+    page,
+  }) => {
     await page.goto('/impresiones/');
 
     const bw = page.locator('#printing-bw');
@@ -55,7 +57,9 @@ test.describe('Landing de impresiones', () => {
 
     await page.locator('#printing-bw-oficio').fill('1');
     await expect(page.locator('#printing-total')).toContainText('1.350');
-    const message = new URL((await whatsapp.getAttribute('href')) as string).searchParams.get('text');
+    const message = new URL((await whatsapp.getAttribute('href')) as string).searchParams.get(
+      'text'
+    );
     expect(message).toContain('Total: $1.350');
 
     await colorMinus.click();
@@ -63,7 +67,9 @@ test.describe('Landing de impresiones', () => {
     await expect(colorMinus).toBeDisabled();
     await expect(page.locator('#printing-total')).toContainText('950');
   });
+});
 
+test.describe('Landing de impresiones — límites y respuesta móvil', () => {
   test('steppers respect manual editing and the 500-page limit', async ({ page }) => {
     await page.goto('/impresiones/');
 
@@ -113,7 +119,9 @@ test.describe('Landing de impresiones', () => {
     await page.getByRole('button', { name: 'Agregar una página a color carta' }).click();
     await expect(page.locator('#printing-color')).toHaveValue('1');
   });
+});
 
+test.describe('Landing de impresiones — cotización', () => {
   test('updates a mixed order and prepares the real WhatsApp prequote', async ({ page }) => {
     await page.goto('/impresiones/');
 
@@ -132,7 +140,9 @@ test.describe('Landing de impresiones', () => {
     await expect(page.locator('#printing-service-cost')).toContainText('500');
     await expect(whatsapp).toHaveAttribute('href', /^https:\/\/wa\.me\/56951118901\?text=/);
 
-    const message = new URL((await whatsapp.getAttribute('href')) as string).searchParams.get('text');
+    const message = new URL((await whatsapp.getAttribute('href')) as string).searchParams.get(
+      'text'
+    );
     expect(message).toContain('Blanco y negro: 2 página(s)');
     expect(message).toContain('Color: 1 página(s)');
     expect(message).toContain('Formato: Carta.');
@@ -169,7 +179,9 @@ test.describe('Landing de impresiones', () => {
     await expect(page.locator('.printing-quote__total span')).toHaveText('Total');
     await expect(page.locator('.printing-quote__scope')).toContainText('Fotografías');
 
-    const message = new URL((await whatsapp.getAttribute('href')) as string).searchParams.get('text');
+    const message = new URL((await whatsapp.getAttribute('href')) as string).searchParams.get(
+      'text'
+    );
     expect(message).toContain('Formato: Carta.');
     expect(message).toContain('Formato: Oficio.');
     expect(message).toContain('Blanco y negro: 3 página(s) a $250 c/u');
@@ -180,11 +192,17 @@ test.describe('Landing de impresiones', () => {
     await oficioBw.fill('0');
     await oficioColor.fill('0');
     await expect(total).toContainText('1.300');
-    const cartaMessage = new URL((await whatsapp.getAttribute('href')) as string).searchParams.get('text');
+    const cartaMessage = new URL((await whatsapp.getAttribute('href')) as string).searchParams.get(
+      'text'
+    );
     expect(cartaMessage).not.toContain('Formato: Oficio.');
   });
+});
 
-  test('can share an on-device PDF and prequote through the native share sheet', async ({ page }) => {
+test.describe('Landing de impresiones — compartir archivo', () => {
+  test('can share an on-device PDF and prequote through the native share sheet', async ({
+    page,
+  }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'canShare', {
         configurable: true,
@@ -246,9 +264,13 @@ test.describe('Landing de impresiones', () => {
     await expect(page.locator('#printing-file-feedback')).toContainText('adjúntalo allí');
     const href = await page.locator('#printing-whatsapp').getAttribute('href');
     expect(href).toMatch(/^https:\/\/wa\.me\//);
-    expect(new URL(href as string).searchParams.get('text')).toContain('Tipo: impresión desde archivo digital.');
+    expect(new URL(href as string).searchParams.get('text')).toContain(
+      'Tipo: impresión desde archivo digital.'
+    );
   });
+});
 
+test.describe('Landing de impresiones — fotocopias y validaciones', () => {
   test('physical photocopies coordinate handoff, never try to share a file', async ({ page }) => {
     await page.goto('/impresiones/');
     await page.locator('#printing-file').setInputFiles({

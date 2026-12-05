@@ -6,6 +6,14 @@ async function waitForReady(page: Page) {
   await page.waitForFunction(() => window.__APP_READY__ === true);
 }
 
+function formatClp(value: number) {
+  return new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency: 'CLP',
+    minimumFractionDigits: 0,
+  }).format(value);
+}
+
 test('canonical cart storage survives a refresh on the shipped Astro storefront', async ({
   page,
 }) => {
@@ -647,22 +655,16 @@ test('stale persisted prices refresh from the live catalog without rewriting sto
   await expect(offcanvas).toBeVisible();
 
   const effectivePrice = Math.max(0, product.price - (product.discount || 0));
-  const format = (value: number) =>
-    new Intl.NumberFormat('es-CL', {
-      style: 'currency',
-      currency: 'CLP',
-      minimumFractionDigits: 0,
-    }).format(value);
 
   const line = offcanvas.locator(`#cart-items .cart-item[data-id="${product.id}"]`);
   await expect(line.locator('.cart-item__price-line')).toHaveText(
-    `Unitario: ${format(effectivePrice)}`
+    `Unitario: ${formatClp(effectivePrice)}`
   );
   await expect(line.locator('.cart-item__subtotal')).toHaveText(
-    `Subtotal: ${format(effectivePrice * 2)}`
+    `Subtotal: ${formatClp(effectivePrice * 2)}`
   );
   await expect(line.locator('.item-quantity')).toHaveText('2');
-  await expect(page.locator('#cart-total')).toHaveText(`Total: ${format(effectivePrice * 2)}`);
+  await expect(page.locator('#cart-total')).toHaveText(`Total: ${formatClp(effectivePrice * 2)}`);
 
   // The display refresh is in-memory by design: the persisted snapshot keeps
   // its stale price (writing refreshed fields could collapse rows on the next
@@ -716,13 +718,6 @@ test('checkout from a page without product cards prices stale lines from the cat
   await page.reload({ waitUntil: 'networkidle' });
   await waitForReady(page);
 
-  const format = (value: number) =>
-    new Intl.NumberFormat('es-CL', {
-      style: 'currency',
-      currency: 'CLP',
-      minimumFractionDigits: 0,
-    }).format(value);
-
   await expect(page.locator('#cart-count')).toHaveText('2');
   await page.locator('#cart-icon').click();
   const offcanvas = page.locator('#cartOffcanvas');
@@ -730,12 +725,12 @@ test('checkout from a page without product cards prices stale lines from the cat
 
   const line = offcanvas.locator(`#cart-items .cart-item[data-id="${product.id}"]`);
   await expect(line.locator('.cart-item__price-line')).toHaveText(
-    `Unitario: ${format(liveEffective)}`
+    `Unitario: ${formatClp(liveEffective)}`
   );
   await expect(line.locator('.cart-item__subtotal')).toHaveText(
-    `Subtotal: ${format(liveEffective * 2)}`
+    `Subtotal: ${formatClp(liveEffective * 2)}`
   );
-  await expect(page.locator('#cart-total')).toHaveText(`Total: ${format(liveEffective * 2)}`);
+  await expect(page.locator('#cart-total')).toHaveText(`Total: ${formatClp(liveEffective * 2)}`);
 
   await page.evaluate(() => {
     (window as any).__openCallCount = 0;

@@ -48,26 +48,6 @@ describe('active logger redaction', () => {
     expect(entry.safe_field).toBe('keep');
   });
 
-  it('truncates long strings beyond 512 characters', () => {
-    const longString = 'x'.repeat(600);
-    const meta = sanitizeLogMeta({ text: longString });
-    expect(meta.text).toBe('x'.repeat(509) + '...');
-    expect(meta.text.length).toBe(512);
-  });
-
-  it('detects and marks circular references', () => {
-    const circular = { name: 'test' };
-    circular.self = circular;
-
-    const meta = sanitizeLogMeta({ data: circular });
-    expect(meta.data).toEqual({ name: 'test', self: '[Circular]' });
-  });
-
-  it('normalizes Error objects', () => {
-    const meta = sanitizeLogMeta({ err: new Error('something broke') });
-    expect(meta.err).toEqual({ name: 'Error', message: 'something broke' });
-  });
-
   it('handles deeply nested sensitive keys', () => {
     const spy = vi.spyOn(console, 'info').mockImplementation(() => {});
 
@@ -95,6 +75,28 @@ describe('active logger redaction', () => {
     expect(entry.items[0].id).toBe(1);
     expect(entry.items[1].token).toBe('[REDACTED]');
     expect(entry.items[1].id).toBe(2);
+  });
+});
+
+describe('sanitizeLogMeta', () => {
+  it('truncates long strings beyond 512 characters', () => {
+    const longString = 'x'.repeat(600);
+    const meta = sanitizeLogMeta({ text: longString });
+    expect(meta.text).toBe('x'.repeat(509) + '...');
+    expect(meta.text.length).toBe(512);
+  });
+
+  it('detects and marks circular references', () => {
+    const circular = { name: 'test' };
+    circular.self = circular;
+
+    const meta = sanitizeLogMeta({ data: circular });
+    expect(meta.data).toEqual({ name: 'test', self: '[Circular]' });
+  });
+
+  it('normalizes Error objects', () => {
+    const meta = sanitizeLogMeta({ err: new Error('something broke') });
+    expect(meta.err).toEqual({ name: 'Error', message: 'something broke' });
   });
 
   it('preserves null and undefined values', () => {

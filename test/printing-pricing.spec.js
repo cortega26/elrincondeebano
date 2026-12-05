@@ -34,9 +34,7 @@ describe('printing service quote', () => {
       total: 1300,
     });
     expect(result.total).toBe(
-      PRINTING_RATES.service +
-        2 * PRINTING_RATES.blackAndWhite +
-        PRINTING_RATES.color
+      PRINTING_RATES.service + 2 * PRINTING_RATES.blackAndWhite + PRINTING_RATES.color
     );
   });
 
@@ -63,7 +61,9 @@ describe('printing service quote', () => {
     });
     expect(oficio.total - carta.total).toBe(2 * 50 + 100);
   });
+});
 
+describe('printing service quote — limits and validation', () => {
   it('does not apply oficio surcharge to the fixed fee or an empty order', () => {
     const empty = calculatePrintingQuote(0, 0, 'oficio');
     expect(empty).toMatchObject({ serviceCost: 0, total: 0, hasPages: false });
@@ -72,12 +72,9 @@ describe('printing service quote', () => {
     expect(calculatePrintingQuote(1, 0, 'oficio').total).toBe(750);
   });
 
-  it.each(['A4', '', 'carta/oficio', null])(
-    'rejects unsupported format %s',
-    (paperSize) => {
-      expect(() => calculatePrintingQuote(1, 1, paperSize)).toThrow(RangeError);
-    }
-  );
+  it.each(['A4', '', 'carta/oficio', null])('rejects unsupported format %s', (paperSize) => {
+    expect(() => calculatePrintingQuote(1, 1, paperSize)).toThrow(RangeError);
+  });
 
   it('does not charge or enable WhatsApp for an empty order', () => {
     const result = calculatePrintingQuote(0, 0);
@@ -107,7 +104,9 @@ describe('printing service quote', () => {
         MAX_PRINTING_PAGES_PER_TYPE * (PRINTING_RATES.blackAndWhite + PRINTING_RATES.color)
     );
   });
+});
 
+describe('printing service quote — WhatsApp prequotes', () => {
   it('builds an encoded WhatsApp prequote with quantities, fee and no personal data', () => {
     const quote = calculatePrintingQuote(2, 1);
     const href = buildPrintingWhatsAppUrl(quote);
@@ -129,8 +128,9 @@ describe('printing service quote', () => {
   });
 
   it('includes oficio, its unit prices and adjusted total in the WhatsApp request', () => {
-    const message = new URL(buildPrintingWhatsAppUrl(calculatePrintingQuote(2, 1, 'oficio')))
-      .searchParams.get('text');
+    const message = new URL(
+      buildPrintingWhatsAppUrl(calculatePrintingQuote(2, 1, 'oficio'))
+    ).searchParams.get('text');
     expect(message).toContain('Formato: Oficio.');
     expect(message).toContain('a $250 c/u');
     expect(message).toContain('a $500 c/u');
@@ -151,9 +151,13 @@ describe('printing service quote', () => {
     const url = buildPrintingWhatsAppUrl(quote, { requestType: 'original' });
     expect(new URL(url).searchParams.get('text')).toBe(message);
     expect(buildPrintingWhatsAppMessage(quote)).toContain('Tipo: impresión desde archivo digital.');
-    expect(() => buildPrintingWhatsAppMessage(quote, { requestType: 'unknown' })).toThrow(RangeError);
+    expect(() => buildPrintingWhatsAppMessage(quote, { requestType: 'unknown' })).toThrow(
+      RangeError
+    );
   });
+});
 
+describe('printing service quote — combined formats & file validation', () => {
   it('combines carta and oficio independently and charges the service fee once', () => {
     const quote = calculateCombinedPrintingQuote({
       carta: { blackAndWhite: 2, color: 1 },
@@ -202,11 +206,22 @@ describe('printing service quote', () => {
   });
 
   it('validates local document metadata without uploading or reading file contents', () => {
-    for (const name of ['tarea.PDF', 'texto.doc', 'texto.DOCX', 'foto.jpg', 'foto.jpeg', 'foto.PNG']) {
+    for (const name of [
+      'tarea.PDF',
+      'texto.doc',
+      'texto.DOCX',
+      'foto.jpg',
+      'foto.jpeg',
+      'foto.PNG',
+    ]) {
       expect(validatePrintingFile({ name, size: 1024 })).toEqual({ valid: true, message: '' });
     }
-    expect(validatePrintingFile({ name: 'tarea.pdf', size: MAX_PRINTING_FILE_BYTES }).valid).toBe(true);
-    expect(validatePrintingFile({ name: 'tarea.pdf', size: MAX_PRINTING_FILE_BYTES + 1 }).valid).toBe(false);
+    expect(validatePrintingFile({ name: 'tarea.pdf', size: MAX_PRINTING_FILE_BYTES }).valid).toBe(
+      true
+    );
+    expect(
+      validatePrintingFile({ name: 'tarea.pdf', size: MAX_PRINTING_FILE_BYTES + 1 }).valid
+    ).toBe(false);
     expect(validatePrintingFile({ name: 'tarea.pdf', size: 0 }).valid).toBe(false);
     expect(validatePrintingFile({ name: 'tarea.exe', size: 200 }).valid).toBe(false);
     expect(validatePrintingFile({ name: 'tarea.pdf.exe', size: 200 }).valid).toBe(false);
@@ -216,8 +231,11 @@ describe('printing service quote', () => {
   it('preserves single fixed fee for physical and digital estimates alike', () => {
     const mixed = calculatePrintingQuote(2, 1, 'oficio');
     expect(mixed.serviceCost).toBe(500);
-    expect(buildPrintingWhatsAppMessage(mixed, { requestType: 'original' })).toContain('Total: $1.500');
-    expect(buildPrintingWhatsAppMessage(mixed, { requestType: 'archivo' })).toContain('Total: $1.500');
+    expect(buildPrintingWhatsAppMessage(mixed, { requestType: 'original' })).toContain(
+      'Total: $1.500'
+    );
+    expect(buildPrintingWhatsAppMessage(mixed, { requestType: 'archivo' })).toContain(
+      'Total: $1.500'
+    );
   });
-
 });

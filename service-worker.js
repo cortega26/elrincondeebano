@@ -3,12 +3,12 @@ const TEST_MODE =
   typeof module !== 'undefined' &&
   !(typeof globalThis !== 'undefined' && globalThis.__SW_RUNTIME_TEST__ === true);
 const CACHE_CONFIG = {
-  version: '2026-11-12-sw-nav-key',
+  version: '2026-12-05-sw-refactor',
   prefixes: {
-    static: 'ebano-static-2026-11-12-sw-nav-key',
-    dynamic: 'ebano-dynamic-2026-11-12-sw-nav-key',
-    products: 'ebano-products-2026-11-12-sw-nav-key',
-    html: 'ebano-html-2026-11-12-sw-nav-key',
+    static: 'ebano-static-2026-12-05-sw-refactor',
+    dynamic: 'ebano-dynamic-2026-12-05-sw-refactor',
+    products: 'ebano-products-2026-12-05-sw-refactor',
+    html: 'ebano-html-2026-12-05-sw-refactor',
   },
   duration: {
     html: 24 * 60 * 60 * 1000, // 1 day for HTML navigations (SSG, changes only on deploy)
@@ -118,30 +118,42 @@ const isNoStoreResponse = (response) => {
   return cacheControl.toLowerCase().includes('no-store');
 };
 
+const SERVICE_UNAVAILABLE_TEXT = 'Servicio no disponible';
+const PLAIN_UTF8_HEADERS = { 'Content-Type': 'text/plain; charset=utf-8' };
+
+const createServiceUnavailableResponse = () =>
+  new Response(SERVICE_UNAVAILABLE_TEXT, {
+    status: 504,
+    headers: PLAIN_UTF8_HEADERS,
+  });
+
+// Astro filenames are content-hashed: let the browser's HTTP cache handle
+// them and NEVER return stale executable code from our 24h SW cache.
+const ASTRO_HASHED_ASSET_RE = /^\/_astro\/.*\.(?:m?js|css)$/i;
+
 const shouldSkipCache = (request, url, { ignoreAuth = false } = {}) => {
   if (
-    url.pathname.startsWith('/admin') ||
-    url.pathname.startsWith('/admin-panel') ||
-    url.pathname.startsWith('/checkout') ||
-    url.pathname.startsWith('/order') ||
-    url.pathname.startsWith('/pedido') ||
-    url.pathname.startsWith('/carrito') ||
-    url.pathname.startsWith('/cart') ||
-    url.pathname.startsWith('/payment') ||
-    url.pathname.startsWith('/confirm') ||
-    url.pathname.startsWith('/cdn-cgi/image/') ||
     url.pathname === '/service-worker.js' ||
-    // Astro filenames are content-hashed: let the browser's HTTP cache handle
-    // them and NEVER return stale executable code from our 24h SW cache.
-    /^\/_astro\/.*\.(?:m?js|css)$/i.test(url.pathname)
+    ASTRO_HASHED_ASSET_RE.test(url.pathname) ||
+    [
+      '/admin',
+      '/admin-panel',
+      '/checkout',
+      '/order',
+      '/pedido',
+      '/carrito',
+      '/cart',
+      '/payment',
+      '/confirm',
+      '/cdn-cgi/image/',
+    ].some((prefix) => url.pathname.startsWith(prefix))
   ) {
     return true;
   }
   if (ignoreAuth) {
     return false;
   }
-  const authHeader = request.headers.get('authorization');
-  return Boolean(authHeader);
+  return Boolean(request.headers.get('authorization'));
 };
 
 const shouldBypass = (request, url) => shouldSkipCache(request, url, { ignoreAuth: true });
@@ -249,193 +261,186 @@ if (!TEST_MODE) {
     return null;
   };
 
+  const isFreshCachedResponse = (cached, type) =>
+    Boolean(
+      cached &&
+      cached.type !== 'opaque' &&
+      cached.type !== 'opaqueredirect' &&
+      isCacheFresh(cached, type)
+    );
+
+  const cacheIfStorable = async (cache, key, response, type) => {
+    if (response?.ok && !isNoStoreResponse(response)) {
+      const responseToCache = await addTimestamp(response.clone(), type);
+      await cache.put(key, responseToCache);
+    }
+  };
+
+  const handleNavigationRequest = async (req, skipCache) => {
+    const requestUrl = new URL(req.url);
+    // Plan 294: static pages are identical for every query string; key
+    // the HTML fallback by path so ?q= and utm_* do not duplicate copies.
+    const navKey = new Request(requestUrl.origin + requestUrl.pathname);
+    const htmlCache = await caches.open(CACHE_CONFIG.prefixes.html);
+
+    try {
+      const networkResponse = await fetch(req, { cache: 'no-store' });
+      if (networkResponse) {
+        if (!skipCache) {
+          await cacheIfStorable(htmlCache, navKey, networkResponse, 'html');
+        }
+        return networkResponse;
+      }
+    } catch (error) {
+      console.warn('Navigation fetch failed, attempting cache fallback:', error);
+    }
+
+    const cached = await htmlCache.match(navKey);
+    if (isFreshCachedResponse(cached, 'html')) {
+      return cached;
+    }
+
+    // Plan 294: the offline page is the honest fallback (its embedded
+    // catalog index cannot reprice the cart like a stale home would).
+    const fallback =
+      (await caches.match('/pages/offline.html')) || (await caches.match('/index.html'));
+    if (fallback) {
+      return fallback;
+    }
+
+    return new Response('Offline', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain' },
+    });
+  };
+
+  const handleSkipCacheRequest = async (req) => {
+    try {
+      const networkResponse = await fetch(req, { cache: 'no-store' });
+      if (networkResponse) {
+        return networkResponse;
+      }
+    } catch (error) {
+      console.warn('Bypass cache request failed:', error);
+    }
+
+    const fallback = await getFallbackResponse(req);
+    return fallback || createServiceUnavailableResponse();
+  };
+
+  const handleProductDataRequest = async (req) => {
+    const cache = await caches.open(CACHE_CONFIG.prefixes.products);
+    const cached = await cache.match(req);
+
+    try {
+      const networkResponse = await fetch(req, { cache: 'no-store' });
+      if (networkResponse) {
+        await cacheIfStorable(cache, req, networkResponse, 'products');
+        return networkResponse;
+      }
+    } catch (error) {
+      console.warn('Product data fetch failed, attempting cache fallback:', error);
+    }
+
+    if (isFreshCachedResponse(cached, 'products')) {
+      return cached;
+    }
+
+    return createServiceUnavailableResponse();
+  };
+
+  const revalidateAssetInBackground = (event, cache, req, type) => {
+    const revalidate = fetch(req)
+      .then(async (resp) => {
+        try {
+          await cacheIfStorable(cache, req, resp, type);
+        } catch (_) {
+          void _;
+        }
+      })
+      .catch(() => {});
+
+    if (event.waitUntil) {
+      try {
+        event.waitUntil(revalidate);
+      } catch (_) {
+        void _;
+      }
+    }
+  };
+
+  const loadUsableCachedAsset = async (cache, req) => {
+    const cached = await cache.match(req);
+    if (!cached) {
+      return null;
+    }
+    if (isNoStoreResponse(cached)) {
+      try {
+        await cache.delete(req);
+      } catch (error) {
+        console.warn('Failed to delete no-store cached response:', error);
+      }
+      return null;
+    }
+    return cached;
+  };
+
+  const handleAssetRequest = async (event, req, url) => {
+    const { cacheName, type } = getCacheKeyForRequest(url);
+    const cache = await caches.open(cacheName);
+    const cached = await loadUsableCachedAsset(cache, req);
+
+    if (isFreshCachedResponse(cached, type)) {
+      revalidateAssetInBackground(event, cache, req, type);
+      return cached;
+    }
+
+    try {
+      const freshResponse = await fetch(req);
+      if (freshResponse) {
+        await cacheIfStorable(cache, req, freshResponse, type);
+        return freshResponse;
+      }
+    } catch (error) {
+      console.warn('Asset fetch failed, falling back to cache:', error);
+      if (isFreshCachedResponse(cached, type)) {
+        return cached;
+      }
+      const fallback = await getFallbackResponse(req);
+      if (fallback) {
+        return fallback;
+      }
+    }
+
+    return createServiceUnavailableResponse();
+  };
+
   self.addEventListener('fetch', (event) => {
     const req = event.request;
     const url = new URL(req.url);
 
-    if (req.method !== 'GET' || shouldBypass(req, url)) {
-      return;
-    }
-
-    if (url.origin !== self.location.origin) {
+    if (req.method !== 'GET' || shouldBypass(req, url) || url.origin !== self.location.origin) {
       return;
     }
 
     const skipCache = shouldSkipCache(req, url);
 
     if (req.mode === 'navigate') {
-      event.respondWith(
-        (async () => {
-          const requestUrl = new URL(req.url);
-          // Plan 294: static pages are identical for every query string; key
-          // the HTML fallback by path so ?q= and utm_* do not duplicate copies.
-          const navKey = new Request(requestUrl.origin + requestUrl.pathname);
-          const htmlCache = await caches.open(CACHE_CONFIG.prefixes.html);
-          try {
-            const networkResponse = await fetch(req, { cache: 'no-store' });
-            if (networkResponse) {
-              if (!skipCache && networkResponse.ok && !isNoStoreResponse(networkResponse)) {
-                const responseToCache = await addTimestamp(networkResponse.clone(), 'html');
-                await htmlCache.put(navKey, responseToCache);
-              }
-              return networkResponse;
-            }
-          } catch (error) {
-            console.warn('Navigation fetch failed, attempting cache fallback:', error);
-          }
-
-          const cached = await htmlCache.match(navKey);
-          const canCheckFreshness =
-            cached && cached.type !== 'opaque' && cached.type !== 'opaqueredirect';
-          if (cached && canCheckFreshness && isCacheFresh(cached, 'html')) {
-            return cached;
-          }
-
-          // Plan 294: the offline page is the honest fallback (its embedded
-          // catalog index cannot reprice the cart like a stale home would).
-          const fallback =
-            (await caches.match('/pages/offline.html')) || (await caches.match('/index.html'));
-
-          if (fallback) {
-            return fallback;
-          }
-
-          return new Response('Offline', {
-            status: 503,
-            headers: { 'Content-Type': 'text/plain' },
-          });
-        })()
-      );
+      event.respondWith(handleNavigationRequest(req, skipCache));
       return;
     }
 
-    event.respondWith(
-      (async () => {
-        if (skipCache) {
-          try {
-            const networkResponse = await fetch(req, { cache: 'no-store' });
-            if (networkResponse) {
-              return networkResponse;
-            }
-          } catch (error) {
-            console.warn('Bypass cache request failed:', error);
-          }
+    if (skipCache) {
+      event.respondWith(handleSkipCacheRequest(req));
+      return;
+    }
 
-          const fallback = await getFallbackResponse(req);
-          if (fallback) {
-            return fallback;
-          }
+    if (isProductDataRequest(url)) {
+      event.respondWith(handleProductDataRequest(req));
+      return;
+    }
 
-          return new Response('Servicio no disponible', {
-            status: 504,
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-          });
-        }
-
-        if (isProductDataRequest(url)) {
-          const cache = await caches.open(CACHE_CONFIG.prefixes.products);
-          const cached = await cache.match(req);
-          try {
-            const networkResponse = await fetch(req, { cache: 'no-store' });
-            if (networkResponse) {
-              if (networkResponse.ok && !isNoStoreResponse(networkResponse)) {
-                const responseToCache = await addTimestamp(networkResponse.clone(), 'products');
-                await cache.put(req, responseToCache);
-              }
-              return networkResponse;
-            }
-          } catch (error) {
-            console.warn('Product data fetch failed, attempting cache fallback:', error);
-          }
-
-          const canCheckFreshness =
-            cached && cached.type !== 'opaque' && cached.type !== 'opaqueredirect';
-          if (cached && canCheckFreshness && isCacheFresh(cached, 'products')) {
-            return cached;
-          }
-
-          return new Response('Servicio no disponible', {
-            status: 504,
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-          });
-        }
-
-        const { cacheName, type } = getCacheKeyForRequest(url);
-        const cache = await caches.open(cacheName);
-        let cached = await cache.match(req);
-        const canCheckFreshness =
-          cached && cached.type !== 'opaque' && cached.type !== 'opaqueredirect';
-
-        if (cached && isNoStoreResponse(cached)) {
-          try {
-            await cache.delete(req);
-          } catch (error) {
-            console.warn('Failed to delete no-store cached response:', error);
-          }
-          cached = null;
-        } else if (cached && canCheckFreshness && isCacheFresh(cached, type)) {
-          const revalidate = fetch(req)
-            .then(async (resp) => {
-              if (resp && resp.ok && !isNoStoreResponse(resp)) {
-                try {
-                  const toCache = await addTimestamp(resp.clone(), type);
-                  await cache.put(req, toCache);
-                } catch (_) {
-                  void _;
-                }
-              }
-            })
-            .catch(() => {});
-          if (event.waitUntil) {
-            try {
-              event.waitUntil(revalidate);
-            } catch (_) {
-              void _;
-            }
-          }
-          return cached;
-        }
-
-        let freshResponse;
-        let networkError = false;
-        try {
-          freshResponse = await fetch(req);
-          if (freshResponse && freshResponse.ok) {
-            if (!isNoStoreResponse(freshResponse)) {
-              const responseToCache = await addTimestamp(freshResponse.clone(), type);
-              await cache.put(req, responseToCache);
-            }
-          }
-        } catch (error) {
-          networkError = true;
-          console.warn('Asset fetch failed, falling back to cache:', error);
-        }
-
-        if (freshResponse) {
-          return freshResponse;
-        }
-
-        if (cached) {
-          const canCheckFreshnessFallback =
-            cached.type !== 'opaque' && cached.type !== 'opaqueredirect';
-          if (networkError && canCheckFreshnessFallback && isCacheFresh(cached, type)) {
-            return cached;
-          }
-        }
-
-        if (networkError) {
-          const fallback = await getFallbackResponse(req);
-          if (fallback) {
-            return fallback;
-          }
-        }
-
-        return new Response('Servicio no disponible', {
-          status: 504,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-        });
-      })()
-    );
+    event.respondWith(handleAssetRequest(event, req, url));
   });
 
   // Enhanced message event handler with backwards compatibility

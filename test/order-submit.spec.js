@@ -191,22 +191,7 @@ describe('order-submit submitCartOrder', () => {
       'Timbre 2',
       new Set(),
     ]);
-    const [
-      previewCart,
-      previewTotal,
-      previewPayment,
-      previewSubstitution,
-      previewNote,
-      previewUnavailable,
-    ] = previewArgs;
-    const previewMessage = controller.buildWhatsAppMessageText(
-      previewCart,
-      previewTotal,
-      previewPayment,
-      previewSubstitution,
-      previewNote,
-      previewUnavailable
-    );
+    const previewMessage = controller.buildWhatsAppMessageText(...previewArgs);
     expect(previewMessage).toContain(`*Total:* $${expectedTotal.toLocaleString('es-CL')}`);
     expect(document.getElementById('order-confirm-summary').textContent).toContain(
       formatCurrency(expectedTotal)
