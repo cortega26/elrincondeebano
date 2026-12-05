@@ -1,6 +1,6 @@
 {
-  "version": "20260213-145517",
-  "last_updated": "2026-10-09T12:56:47.440Z",
+  "version": "",
+  "last_updated": "",
   "nav_groups": [
     {
       "id": "alimentos",
@@ -48,7 +48,7 @@
       "id": "test",
       "label": "Al Mayor",
       "order": 90,
-      "description": "Test Categoría",
+      "description": "",
       "enabled": false
     }
   ],
@@ -56,8 +56,8 @@
     {
       "id": "e",
       "title": "Electrónicos",
-      "product_key": "E",
-      "slug": "e",
+      "product_key": "Electronicos",
+      "slug": "electronicos",
       "description": "",
       "group_id": "varios",
       "order": 10,
@@ -106,17 +106,6 @@
       "group_id": "varios",
       "order": 10,
       "enabled": true,
-      "subcategories": []
-    },
-    {
-      "id": "Comestibles",
-      "title": "Comestibles",
-      "product_key": "Comestibles",
-      "slug": "Comestibles",
-      "description": "",
-      "group_id": "test",
-      "order": 10,
-      "enabled": false,
       "subcategories": []
     },
     {

@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T15:55:24.719Z",
-  "rev": 52,
+  "last_updated": "2026-12-05T17:53:49.424Z",
+  "rev": 70,
   "schema_version": 1,
   "products": [
     {
@@ -390,19 +390,19 @@
       "description": "Envase retornable",
       "price": 3800,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "Bebidas",
       "image_path": "assets/images/bebidas/Coca Cola Zero 3L.webp",
       "image_avif_path": "assets/images/bebidas/Coca Cola Zero 3L.avif",
       "order": 9,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "stock": {
-          "ts": "2026-03-30T20:22:25.551651Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T17:13:16.102Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         },
         "order": {
@@ -577,19 +577,19 @@
       "description": "Empaque de 140g",
       "price": 1300,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "SnacksDulces",
       "image_path": "assets/images/snacks_dulces/Galletas Mantequilla McKay 140g.webp",
       "image_avif_path": "assets/images/snacks_dulces/Galletas Mantequilla McKay 140g.avif",
       "order": 15,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "stock": {
-          "ts": "2025-11-08T14:36:54.918Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T17:11:04.203Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         },
         "description": {
@@ -953,21 +953,35 @@
     {
       "name": "Tocino Ahumado La Preferida",
       "description": "Empaque de 500g",
-      "price": 7500,
+      "price": 9900,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "Carnesyembutidos",
       "image_path": "assets/images/carnes_y_embutidos/Tocino Ahumado La Preferida 500g.webp",
       "image_avif_path": "assets/images/carnes_y_embutidos/Tocino Ahumado La Preferida 500g.avif",
       "order": 25,
       "is_archived": false,
-      "rev": 3,
+      "rev": 5,
       "field_last_modified": {
         "description": {
           "ts": "2026-10-18T16:37:25.120Z",
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "price": {
+          "ts": "2026-12-05T17:11:28.605Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-05T17:11:28.605Z",
+          "by": "admin",
+          "rev": 5,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -2352,14 +2366,21 @@
       "image_path": "assets/images/piscos/Pisco Sour Limón Zero Secreto Peruano 700mL.webp",
       "image_avif_path": "assets/images/piscos/Pisco Sour Limón Zero Secreto Peruano 700mL.avif",
       "order": 72,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "description": {
           "ts": "2026-10-18T16:37:25.120Z",
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T17:12:24.361Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -2463,36 +2484,6 @@
       "id": "p-ed5e02360893"
     },
     {
-      "name": "Doritos • Tortillas Maíz Queso",
-      "description": "Bolsa de 140g",
-      "price": 2000,
-      "discount": 0,
-      "stock": false,
-      "category": "SnacksSalados",
-      "image_path": "assets/images/snacks_salados/Doritos Queso 140gr.webp",
-      "image_avif_path": "assets/images/snacks_salados/Doritos Queso 140gr.avif",
-      "order": 76,
-      "is_archived": false,
-      "rev": 3,
-      "field_last_modified": {
-        "stock": {
-          "ts": "2026-01-13T22:34:19.383391Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
-          "changeset_id": null
-        },
-        "description": {
-          "ts": "2026-10-18T16:37:25.120Z",
-          "by": "git",
-          "rev": 2,
-          "base_rev": 1,
-          "changeset_id": null
-        }
-      },
-      "id": "p-4498f840ae22"
-    },
-    {
       "name": "Papas Caseras Marco Polo 200g",
       "description": "Bolsa de 200 g.",
       "price": 2200,
@@ -2525,14 +2516,21 @@
       "image_path": "assets/images/snacks_salados/Papas Rústicas Sal de Mar Marco Polo 150g.webp",
       "image_avif_path": "assets/images/snacks_salados/Papas Rústicas Sal de Mar Marco Polo 150g.avif",
       "order": 78,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "description": {
           "ts": "2026-10-18T16:37:25.120Z",
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T17:12:20.301Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -2585,8 +2583,8 @@
       "image_path": "assets/images/snacks_dulces/Nestlé - Super 8 - 4 unidades.webp",
       "image_avif_path": "assets/images/snacks_dulces/Nestlé - Super 8 - 4 unidades.avif",
       "order": 80,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "stock": {
           "ts": "2025-11-07T22:18:38.528Z",
@@ -2600,6 +2598,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T17:12:30.184Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -2795,8 +2800,8 @@
       "image_path": "assets/images/lacteos/Parmalat-Leche-Condensada-395-gr.png",
       "image_avif_path": "assets/images/lacteos/Parmalat-Leche-Condensada-395-gr.avif",
       "order": 87,
-      "is_archived": false,
-      "rev": 4,
+      "is_archived": true,
+      "rev": 5,
       "field_last_modified": {
         "stock": {
           "ts": "2026-09-15T15:43:44.572Z",
@@ -2810,6 +2815,13 @@
           "by": "git",
           "rev": 3,
           "base_rev": 2,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T17:12:36.355Z",
+          "by": "admin",
+          "rev": 5,
+          "base_rev": 4,
           "changeset_id": null
         }
       },
@@ -2825,14 +2837,21 @@
       "image_path": "assets/images/limpieza_y_aseo/Nova Clásica XL 45m.webp",
       "image_avif_path": "assets/images/limpieza_y_aseo/Nova Clásica XL 45m.avif",
       "order": 88,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "description": {
           "ts": "2026-10-18T16:37:25.120Z",
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T17:12:42.632Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -3890,8 +3909,8 @@
       "image_path": "assets/images/bebidas/Canada Dry - Agua Tónica 1,5L.webp",
       "image_avif_path": "assets/images/bebidas/Canada Dry - Agua Tónica 1,5L.avif",
       "order": 122,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "order": {
           "ts": "2025-10-15T22:35:18.285Z",
@@ -3905,6 +3924,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T17:13:02.989Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -5865,13 +5891,13 @@
       "description": "Botella de 750mL",
       "price": 11900,
       "discount": 1000,
-      "stock": true,
+      "stock": false,
       "category": "Espumantes",
       "image_path": "assets/images/espumantes/Valdivieso - Espumante Brut Limited 750mL.webp",
       "image_avif_path": "assets/images/espumantes/Valdivieso - Espumante Brut Limited 750mL.avif",
       "order": 165,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "name": {
           "ts": "2026-03-30T20:56:15.709273Z",
@@ -5902,10 +5928,10 @@
           "changeset_id": null
         },
         "stock": {
-          "ts": "2026-03-30T20:56:15.709273Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T17:47:37.458Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         },
         "category": {
@@ -6082,12 +6108,12 @@
       "price": 3000,
       "discount": 0,
       "stock": true,
-      "category": "E",
+      "category": "Electronicos",
       "image_path": "assets/images/electronicos/amazonbasics-aa-par-v2.webp",
       "image_avif_path": "assets/images/electronicos/amazonbasics-aa-par-v2.avif",
       "order": 168,
       "is_archived": false,
-      "rev": 5,
+      "rev": 7,
       "field_last_modified": {
         "image_path": {
           "ts": "2026-10-09T00:00:00.000Z",
@@ -6109,6 +6135,13 @@
           "rev": 4,
           "base_rev": 3,
           "changeset_id": null
+        },
+        "category": {
+          "ts": "2026-12-05T17:53:23.886Z",
+          "by": "admin",
+          "rev": 7,
+          "base_rev": 6,
+          "changeset_id": null
         }
       },
       "id": "p-ff2628a6318d"
@@ -6119,12 +6152,12 @@
       "price": 3000,
       "discount": 0,
       "stock": true,
-      "category": "E",
+      "category": "Electronicos",
       "image_path": "assets/images/electronicos/amazonbasics-aaa-par-v3.webp",
       "image_avif_path": "assets/images/electronicos/amazonbasics-aaa-par-v3.avif",
       "order": 169,
       "is_archived": false,
-      "rev": 7,
+      "rev": 9,
       "field_last_modified": {
         "image_path": {
           "ts": "2026-10-09T01:05:44.773Z",
@@ -6145,6 +6178,13 @@
           "by": "git",
           "rev": 6,
           "base_rev": 5,
+          "changeset_id": null
+        },
+        "category": {
+          "ts": "2026-12-05T17:53:40.565Z",
+          "by": "admin",
+          "rev": 9,
+          "base_rev": 8,
           "changeset_id": null
         }
       },
@@ -6156,12 +6196,12 @@
       "price": 2500,
       "discount": 0,
       "stock": true,
-      "category": "E",
+      "category": "Electronicos",
       "image_path": "assets/images/electronicos/duracell-cr2032-unitaria-v3.webp",
       "image_avif_path": "assets/images/electronicos/duracell-cr2032-unitaria-v3.avif",
       "order": 170,
       "is_archived": false,
-      "rev": 7,
+      "rev": 9,
       "field_last_modified": {
         "image_path": {
           "ts": "2026-10-09T02:40:26.193Z",
@@ -6182,6 +6222,13 @@
           "by": "git",
           "rev": 6,
           "base_rev": 5,
+          "changeset_id": null
+        },
+        "category": {
+          "ts": "2026-12-05T17:53:49.424Z",
+          "by": "admin",
+          "rev": 9,
+          "base_rev": 8,
           "changeset_id": null
         }
       },

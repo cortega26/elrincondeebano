@@ -1,8 +1,5 @@
 {
-  "schema_version": "1.0",
-  "source": "categories.json",
-  "version": "20260213-145517",
-  "last_updated": "2026-10-09T12:56:47.440Z",
+  "rev": 6,
   "nav_groups": [
     {
       "id": "alimentos",
@@ -10,8 +7,7 @@
         "default": "Alimentos"
       },
       "active": true,
-      "sort_order": 10,
-      "description": ""
+      "sort_order": 10
     },
     {
       "id": "bebidas",
@@ -19,8 +15,7 @@
         "default": "Bebidas"
       },
       "active": true,
-      "sort_order": 20,
-      "description": ""
+      "sort_order": 20
     },
     {
       "id": "alcohol",
@@ -28,8 +23,7 @@
         "default": "Alcohol"
       },
       "active": true,
-      "sort_order": 30,
-      "description": ""
+      "sort_order": 30
     },
     {
       "id": "snacks",
@@ -37,8 +31,7 @@
         "default": "Snacks y Confites"
       },
       "active": true,
-      "sort_order": 40,
-      "description": ""
+      "sort_order": 40
     },
     {
       "id": "hogar_mascotas",
@@ -46,8 +39,7 @@
         "default": "Hogar y Mascotas"
       },
       "active": true,
-      "sort_order": 50,
-      "description": ""
+      "sort_order": 50
     },
     {
       "id": "varios",
@@ -55,8 +47,7 @@
         "default": "Varios"
       },
       "active": true,
-      "sort_order": 60,
-      "description": ""
+      "sort_order": 60
     },
     {
       "id": "test",
@@ -64,15 +55,14 @@
         "default": "Al Mayor"
       },
       "active": false,
-      "sort_order": 90,
-      "description": "Test Categoría"
+      "sort_order": 90
     }
   ],
   "categories": [
     {
       "id": "e",
-      "key": "E",
-      "slug": "e",
+      "key": "Electronicos",
+      "slug": "electronicos",
       "display_name": {
         "default": "Electrónicos"
       },
@@ -132,19 +122,6 @@
       "active": true,
       "sort_order": 10,
       "description": "Explora nuestra selección de juegos de mesa en El Rincón de Ébano.",
-      "subcategories": []
-    },
-    {
-      "id": "Comestibles",
-      "key": "Comestibles",
-      "slug": "Comestibles",
-      "display_name": {
-        "default": "Comestibles"
-      },
-      "nav_group": "test",
-      "active": false,
-      "sort_order": 10,
-      "description": "",
       "subcategories": []
     },
     {
