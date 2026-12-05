@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T20:22:07.775Z",
-  "rev": 72,
+  "last_updated": "2026-12-05T20:27:54.706Z",
+  "rev": 74,
   "schema_version": 1,
   "products": [
     {
@@ -6548,6 +6548,52 @@
         }
       },
       "id": "01a247df-049f-7068-8d94-16b75155d777"
+    },
+    {
+      "name": "Loncoleche • Crema de leche sin lactosa",
+      "description": "Envase tetrabrik de 200mL",
+      "price": 1900,
+      "discount": 0,
+      "stock": true,
+      "category": "Lacteos",
+      "image_path": "assets/images/web/loncoleche-crema-de-leche-sin-lactosa.avif",
+      "image_avif_path": "assets/images/web/loncoleche-crema-de-leche-sin-lactosa.avif",
+      "order": 198,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-05T20:27:19.200Z",
+          "by": "admin",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "01a247e3-c520-7556-ac1c-564ab0ccbb56"
+    },
+    {
+      "name": "Soprole • Crema de Leche",
+      "description": "Envase tetrabrik de 200mL",
+      "price": 1900,
+      "discount": 0,
+      "stock": true,
+      "category": "Lacteos",
+      "image_path": "assets/images/web/soprole-crema-de-leche.avif",
+      "image_avif_path": "assets/images/web/soprole-crema-de-leche.avif",
+      "order": 199,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-05T20:27:54.706Z",
+          "by": "admin",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "01a247e4-4fd3-7640-81b9-a782fce136af"
     }
   ]
 }
