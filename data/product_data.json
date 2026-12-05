@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T20:27:54.706Z",
-  "rev": 74,
+  "last_updated": "2026-12-05T20:32:48.484Z",
+  "rev": 78,
   "schema_version": 1,
   "products": [
     {
@@ -119,13 +119,20 @@
       "image_avif_path": "assets/images/vinos/Carmenere Reserva Chivilingo Cousiño-Macul botella 750mL.avif",
       "order": 3,
       "is_archived": false,
-      "rev": 1,
+      "rev": 3,
       "field_last_modified": {
         "price": {
           "ts": "2025-10-14T15:11:28.299Z",
           "by": "offline",
           "rev": 0,
           "base_rev": 0,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-05T20:30:51.960Z",
+          "by": "admin",
+          "rev": 3,
+          "base_rev": 2,
           "changeset_id": null
         }
       },
@@ -173,19 +180,19 @@
       "description": "Vino blanco • Botella de 750mL • 12° G.L.",
       "price": 4900,
       "discount": 0,
-      "stock": true,
+      "stock": false,
       "category": "Vinos",
       "image_path": "assets/images/vinos/Misiones de Rengo Sauvignon Blanc botella 750mL.webp",
       "image_avif_path": "assets/images/vinos/Misiones de Rengo Sauvignon Blanc botella 750mL.avif",
       "order": 4,
       "is_archived": false,
-      "rev": 2,
+      "rev": 3,
       "field_last_modified": {
         "stock": {
-          "ts": "2026-12-05T15:54:01.093Z",
+          "ts": "2026-12-05T20:30:50.892Z",
           "by": "admin",
-          "rev": 2,
-          "base_rev": 1,
+          "rev": 3,
+          "base_rev": 2,
           "changeset_id": null
         }
       },
@@ -277,13 +284,13 @@
       "description": "Envase desechable",
       "price": 3800,
       "discount": 0,
-      "stock": true,
+      "stock": false,
       "category": "Bebidas",
       "image_path": "assets/images/bebidas/Sprite 3L desechable.webp",
       "image_avif_path": "assets/images/bebidas/Sprite 3L desechable.avif",
       "order": 6,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "price": {
           "ts": "2025-10-14T15:25:14.308Z",
@@ -297,6 +304,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-05T20:32:48.484Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
