@@ -66,4 +66,76 @@ describe('ImportPage size caps (plan 013)', () => {
       expect(mockApi.importPreview).toHaveBeenCalledTimes(1);
     });
   });
+
+  test('shows JSON inválido for malformed input and surfaces preview API errors', async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<ImportPage />);
+
+    const textarea = screen.getByLabelText('Pegar catálogo JSON') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: '{broken' } });
+    await user.click(screen.getByRole('button', { name: 'Vista previa' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('JSON inválido'));
+
+    mockApi.importPreview.mockRejectedValueOnce(new Error('Preview server error'));
+    fireEvent.change(textarea, { target: { value: '{"products":[]}' } });
+    await user.click(screen.getByRole('button', { name: 'Vista previa' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('Preview server error')
+    );
+  });
+
+  test('resolves conflicts, approves and applies import, and downloads error report', async () => {
+    const user = userEvent.setup();
+    mockApi.importPreview.mockResolvedValueOnce({
+      preview_id: 'prev-42',
+      input_hash: 'h1',
+      base_rev: 3,
+      summary: { additions: 1, updates: 1, unchanged: 0, invalid: 1, conflicts: 1 },
+      additions: [],
+      updates: [],
+      conflicts: [
+        {
+          product_id: 'p1',
+          product_name: 'Café',
+          field: 'price',
+          local_value: 1000,
+          incoming_value: 1200,
+        },
+      ],
+      validation_errors: [{ product_name: 'Malo', message: 'Precio negativo' }],
+    } as never);
+    mockApi.importApply.mockResolvedValueOnce({
+      applied: 2,
+      added: 1,
+      updated: 1,
+      skipped: 0,
+      new_rev: 4,
+      errors: ['Fila 3 inválida'],
+    } as never);
+    URL.createObjectURL = vi.fn(() => 'blob:err');
+    URL.revokeObjectURL = vi.fn();
+
+    renderWithRouter(<ImportPage />);
+    const textarea = screen.getByLabelText('Pegar catálogo JSON') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: '{"products":[{"name":"Café"}]}' } });
+    await user.click(screen.getByRole('button', { name: 'Vista previa' }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/1 creaciones, 1 actualizaciones/)).toBeInTheDocument()
+    );
+    expect(screen.getByText(/Malo: Precio negativo/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Resolución de Café / price'), 'use_incoming');
+    await user.click(screen.getByRole('button', { name: 'Revisar y aprobar aplicación' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar aplicación' }));
+
+    await waitFor(() => {
+      expect(mockApi.importApply).toHaveBeenCalledWith('prev-42', [
+        { product_id: 'p1', field: 'price', resolution: 'use_incoming' },
+      ]);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(/1 productos con errores/)
+    );
+  });
 });

@@ -8,8 +8,7 @@ Runtime: Node 24.x únicamente (`engines: >=24 <25`).
 (TypeScript: Fastify + React + Vite + TS7). El manager Python/Tkinter
 (`admin/product_manager/`) fue retirado de forma reversible el 2026-08-11
 (plan 069; frontera de rollback: tag `v1.x-python-final`, el commit de retiro
-es revertible). El prototipo Streamlit (`admin/web/`) está retirado (aunque
-los archivos persisten).
+es revertible). El prototipo Streamlit (`admin/web/`) fue retirado del repo.
 
 ## Estructura (npm workspaces)
 
@@ -23,9 +22,9 @@ los archivos persisten).
   en el repo; el storefront lo consume en build. Cualquier cambio de catálogo,
   taxonomía o assets obliga a `guardrails:assets`.
 - **`plans/`** — planes de implementación activos (índice: `plans/README.md`,
-  planes 001–278 cerrados/archivados; Auditoría 12 (218–253) cerrada; olas
-  post-auditoría 254–278 — el README es la fuente de estado). `docs/audit/`
-  conserva auditorías antiguas, no el estado actual.
+  planes 001–295 y 297 cerrados/archivados; Auditoría 13 (280–295) cerrada — el
+  README es la fuente de estado). `docs/audit/` conserva auditorías antiguas, no
+  el estado actual.
 
 ## Comandos clave
 

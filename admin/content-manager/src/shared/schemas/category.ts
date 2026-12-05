@@ -46,11 +46,16 @@ export const navGroupRecordSchema = z.object({
   display_name: z.object({ default: z.string().optional() }).optional(),
   active: z.boolean().optional(),
   sort_order: z.number().int().optional(),
+  description: z.string().optional(),
 });
 
 export type NavGroupRecord = z.infer<typeof navGroupRecordSchema>;
 
 export const categoryRegistrySchema = z.object({
+  schema_version: z.string().optional(),
+  source: z.string().optional(),
+  version: z.string().optional(),
+  last_updated: z.string().optional(),
   rev: z.number().int().nonnegative().default(0),
   nav_groups: z.array(navGroupRecordSchema).default([]),
   categories: z.array(categoryRecordSchema).default([]),

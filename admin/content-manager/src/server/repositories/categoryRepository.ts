@@ -55,7 +55,7 @@ export class CategoryRepository extends JsonFileRepository<CategoryRegistry> {
 
   async write(
     registry: CategoryRegistry,
-    baseRevision: number,
+    baseRevision: number
   ): Promise<{ ok: boolean; error?: string; statusCode: number; rev: number }> {
     this.invalidateCache();
     const release = await this.lock.acquire();
@@ -71,7 +71,14 @@ export class CategoryRepository extends JsonFileRepository<CategoryRegistry> {
       }
 
       registry.rev = current.rev + 1;
-      const result = categoryRegistrySchema.safeParse(registry);
+      const toWrite: CategoryRegistry = {
+        ...(current.schema_version !== undefined ? { schema_version: current.schema_version } : {}),
+        ...(current.source !== undefined ? { source: current.source } : {}),
+        ...(current.version !== undefined ? { version: current.version } : {}),
+        ...registry,
+        last_updated: new Date().toISOString(),
+      };
+      const result = categoryRegistrySchema.safeParse(toWrite);
       if (!result.success) {
         return {
           ok: false,
@@ -105,7 +112,7 @@ export class CategoryRepository extends JsonFileRepository<CategoryRegistry> {
   }
 
   getByKey(
-    key: string,
+    key: string
   ): CategoryRegistry['categories'] extends Array<infer T> ? T | undefined : never {
     const normalized = (key ?? '').trim().toLowerCase();
     const categories = this.load().categories ?? [];
@@ -126,7 +133,7 @@ export class CategoryRepository extends JsonFileRepository<CategoryRegistry> {
           issues.push(
             createIssue('error', sourcePath, 'category', 'schema_violation', issue.message, {
               field: issue.path.join('.'),
-            }),
+            })
           );
         }
         return issues;
@@ -147,19 +154,18 @@ export class CategoryRepository extends JsonFileRepository<CategoryRegistry> {
               {
                 entity_id: cat.id,
                 field: 'slug',
-              },
-            ),
+              }
+            )
           );
         }
         slugs.set(cat.slug, i);
       }
     } catch (err) {
       issues.push(
-        createIssue('error', sourcePath, 'category', 'load_error', (err as Error).message),
+        createIssue('error', sourcePath, 'category', 'load_error', (err as Error).message)
       );
     }
 
     return issues;
   }
-
 }
