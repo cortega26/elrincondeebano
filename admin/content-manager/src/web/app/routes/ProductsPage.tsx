@@ -877,7 +877,7 @@ export function ProductsPage(): React.ReactElement {
                     clearFilters();
                   }}
                 >
-                  Limpiar filtros
+                  Restablecer búsqueda
                 </button>
               ) : (
                 <button type="button" className="btn--primary" onClick={() => setCreating(true)}>

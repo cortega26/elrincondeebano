@@ -16,10 +16,11 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       thresholds: {
-        statements: 33,
-        branches: 25,
-        functions: 28,
-        lines: 33,
+        // Ratcheted (achieved − 5 on 2026-12-05: 72.75% stmts / 65.62% br / 77.84% fn / 73.46% lines).
+        statements: 67,
+        branches: 60,
+        functions: 72,
+        lines: 68,
         // Plan 231 ratchet: module-level floors (achieved − 5; measured
         // 100/100 on 2026-10-18). Raise with the PR that keeps it green.
         'astro-poc/src/scripts/storefront/sw-registration.js': {

@@ -128,6 +128,10 @@ function cacheControlFor(urlPath: string): string {
     : 'public, max-age=600';
 }
 
+// Built-in fonts shipped with the main repository so isolated temp-repo test
+// runs never 404 on /assets/fonts/archivo.woff2.
+const BUILTIN_FONTS_DIR = resolve(import.meta.dirname, '..', '..', '..', '..', 'assets', 'fonts');
+
 // Built bundles win when they exist; repo-root media is the fallback. Decoded
 // paths must stay inside the serving root — containment by segment, not
 // prefix (plan 090).
@@ -141,9 +145,18 @@ function findAssetFile(
     ...(webDistExists ? [resolve(webDist, `.${urlPath}`)] : []),
     resolve(repoRoot, `.${urlPath}`),
   ];
-  return candidates.find(
+  const found = candidates.find(
     (assetPath) => isContainedWithin(repoRoot, assetPath) && existsSync(assetPath)
   );
+  if (found) return found;
+  if (urlPath.startsWith('/assets/fonts/')) {
+    const fontName = urlPath.slice('/assets/fonts/'.length);
+    const builtinCandidate = resolve(BUILTIN_FONTS_DIR, fontName);
+    if (isContainedWithin(BUILTIN_FONTS_DIR, builtinCandidate) && existsSync(builtinCandidate)) {
+      return builtinCandidate;
+    }
+  }
+  return undefined;
 }
 
 function contentTypeFor(assetPath: string): string {

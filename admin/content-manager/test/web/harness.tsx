@@ -20,8 +20,12 @@ const { mockApi } = vi.hoisted(() => {
     uploadMedia: vi.fn(),
     createIntent: vi.fn(),
     runIntent: vi.fn(),
+    cancelIntent: vi.fn(),
     applyIntent: vi.fn(),
+    discardIntent: vi.fn(),
+    batchIntents: vi.fn(),
     getProduct: vi.fn(),
+    createProduct: vi.fn(),
     updateProduct: vi.fn(),
     deleteProduct: vi.fn(),
     batchUpdateProducts: vi.fn(),
@@ -48,16 +52,29 @@ const { mockApi } = vi.hoisted(() => {
     deleteSubcategory: vi.fn(),
     getDiagnostics: vi.fn(),
     getHistory: vi.fn(),
+    revertHistory: vi.fn(),
     getChangeSets: vi.fn(),
+    applyChangeSet: vi.fn(),
+    discardChangeSet: vi.fn(),
+    updateChangeSet: vi.fn(),
+    undoChangeSet: vi.fn(),
+    redoChangeSet: vi.fn(),
     getBackups: vi.fn(),
+    prunePreview: vi.fn(),
+    pruneBackups: vi.fn(),
+    restoreBackup: vi.fn(),
     getSyncStatus: vi.fn(),
     getConflicts: vi.fn(),
+    resolveConflict: vi.fn(),
+    retryConflict: vi.fn(),
     previewPublication: vi.fn(),
     publish: vi.fn(),
     getJob: vi.fn(),
     listJobs: vi.fn(),
     cancelJob: vi.fn(),
     triggerPreviewBuild: vi.fn(),
+    getComms: vi.fn(),
+    saveComms: vi.fn(),
   };
   return { mockApi };
 });
@@ -73,8 +90,12 @@ vi.mock('@web/api/client.ts', async (importOriginal) => {
     uploadMedia = mockApi.uploadMedia;
     createIntent = mockApi.createIntent;
     runIntent = mockApi.runIntent;
+    cancelIntent = mockApi.cancelIntent;
     applyIntent = mockApi.applyIntent;
+    discardIntent = mockApi.discardIntent;
+    batchIntents = mockApi.batchIntents;
     getProduct = mockApi.getProduct;
+    createProduct = mockApi.createProduct;
     updateProduct = mockApi.updateProduct;
     deleteProduct = mockApi.deleteProduct;
     batchUpdateProducts = mockApi.batchUpdateProducts;
@@ -101,16 +122,29 @@ vi.mock('@web/api/client.ts', async (importOriginal) => {
     deleteSubcategory = mockApi.deleteSubcategory;
     getDiagnostics = mockApi.getDiagnostics;
     getHistory = mockApi.getHistory;
+    revertHistory = mockApi.revertHistory;
     getChangeSets = mockApi.getChangeSets;
+    applyChangeSet = mockApi.applyChangeSet;
+    discardChangeSet = mockApi.discardChangeSet;
+    updateChangeSet = mockApi.updateChangeSet;
+    undoChangeSet = mockApi.undoChangeSet;
+    redoChangeSet = mockApi.redoChangeSet;
     getBackups = mockApi.getBackups;
+    prunePreview = mockApi.prunePreview;
+    pruneBackups = mockApi.pruneBackups;
+    restoreBackup = mockApi.restoreBackup;
     getSyncStatus = mockApi.getSyncStatus;
     getConflicts = mockApi.getConflicts;
+    resolveConflict = mockApi.resolveConflict;
+    retryConflict = mockApi.retryConflict;
     previewPublication = mockApi.previewPublication;
     publish = mockApi.publish;
     getJob = mockApi.getJob;
     listJobs = mockApi.listJobs;
     cancelJob = mockApi.cancelJob;
     triggerPreviewBuild = mockApi.triggerPreviewBuild;
+    getComms = mockApi.getComms;
+    saveComms = mockApi.saveComms;
   }
   return { ...actual, ContentManagerClient: MockContentManagerClient };
 });

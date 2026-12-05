@@ -24,8 +24,11 @@ export default defineConfig({
         'src/web/app/RouteErrorPage.tsx',
       ],
       thresholds: {
-        lines: 40,
-        branches: 25,
+        // Ratcheted (achieved − 5 on 2026-12-05: 77.20% stmts / 67.56% br / 69.98% fn / 79.26% lines).
+        statements: 72,
+        lines: 74,
+        branches: 62,
+        functions: 64,
         // Plan 231 ratchet: module-level floors (achieved − 5; measured
         // lines 97.25 / functions 93.55 on 2026-10-18). Raise with the PR
         // that keeps it green.

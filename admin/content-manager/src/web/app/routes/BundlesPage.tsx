@@ -473,6 +473,7 @@ export function BundlesPage(): React.ReactElement {
                 <button
                   type="button"
                   className="btn--sm"
+                  aria-label={`${p.name} (${p.category})`}
                   style={{ width: '100%', justifyContent: 'space-between' }}
                   onClick={() => {
                     const item = { category: p.category, name: p.name };

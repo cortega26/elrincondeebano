@@ -294,13 +294,6 @@ export function ImportPage(): React.ReactElement {
             </div>
           </div>
 
-          <p className="cm-sr-only">
-            {preview.summary.additions} creaciones, {preview.summary.updates} actualizaciones,{' '}
-            {preview.summary.unchanged} sin cambios, {preview.summary.invalid} inválidos —{' '}
-            {preview.summary.conflicts} conflictos, {resolvedCount} resueltos, {pendingCount}{' '}
-            pendientes
-          </p>
-
           {preview.validation_errors.length > 0 && (
             <div className="cm-feedback cm-feedback--error" style={{ display: 'block' }}>
               <ul role="list" aria-label="Errores de validación" style={{ paddingLeft: '1.25rem' }}>

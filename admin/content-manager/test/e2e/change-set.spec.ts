@@ -59,9 +59,9 @@ test('edit -> review -> validate -> apply -> undo -> redo, surviving reloads', a
   await expect(pendingRow).toContainText('Editar');
 
   // Validate then apply through the UI.
-  await page.getByRole('button', { name: 'Validar' }).click();
+  await pendingRow.getByRole('button', { name: 'Validar', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('validado');
-  await page.getByRole('button', { name: 'Aplicar' }).click();
+  await pendingRow.getByRole('button', { name: 'Aplicar', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('aplicado');
   expect(await productPrice(page)).toBe(4999);
 
@@ -104,9 +104,10 @@ test('discard drops a draft without touching the catalog', async ({ page }) => {
 
   await page.goto(`${BASE}/history`);
   await dismissCredentialPrompt(page);
-  await expect(page.getByRole('row', { name: new RegExp(csId) })).toBeVisible();
+  const discardRow = page.getByRole('row', { name: new RegExp(csId) });
+  await expect(discardRow).toBeVisible();
 
-  await page.getByRole('button', { name: 'Descartar' }).click();
+  await discardRow.getByRole('button', { name: 'Descartar', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('descartado');
 
   // Discard never touches the catalog: the price stays wherever it was.
