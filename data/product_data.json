@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T19:58:59.465Z",
-  "rev": 71,
+  "last_updated": "2026-12-05T20:22:07.775Z",
+  "rev": 72,
   "schema_version": 1,
   "products": [
     {
@@ -6525,6 +6525,29 @@
         }
       },
       "id": "01a247c9-d589-79d9-9b65-a9a8023d1606"
+    },
+    {
+      "name": "Chef • Aceite de Oliva Virgen Extra",
+      "description": "Envase de 500mL",
+      "price": 9900,
+      "discount": 1000,
+      "stock": true,
+      "category": "Electronicos",
+      "image_path": "assets/images/web/chef-aceite-de-oliva-virgen-extra-480.webp",
+      "image_avif_path": "assets/images/web/chef-aceite-de-oliva-virgen-extra.avif",
+      "order": 197,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-05T20:22:07.775Z",
+          "by": "admin",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "01a247df-049f-7068-8d94-16b75155d777"
     }
   ]
 }
