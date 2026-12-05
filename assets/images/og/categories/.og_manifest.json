@@ -86,23 +86,6 @@
         "width": 1200
       }
     },
-    "comestibles": {
-      "jpg": {
-        "exists": true,
-        "file": "comestibles.og_v3.jpg",
-        "height": 1200,
-        "sha256": "9b41d14939a70f27c700101d680ef3fb818a12474a09a4aa3317c14ba09f0bf7",
-        "size": 70280,
-        "width": 1200
-      },
-      "svg": {
-        "exists": true,
-        "height": 1200,
-        "sha256": "62f92ee689cbbae6df1b8a6609cf729e6f94f9028f02c29a3c7c7dfdbd98f8df",
-        "size": 1940,
-        "width": 1200
-      }
-    },
     "despensa": {
       "jpg": {
         "exists": true,
@@ -120,19 +103,19 @@
         "width": 1200
       }
     },
-    "e": {
+    "electronicos": {
       "jpg": {
         "exists": true,
-        "file": "e.og_v3.jpg",
+        "file": "electronicos.og_v3.jpg",
         "height": 1200,
-        "sha256": "9df18450a7de4a82c99230e1a6e85915b23db278dc63b9cd92b530e39f18e689",
-        "size": 69787,
+        "sha256": "a0200399dfe7b0eadf9a29a0fc9e4204009b522ce1f85d7a70dfea0d67e83918",
+        "size": 78796,
         "width": 1200
       },
       "svg": {
         "exists": true,
         "height": 1200,
-        "sha256": "73e7ea8a425544ad4d6945560d807978998bd3a2da3bbc57c9cb8366aa10404c",
+        "sha256": "575115e3fa2bfc5cbfe9114b635a5f55a2eee1f0bde5eeffcd5a3463c50e0e0c",
         "size": 1940,
         "width": 1200
       }
@@ -384,9 +367,8 @@
     "carnesyembutidos",
     "cervezas",
     "chocolates",
-    "comestibles",
     "despensa",
-    "e",
+    "electronicos",
     "energeticaseisotonicas",
     "espumantes",
     "juegos",

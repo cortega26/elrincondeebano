@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T20:42:48.774Z",
-  "rev": 90,
+  "last_updated": "2026-12-05T20:52:19.079Z",
+  "rev": 98,
   "schema_version": 1,
   "products": [
     {
@@ -2507,14 +2507,21 @@
       "image_path": "assets/images/snacks_salados/Papas-Marco-Polo-Caseras-200g.webp",
       "image_avif_path": "assets/images/snacks_salados/Papas-Marco-Polo-Caseras-200g.avif",
       "order": 77,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "description": {
           "ts": "2026-10-18T16:37:25.120Z",
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T20:52:19.079Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -3105,14 +3112,21 @@
       "image_path": "assets/images/snacks_salados/Terra Mix Papas 120g.webp",
       "image_avif_path": "assets/images/snacks_salados/Terra Mix Papas 120g.avif",
       "order": 96,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "description": {
           "ts": "2026-10-18T16:37:25.120Z",
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T20:52:07.804Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -3576,14 +3590,21 @@
       "image_path": "assets/images/snacks_salados/Lays Orégano 140g.webp",
       "image_avif_path": "assets/images/snacks_salados/Lays Orégano 140g.avif",
       "order": 108,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "description": {
           "ts": "2026-10-18T16:37:25.120Z",
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T20:52:00.688Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -3599,14 +3620,21 @@
       "image_path": "assets/images/snacks_salados/Lays-Jamón-Serrano-140gr.webp",
       "image_avif_path": "assets/images/snacks_salados/Lays-Jamón-Serrano-140gr.avif",
       "order": 109,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "description": {
           "ts": "2026-10-18T16:37:25.120Z",
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T20:52:03.428Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -4182,7 +4210,7 @@
     {
       "name": "Lay's • Papas Stax Original 134g",
       "description": "Tarro de 134g",
-      "price": 2600,
+      "price": 2900,
       "discount": 0,
       "stock": true,
       "category": "SnacksSalados",
@@ -4190,13 +4218,13 @@
       "image_avif_path": "assets/images/snacks_salados/Lays - Papas Originales 134g.avif",
       "order": 129,
       "is_archived": false,
-      "rev": 4,
+      "rev": 5,
       "field_last_modified": {
         "price": {
-          "ts": "2026-03-20T17:20:35.812822Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T20:51:22.695Z",
+          "by": "admin",
+          "rev": 5,
+          "base_rev": 4,
           "changeset_id": null
         },
         "name": {
@@ -4226,7 +4254,7 @@
     {
       "name": "Lay's • Papas Stax Queso Cheddar 134g",
       "description": "Tarro de 134g",
-      "price": 2600,
+      "price": 2900,
       "discount": 0,
       "stock": true,
       "category": "SnacksSalados",
@@ -4234,13 +4262,13 @@
       "image_avif_path": "assets/images/snacks_salados/Lays - Papas Queso 134g.avif",
       "order": 130,
       "is_archived": false,
-      "rev": 4,
+      "rev": 5,
       "field_last_modified": {
         "price": {
-          "ts": "2026-03-20T17:20:38.755867Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T20:51:30.204Z",
+          "by": "admin",
+          "rev": 5,
+          "base_rev": 4,
           "changeset_id": null
         },
         "name": {
@@ -4277,8 +4305,8 @@
       "image_path": "assets/images/snacks_salados/Marco Polo - Papas Corte Americano 200g.webp",
       "image_avif_path": "assets/images/snacks_salados/Marco Polo - Papas Corte Americano 200g.avif",
       "order": 131,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "stock": {
           "ts": "2026-01-13T22:36:02.245690Z",
@@ -4292,6 +4320,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T20:51:55.541Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -5064,8 +5099,8 @@
       "image_path": "assets/images/snacks_salados/Marco Polo - Papas Sal de Mar.webp",
       "image_avif_path": "assets/images/snacks_salados/Marco Polo - Papas Sal de Mar.avif",
       "order": 150,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "stock": {
           "ts": "2026-02-13T14:09:03.234179Z",
@@ -5079,6 +5114,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T20:51:43.736Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
