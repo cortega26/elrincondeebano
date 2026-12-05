@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-11-13T02:08:51.336Z",
-  "rev": 47,
+  "last_updated": "2026-12-05T15:55:24.719Z",
+  "rev": 52,
   "schema_version": 1,
   "products": [
     {
@@ -9,19 +9,19 @@
       "description": "Dos Rollos de 14m c/u",
       "price": 2000,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "Limpiezayaseo",
       "image_path": "assets/images/limpieza_y_aseo/Nova Clásica 2x14m.webp",
       "image_avif_path": "assets/images/limpieza_y_aseo/Nova Clásica 2x14m.avif",
       "order": 0,
       "is_archived": false,
-      "rev": 5,
+      "rev": 6,
       "field_last_modified": {
         "stock": {
-          "ts": "2026-10-12T21:05:00.000Z",
+          "ts": "2026-12-05T15:53:59.914Z",
           "by": "admin",
-          "rev": 3,
-          "base_rev": 2,
+          "rev": 6,
+          "base_rev": 5,
           "changeset_id": null
         },
         "description": {
@@ -173,14 +173,22 @@
       "description": "Vino blanco • Botella de 750mL • 12° G.L.",
       "price": 4900,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "Vinos",
       "image_path": "assets/images/vinos/Misiones de Rengo Sauvignon Blanc botella 750mL.webp",
       "image_avif_path": "assets/images/vinos/Misiones de Rengo Sauvignon Blanc botella 750mL.avif",
       "order": 4,
       "is_archived": false,
-      "rev": 1,
-      "field_last_modified": {},
+      "rev": 2,
+      "field_last_modified": {
+        "stock": {
+          "ts": "2026-12-05T15:54:01.093Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
+          "changeset_id": null
+        }
+      },
       "id": "p-7f8285b72e7a"
     },
     {
@@ -225,13 +233,13 @@
       "description": "Botella de 397g",
       "price": 3500,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "Despensa",
       "image_path": "assets/images/despensa/Mostaza Great Value 397g.webp",
       "image_avif_path": "assets/images/despensa/Mostaza Great Value 397g.avif",
       "order": 5,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "name": {
           "ts": "2025-10-17T18:26:54.534Z",
@@ -248,10 +256,10 @@
           "changeset_id": null
         },
         "stock": {
-          "ts": "2025-11-07T22:33:20.825Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T15:54:01.917Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         },
         "description": {
@@ -526,43 +534,6 @@
         }
       },
       "id": "p-f8d9b71c0cc5"
-    },
-    {
-      "name": "Líder • Salsa de tomate",
-      "description": "Botella de 680g",
-      "price": 3500,
-      "discount": 0,
-      "stock": false,
-      "category": "Despensa",
-      "image_path": "assets/images/despensa/Salsa de Tomate Ketchup Lider 680g.webp",
-      "image_avif_path": "assets/images/despensa/Salsa de Tomate Ketchup Lider 680g.avif",
-      "order": 13,
-      "is_archived": false,
-      "rev": 4,
-      "field_last_modified": {
-        "name": {
-          "ts": "2025-10-17T18:25:32.501Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
-          "changeset_id": null
-        },
-        "order": {
-          "ts": "2025-10-17T18:25:32.501Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
-          "changeset_id": null
-        },
-        "description": {
-          "ts": "2026-10-18T16:37:25.120Z",
-          "by": "git",
-          "rev": 3,
-          "base_rev": 2,
-          "changeset_id": null
-        }
-      },
-      "id": "p-2e296cf3dd38"
     },
     {
       "name": "McKay • Galletas Niza",
@@ -1527,19 +1498,19 @@
       "description": "Laminado 400g",
       "price": 4900,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "Lacteos",
       "image_path": "assets/images/lacteos/Queso Gauda La Vaquita 400g.webp",
       "image_avif_path": "assets/images/lacteos/Queso Gauda La Vaquita 400g.avif",
       "order": 37,
       "is_archived": false,
-      "rev": 4,
+      "rev": 5,
       "field_last_modified": {
         "stock": {
-          "ts": "2026-09-15T14:32:40.500Z",
+          "ts": "2026-12-05T15:55:24.719Z",
           "by": "admin",
-          "rev": 1,
-          "base_rev": 0,
+          "rev": 5,
+          "base_rev": 4,
           "changeset_id": null
         },
         "description": {
