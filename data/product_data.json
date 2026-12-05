@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T20:33:43.139Z",
-  "rev": 79,
+  "last_updated": "2026-12-05T20:42:48.774Z",
+  "rev": 90,
   "schema_version": 1,
   "products": [
     {
@@ -2463,7 +2463,7 @@
     {
       "name": "Our Finest • Chocolate amargo 90% cacao",
       "description": "Barra de 100g",
-      "price": 3900,
+      "price": 4500,
       "discount": 0,
       "stock": true,
       "category": "Chocolates",
@@ -2471,13 +2471,13 @@
       "image_avif_path": "assets/images/chocolates/Chocolate amargo Our Finest 90_ cacao.avif",
       "order": 75,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "price": {
-          "ts": "2026-03-30T20:37:46.791703Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T20:35:43.553Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         },
         "order": {
@@ -3183,13 +3183,13 @@
       "description": "Barra de 100g",
       "price": 2900,
       "discount": 0,
-      "stock": true,
+      "stock": false,
       "category": "Chocolates",
       "image_path": "assets/images/chocolates/Chocolate con Avellanas Great Value 100g.webp",
       "image_avif_path": "assets/images/chocolates/Great Value - Chocolate con Avellanas.avif",
       "order": 99,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "price": {
           "ts": "2026-02-13T13:58:23.834259Z",
@@ -3203,6 +3203,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-05T20:36:15.408Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -3615,8 +3622,8 @@
       "image_path": "assets/images/carnes_y_embutidos/Tocino PF 150g.webp",
       "image_avif_path": "assets/images/carnes_y_embutidos/Tocino PF 150g.avif",
       "order": 110,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "stock": {
           "ts": "2025-11-25T14:18:16.167Z",
@@ -3630,6 +3637,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T20:34:35.720Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -3735,21 +3749,21 @@
     {
       "name": "Pollo Pechuga deshuesada Congelada Seara",
       "description": "Empaque de 800g",
-      "price": 5900,
+      "price": 6900,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "Carnesyembutidos",
       "image_path": "assets/images/carnes_y_embutidos/Pechuga pollo deshuesada 800g Seara.webp",
       "image_avif_path": "assets/images/carnes_y_embutidos/Pechuga pollo deshuesada 800g Seara.avif",
       "order": 114,
       "is_archived": false,
-      "rev": 3,
+      "rev": 7,
       "field_last_modified": {
         "stock": {
-          "ts": "2026-03-27T01:47:36.251165Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T20:34:30.261Z",
+          "by": "admin",
+          "rev": 7,
+          "base_rev": 6,
           "changeset_id": null
         },
         "description": {
@@ -3757,6 +3771,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "price": {
+          "ts": "2026-12-05T20:34:25.881Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -4034,8 +4055,8 @@
       "image_path": "assets/images/aguas/Shweppes - Agua Tonica 1,5L.webp",
       "image_avif_path": "assets/images/aguas/Shweppes - Agua Tonica 1,5L.avif",
       "order": 125,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "stock": {
           "ts": "2026-07-15T18:21:24.667536Z",
@@ -4049,6 +4070,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T20:35:16.807Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -6546,18 +6574,25 @@
       "price": 9900,
       "discount": 1000,
       "stock": true,
-      "category": "Electronicos",
+      "category": "Despensa",
       "image_path": "assets/images/web/chef-aceite-de-oliva-virgen-extra-480.webp",
       "image_avif_path": "assets/images/web/chef-aceite-de-oliva-virgen-extra.avif",
       "order": 197,
       "is_archived": false,
-      "rev": 1,
+      "rev": 2,
       "field_last_modified": {
         "name": {
           "ts": "2026-12-05T20:22:07.775Z",
           "by": "admin",
           "rev": 1,
           "base_rev": 0,
+          "changeset_id": null
+        },
+        "category": {
+          "ts": "2026-12-05T20:34:07.484Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
           "changeset_id": null
         }
       },
@@ -6608,6 +6643,52 @@
         }
       },
       "id": "01a247e4-4fd3-7640-81b9-a782fce136af"
+    },
+    {
+      "name": "Milka • Chocolate con Avellanas",
+      "description": "Barra de 95g",
+      "price": 3500,
+      "discount": 0,
+      "stock": true,
+      "category": "Chocolates",
+      "image_path": "assets/images/web/milka-chocolate-con-avellana-480.webp",
+      "image_avif_path": "assets/images/web/milka-chocolate-con-avellana.avif",
+      "order": 200,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-05T20:40:45.672Z",
+          "by": "admin",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "01a247f0-1368-7417-b35b-5742f6480b24"
+    },
+    {
+      "name": "Milka • Chocolate con Leche",
+      "description": "Barra de 80g",
+      "price": 2500,
+      "discount": 0,
+      "stock": true,
+      "category": "Chocolates",
+      "image_path": "assets/images/web/milka-chocolate-con-leche.avif",
+      "image_avif_path": "assets/images/web/milka-chocolate-con-leche.avif",
+      "order": 201,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-05T20:42:48.774Z",
+          "by": "admin",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "01a247f1-f446-78c3-bf3c-f89eb312dfee"
     }
   ]
 }
