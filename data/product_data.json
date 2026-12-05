@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T23:02:03.321Z",
-  "rev": 102,
+  "last_updated": "2026-12-05T23:25:50.331Z",
+  "rev": 103,
   "schema_version": 1,
   "products": [
     {
@@ -4796,8 +4796,8 @@
       "image_path": "assets/images/energeticaseisotonicas/Mr Big lata 473mL.webp",
       "image_avif_path": "assets/images/energeticaseisotonicas/Mr Big lata 473mL.avif",
       "order": 142,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "name": {
           "ts": "2025-10-17T22:52:48.410Z",
@@ -4818,6 +4818,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-05T23:25:50.331Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
