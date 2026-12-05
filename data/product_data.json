@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T20:32:48.484Z",
-  "rev": 78,
+  "last_updated": "2026-12-05T20:33:43.139Z",
+  "rev": 79,
   "schema_version": 1,
   "products": [
     {
@@ -1690,19 +1690,19 @@
       "description": "Envase retornable",
       "price": 3800,
       "discount": 0,
-      "stock": true,
+      "stock": false,
       "category": "Bebidas",
       "image_path": "assets/images/bebidas/Fanta Naranja 3L retornable.webp",
       "image_avif_path": "assets/images/bebidas/Fanta Naranja 3L retornable.avif",
       "order": 41,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "stock": {
-          "ts": "2026-02-13T13:53:44.905940Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T20:33:43.139Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         },
         "description": {
