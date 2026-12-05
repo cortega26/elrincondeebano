@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T17:53:49.424Z",
-  "rev": 70,
+  "last_updated": "2026-12-05T19:58:59.465Z",
+  "rev": 71,
   "schema_version": 1,
   "products": [
     {
@@ -6502,6 +6502,29 @@
         }
       },
       "id": "p-00780291000417"
+    },
+    {
+      "name": "Pega ultrarrápida",
+      "description": "Microtubo de 1mL",
+      "price": 1500,
+      "discount": 0,
+      "stock": true,
+      "category": "Papeleria",
+      "image_path": "assets/images/web/pega-ultrarrapida.avif",
+      "image_avif_path": "assets/images/web/pega-ultrarrapida.avif",
+      "order": 196,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-05T19:58:59.465Z",
+          "by": "admin",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "01a247c9-d589-79d9-9b65-a9a8023d1606"
     }
   ]
 }
