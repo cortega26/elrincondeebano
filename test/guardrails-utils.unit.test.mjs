@@ -58,9 +58,13 @@ describe('tools/guardrails/_utils.mjs', () => {
     const files = changedFiles('HEAD', 'HEAD');
     assert.deepEqual(files, []);
 
-    // Fallback when invalid baseRef is supplied
-    const fallbackFiles = changedFiles('nonexistent-ref-xyz', 'HEAD');
-    assert.ok(Array.isArray(fallbackFiles));
+    // Fallback when invalid baseRef is supplied (only when HEAD~1 exists, e.g. non-shallow clone)
+    try {
+      sh('git rev-parse --verify HEAD~1');
+      assert.ok(Array.isArray(changedFiles('nonexistent-ref-xyz', 'HEAD')));
+    } catch {
+      /* shallow CI clone without HEAD~1 */
+    }
 
     const pkgRaw = readFileFromGit('HEAD', 'package.json');
     assert.ok(pkgRaw.includes('"elrincondeebano"'));

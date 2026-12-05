@@ -40,7 +40,7 @@ test('product detail remains accessible on desktop', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/p/${primarySku}/`, { waitUntil: 'networkidle' });
 
-  await expect(page.getByRole('heading', { name: primary.name })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: primary.name })).toBeVisible();
   await expect(page.locator('.product-detail__media img')).toBeVisible();
   await expect(page.locator('.product-detail__links a').first()).toHaveAttribute(
     'href',

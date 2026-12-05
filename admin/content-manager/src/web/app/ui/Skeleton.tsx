@@ -6,7 +6,7 @@ export function TableSkeleton({
   label?: string;
 }): React.ReactElement {
   return (
-    <div className="cm-skeleton-wrap" role="status" aria-live="polite" aria-label={label}>
+    <div className="cm-skeleton-wrap" aria-live="polite" aria-busy="true" aria-label={label}>
       <span className="cm-sr-only">{label}</span>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="cm-skeleton-row" aria-hidden="true">

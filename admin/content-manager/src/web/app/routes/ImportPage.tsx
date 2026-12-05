@@ -278,20 +278,12 @@ export function ImportPage(): React.ReactElement {
         <section className="cm-section" style={{ marginTop: '1rem' }}>
           <div className="cm-card__header">
             <h2>Vista previa de importación</h2>
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-              <Badge tone="success">{preview.summary.additions} creaciones</Badge>
-              <Badge tone="brand">{preview.summary.updates} actualizaciones</Badge>
-              <Badge tone="neutral">{preview.summary.unchanged} sin cambios</Badge>
-              {preview.summary.invalid > 0 && (
-                <Badge tone="danger">{preview.summary.invalid} inválidos</Badge>
-              )}
-              {preview.summary.conflicts > 0 && (
-                <Badge tone="warning">
-                  {preview.summary.conflicts} conflictos ({resolvedCount} resueltos, {pendingCount}{' '}
-                  pendientes)
-                </Badge>
-              )}
-            </div>
+            <p className="cm-field__hint" style={{ fontWeight: 500 }}>
+              {preview.summary.additions} creaciones, {preview.summary.updates} actualizaciones,{' '}
+              {preview.summary.unchanged} sin cambios, {preview.summary.invalid} inválidos —{' '}
+              {preview.summary.conflicts} conflictos, {resolvedCount} resueltos, {pendingCount}{' '}
+              pendientes
+            </p>
           </div>
 
           {preview.validation_errors.length > 0 && (
