@@ -1,4 +1,8 @@
 {
+  "schema_version": "1.0",
+  "source": "categories.json",
+  "version": "20260213-145517",
+  "last_updated": "2026-12-05T17:54:00.000Z",
   "rev": 6,
   "nav_groups": [
     {
