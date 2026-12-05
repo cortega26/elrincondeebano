@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T23:25:50.331Z",
-  "rev": 103,
+  "last_updated": "2026-12-05T23:27:02.793Z",
+  "rev": 105,
   "schema_version": 1,
   "products": [
     {
@@ -39,13 +39,13 @@
       "description": "Empaque de 1Kg",
       "price": 1800,
       "discount": 0,
-      "stock": true,
+      "stock": false,
       "category": "Despensa",
       "image_path": "assets/images/despensa/Harina Mont Blanc 1Kg.webp",
       "image_avif_path": "assets/images/despensa/Harina Mont Blanc 1Kg.avif",
       "order": 1,
       "is_archived": false,
-      "rev": 2,
+      "rev": 3,
       "field_last_modified": {
         "name": {
           "ts": "2025-10-17T18:27:19.701Z",
@@ -66,6 +66,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-05T23:26:36.916Z",
+          "by": "admin",
+          "rev": 3,
+          "base_rev": 2,
           "changeset_id": null
         }
       },
@@ -4647,13 +4654,13 @@
       "description": "Bolsa de 150g",
       "price": 2400,
       "discount": 0,
-      "stock": true,
+      "stock": false,
       "category": "Despensa",
       "image_path": "assets/images/despensa/Líder - Cacao Natural en polvo amargo 150g.webp",
       "image_avif_path": "assets/images/despensa/Líder - Cacao Natural en polvo amargo 150g.avif",
       "order": 140,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "name": {
           "ts": "2025-10-17T19:00:02.932Z",
@@ -4684,10 +4691,10 @@
           "changeset_id": null
         },
         "stock": {
-          "ts": "2025-10-17T19:00:02.932Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-05T23:27:02.793Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         },
         "category": {
