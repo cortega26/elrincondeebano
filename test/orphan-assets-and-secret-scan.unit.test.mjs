@@ -61,11 +61,9 @@ describe('orphan-assets unit coverage', () => {
 
 describe('secret-scan unit coverage', () => {
   it('flags private keys and generic secret assignments with line numbers', () => {
-    const sample = [
-      'line1 safe',
-      '-----BEGIN RSA PRIVATE KEY-----',
-      'const api_key = "1234567890abcdef1234567890";',
-    ].join('\n');
+    const fakeHeader = ['-----BEGIN', 'RSA PRIVATE', 'KEY-----'].join(' ');
+    const fakeAssign = ['const api_', 'key = "', '1234567890abcdef1234567890', '";'].join('');
+    const sample = ['line1 safe', fakeHeader, fakeAssign].join('\n');
     const findings = scanContent(sample, 'sample.txt');
     expect(findings).toEqual(
       expect.arrayContaining([

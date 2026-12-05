@@ -50,8 +50,6 @@
     "images:og:clean-overrides": "node tools/clean-og-overrides.mjs",
     "images:gap-fill": "node tools/gap-fill-image-variants.js",
     "canary:post-deploy": "node tools/post-deploy-canary.mjs --base-url https://www.elrincondeebano.com",
-    "taxonomy:release": "node tools/taxonomy-release.mjs release",
-    "taxonomy:rollback": "node tools/taxonomy-release.mjs rollback",
     "images:rewrite": "node tools/rewrite-images.mjs",
     "lint:images": "node tools/lint-images.mjs",
     "guardrails": "node tools/guardrails/run.mjs",
@@ -63,7 +61,6 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage && npm run admin:test:coverage",
     "test:mutation": "stryker run",
-    "typecheck:legacy": "echo 'legacy typecheck retired (plan 155)'",
     "typecheck:astro": "npm -w astro-poc run typecheck",
     "typecheck:e2e": "tsc --noEmit -p tsconfig.json",
     "typecheck": "npm run typecheck:astro && npm run admin:typecheck && npm run typecheck:e2e",
@@ -124,6 +121,11 @@
     "typescript-eslint": "^8.72.2",
     "vitest": "^5.0.1",
     "wrangler": "4.158.0"
+  },
+  "overrides": {
+    "minimatch": ">=11.0.8",
+    "re2js": ">=2.8.7",
+    "katex": ">=0.18.2"
   },
   "engines": {
     "node": ">=24 <25"
