@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-05T23:27:02.793Z",
-  "rev": 105,
+  "last_updated": "2026-12-06T23:06:40.031Z",
+  "rev": 111,
   "schema_version": 1,
   "products": [
     {
@@ -476,7 +476,7 @@
     {
       "name": "Kross • Cerveza Golden Pale Ale",
       "description": "Lata de 470cc x 6 unidades",
-      "price": 13000,
+      "price": 14000,
       "discount": 0,
       "stock": true,
       "category": "Cervezas",
@@ -484,13 +484,13 @@
       "image_avif_path": "assets/images/cervezas/Kross lata 470mL.avif",
       "order": 11,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "price": {
-          "ts": "2026-03-20T17:17:18.069191Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-06T23:05:10.517Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         },
         "description": {
@@ -1243,36 +1243,6 @@
         }
       },
       "id": "p-db49fcb84b0e"
-    },
-    {
-      "name": "Cristal • Cerveza Lager",
-      "description": "Lata de 350cc x 6 unidades",
-      "price": 4500,
-      "discount": 0,
-      "stock": false,
-      "category": "Cervezas",
-      "image_path": "assets/images/cervezas/Cristal lata b350cc.webp",
-      "image_avif_path": "assets/images/cervezas/Cristal lata b350cc.avif",
-      "order": 29,
-      "is_archived": false,
-      "rev": 3,
-      "field_last_modified": {
-        "stock": {
-          "ts": "2026-03-10T23:58:06.171186Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
-          "changeset_id": null
-        },
-        "description": {
-          "ts": "2026-10-18T16:37:25.120Z",
-          "by": "git",
-          "rev": 2,
-          "base_rev": 1,
-          "changeset_id": null
-        }
-      },
-      "id": "p-99ae4ca1c47f"
     },
     {
       "name": "Heineken • Cerveza Lager",
@@ -2214,8 +2184,8 @@
       "image_path": "assets/images/cervezas/Austral Calafate Ale lata 350cc.webp",
       "image_avif_path": "assets/images/cervezas/Austral Calafate Ale lata 350cc.avif",
       "order": 63,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "name": {
           "ts": "2025-10-18T00:22:59.625Z",
@@ -2237,6 +2207,13 @@
           "rev": 0,
           "base_rev": 0,
           "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-06T23:05:42.226Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
+          "changeset_id": null
         }
       },
       "id": "p-df670a8c6416"
@@ -2245,14 +2222,14 @@
       "name": "Miller • Cerveza Lager",
       "description": "Lata de 355cc x 6 unidades",
       "price": 9900,
-      "discount": 0,
+      "discount": 2000,
       "stock": true,
       "category": "Cervezas",
       "image_path": "assets/images/cervezas/Miller lata 350cc.webp",
       "image_avif_path": "assets/images/cervezas/Miller lata 350cc.avif",
       "order": 64,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "price": {
           "ts": "2026-03-20T17:12:21.822190Z",
@@ -2266,6 +2243,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "discount": {
+          "ts": "2026-12-06T23:06:40.031Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -3253,8 +3237,8 @@
       "image_path": "assets/images/cervezas/Corona sin alcohol botella 330mL.webp",
       "image_avif_path": "assets/images/cervezas/Corona sin alcohol botella 330mL.avif",
       "order": 100,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "name": {
           "ts": "2025-10-18T00:26:13.177Z",
@@ -3283,6 +3267,13 @@
           "rev": 0,
           "base_rev": 0,
           "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-06T23:05:52.205Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
+          "changeset_id": null
         }
       },
       "id": "p-6fc66c89797e"
@@ -3297,8 +3288,8 @@
       "image_path": "assets/images/cervezas/Royal Guard botella 355cc.webp",
       "image_avif_path": "assets/images/cervezas/Royal Guard botella 355cc.avif",
       "order": 101,
-      "is_archived": false,
-      "rev": 3,
+      "is_archived": true,
+      "rev": 4,
       "field_last_modified": {
         "name": {
           "ts": "2025-10-18T00:26:43.552Z",
@@ -3319,6 +3310,13 @@
           "by": "offline",
           "rev": 0,
           "base_rev": 0,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-06T23:05:57.274Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
