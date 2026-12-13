@@ -18,6 +18,17 @@ test.describe('Al Mayor (plan 313)', () => {
     // Condición de pago Al Mayor: 50% por adelantado, 50% al despacho.
     await expect(page.locator('.category-summary')).toContainText(/50% por adelantado/);
     await expect(page.locator('.category-summary')).toContainText(/50% al despacho/);
+    // Regla sin excepción: al menos 24 horas de anticipación.
+    await expect(page.locator('.category-summary')).toContainText(/24 horas de anticipación/);
+    await expect(page.locator('.category-summary')).toContainText(/sin excepción/);
+
+    // Lista del operador: harina de trigo (sin stock en menoreo) y Felix
+    // (sin ficha en catálogo, precio a confirmar) deben renderizar.
+    await expect(
+      page.getByRole('heading', { name: /Mont Blanc • Harina sin polvos/ })
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Felix · Comida para gatos/ })).toBeVisible();
+    await expect(page.getByText('A confirmar').first()).toBeVisible();
 
     const cards = page.locator('.al-mayor-order-btn');
     const count = await cards.count();
@@ -33,6 +44,7 @@ test.describe('Al Mayor (plan 313)', () => {
     expect(decoded).toContain('Cantidad');
     expect(decoded).toContain('50% por adelantado');
     expect(decoded).toContain('50% al despacho');
+    expect(decoded).toContain('24 horas de anticipación');
 
     await expect(cards.first()).toHaveAttribute('target', '_blank');
   });

@@ -88,36 +88,38 @@
       "dispatchDays": ["miércoles", "sábado"],
       "items": [
         {
-          "category": "Bebidas",
-          "name": "Coca-Cola 2L"
+          "category": "Despensa",
+          "name": "Líder • Atún Lomitos en Agua"
         },
         {
           "category": "Lacteos",
           "name": "Leche Entera"
         },
         {
-          "category": "Despensa",
-          "name": "Iansa • Azúcar Blanca"
-        },
-        {
-          "category": "Despensa",
-          "name": "Nescafé • Café Dolca"
-        },
-        {
-          "category": "Despensa",
-          "name": "Líder • Atún Lomitos en Agua"
-        },
-        {
-          "category": "SnacksDulces",
-          "name": "Nabisco • Galletas Oreo Original"
-        },
-        {
-          "category": "Carnesyembutidos",
-          "name": "PF • Jamón de Pierna Acaramelado"
+          "category": "Limpiezayaseo",
+          "name": "Confort • Papel Sanitario"
         },
         {
           "category": "Limpiezayaseo",
           "name": "Toalla Papel Nova Clásica"
+        },
+        {
+          "category": "Bebidas",
+          "name": "Coca-Cola 3L"
+        },
+        {
+          "category": "Despensa",
+          "name": "PAN • Harina de Maiz"
+        },
+        {
+          "category": "Despensa",
+          "name": "Mont Blanc • Harina sin polvos"
+        }
+      ],
+      "customItems": [
+        {
+          "name": "Felix · Comida para gatos",
+          "description": "Comida para gatos, formato a confirmar"
         }
       ]
     }

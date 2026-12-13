@@ -7,12 +7,17 @@ import { createSharePreviewMetadata, DEFAULT_OG_IMAGE } from '../lib/seo';
 
 // Plan 313: Al Mayor es compra planificada contra pedido. Sin carrito:
 // cada tarjeta abre WhatsApp con el ítem precargado y la cantidad en blanco.
-const { dispatchDays, items } = getHomeAlMayor();
+// Regla del operador: todo pedido con al menos 24 horas de anticipación,
+// sin excepción, y pago 50% por adelantado / 50% al despacho.
+const { dispatchDays, items, customItems } = getHomeAlMayor();
 const daysLabel = dispatchDays.join(', ').replace(/, ([^,]*)$/, ' y $1');
 
 function whatsAppUrl(message: string): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
+
+const paymentTerms = 'Pago: 50% por adelantado y 50% al despacho.';
+const advanceNotice = 'Pedido con al menos 24 horas de anticipación.';
 
 const listWhatsAppUrl = whatsAppUrl(
   [
@@ -21,10 +26,42 @@ const listWhatsAppUrl = whatsAppUrl(
     '1. ',
     '2. ',
     '3. ',
-    'Pago: 50% por adelantado y 50% al despacho.',
+    advanceNotice,
+    paymentTerms,
     `¿Me confirmas precio final y despacho${daysLabel ? ` (${daysLabel})` : ''}?`,
   ].join('\n')
 );
+
+// Ofertas unificadas: ítems de catálogo (precio referencial por unidad) y
+// ofertas sin ficha (customItems, precio a confirmar). Misma tarjeta.
+const offers = [
+  ...items.map((item) => {
+    const { product } = item;
+    const finalPrice = Math.max(
+      (typeof product.price === 'number' ? product.price : 0) -
+        (typeof product.discount === 'number' ? product.discount : 0),
+      0
+    );
+    return {
+      key: item.sku,
+      name: product.name,
+      description: product.description ?? '',
+      image: getProductCardImageSource(product.image_path),
+      priceText: formatCurrency(finalPrice),
+      priceNote: ' referencial por unidad',
+      message: `Hola, quiero pedir por Al Mayor: ${product.name}. Cantidad: ___. ${advanceNotice} ${paymentTerms} ¿Me confirmas el total y el despacho${daysLabel ? ` (${daysLabel})` : ''}?`,
+    };
+  }),
+  ...customItems.map((custom, index) => ({
+    key: `custom-${index}`,
+    name: custom.name,
+    description: custom.description ?? '',
+    image: { src: '/assets/images/web/placeholder.svg' },
+    priceText: 'A confirmar',
+    priceNote: ' por WhatsApp',
+    message: `Hola, quiero pedir por Al Mayor: ${custom.name}. Cantidad: ___. ${advanceNotice} ${paymentTerms} ¿Me confirmas el total y el despacho${daysLabel ? ` (${daysLabel})` : ''}?`,
+  })),
+];
 
 const sharePreview = createSharePreviewMetadata({
   title: 'Al Mayor, contra pedido | El Rincón de Ébano',
@@ -60,7 +97,9 @@ const sharePreview = createSharePreviewMetadata({
               {' '}—despachamos en el edificio los días <strong>{daysLabel}</strong>
             </>
           ) : null
-        }. El pago es <strong>50% por adelantado</strong> para encargar y{' '}
+        }. Todos los pedidos se hacen con{' '}
+        <strong>al menos 24 horas de anticipación, sin excepción</strong>. El
+        pago es <strong>50% por adelantado</strong> para encargar y{' '}
         <strong>50% al despacho</strong>, siempre contra la confirmación del
         pedido por WhatsApp. El precio mostrado es referencial por unidad; el
         de tu cantidad se confirma en la conversación.
@@ -77,61 +116,49 @@ const sharePreview = createSharePreviewMetadata({
     <h2 id="al-mayor-list-heading" class="visually-hidden">Productos para pedir por Al Mayor</h2>
     <div class="row">
       {
-        items.map((item) => {
-          const { product } = item;
-          const image = getProductCardImageSource(product.image_path);
-          const finalPrice = Math.max(
-            (typeof product.price === 'number' ? product.price : 0) -
-              (typeof product.discount === 'number' ? product.discount : 0),
-            0
-          );
-          const message = `Hola, quiero pedir por Al Mayor: ${product.name}. Cantidad: ___. Pago: 50% por adelantado y 50% al despacho. ¿Me confirmas el total y el despacho${daysLabel ? ` (${daysLabel})` : ''}?`;
-          return (
-            <article class="producto col-6 col-sm-6 col-md-4 col-lg-3">
-              <div class="card h-100">
-                <div class="product-card__media" aria-hidden="true">
-                  <picture>
-                    <img
-                      src={image?.src}
-                      srcset={image?.srcset}
-                      sizes={image?.sizes}
-                      alt=""
-                      class="card-img-top product-thumb"
-                      loading="lazy"
-                      width="200"
-                      height="200"
-                    />
-                  </picture>
+        offers.map((offer) => (
+          <article class="producto col-6 col-sm-6 col-md-4 col-lg-3">
+            <div class="card h-100">
+              <div class="product-card__media" aria-hidden="true">
+                <picture>
+                  <img
+                    src={offer.image?.src}
+                    srcset={offer.image?.srcset}
+                    sizes={offer.image?.sizes}
+                    alt=""
+                    class="card-img-top product-thumb"
+                    loading="lazy"
+                    width="200"
+                    height="200"
+                  />
+                </picture>
+              </div>
+              <div class="card-body d-flex flex-column">
+                <h3 class="card-title mb-0">{offer.name}</h3>
+                {offer.description ? <p class="card-text mb-0">{offer.description}</p> : null}
+                <div class="precio-container product-card__pricing mb-2">
+                  <span class="precio" aria-label="Precio">{offer.priceText}</span>
+                  <span class="al-mayor-unit-note">{offer.priceNote}</span>
                 </div>
-                <div class="card-body d-flex flex-column">
-                  <h3 class="card-title mb-0">{product.name}</h3>
-                  {product.description ? <p class="card-text mb-0">{product.description}</p> : null}
-                  <div class="precio-container product-card__pricing mb-2">
-                    <span class="precio" aria-label="Precio referencial por unidad">
-                      {formatCurrency(finalPrice)}
-                    </span>
-                    <span class="al-mayor-unit-note"> referencial por unidad</span>
-                  </div>
-                  <div class="mt-auto">
-                    <a
-                      class="btn btn-primary al-mayor-order-btn"
-                      href={whatsAppUrl(message)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Encargar ${product.name} por Al Mayor vía WhatsApp (abre en una pestaña nueva)`}
-                    >
-                      Encargar por WhatsApp
-                    </a>
-                  </div>
+                <div class="mt-auto">
+                  <a
+                    class="btn btn-primary al-mayor-order-btn"
+                    href={whatsAppUrl(offer.message)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Encargar ${offer.name} por Al Mayor vía WhatsApp (abre en una pestaña nueva)`}
+                  >
+                    Encargar por WhatsApp
+                  </a>
                 </div>
               </div>
-            </article>
-          );
-        })
+            </div>
+          </article>
+        ))
       }
     </div>
     {
-      items.length === 0 ? (
+      offers.length === 0 ? (
         <p role="status">Pronto: estamos armando la lista de productos Al Mayor.</p>
       ) : null
     }

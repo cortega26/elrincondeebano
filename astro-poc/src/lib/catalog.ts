@@ -548,13 +548,46 @@ export function getHomeFeaturedStaples(): ProductWithSku[] {
   return getProductsByReferences(storefrontExperience.home.featuredStaples);
 }
 
-/** Plan 313: Al Mayor — colección contra pedido con días de despacho
- *  programados. Los ítems se resuelven como cualquier referencia curada;
- *  los días viajan en la experience para cambiarlos sin tocar código. */
-export function getHomeAlMayor(): { dispatchDays: string[]; items: ProductWithSku[] } {
+export interface AlMayorCustomItem {
+  name: string;
+  description?: string;
+}
+
+/**
+ * Plan 313: Al Mayor — colección contra pedido con días de despacho
+ * programados, en la experience para cambiarla sin tocar código.
+ * A diferencia del menoreo, los ítems resuelven contra TODOS los
+ * productos no archivados (incluidos `stock:false`): un encargo a
+ * 24+ horas no depende del stock urgente del día. Los duplicados por
+ * nombre+categoría se resuelven igual que en el resto del catálogo
+ * (gana el último registro). `customItems` son ofertas sin ficha en
+ * catálogo (p. ej. Felix), con precio a confirmar por WhatsApp.
+ */
+export function getHomeAlMayor(): {
+  dispatchDays: string[];
+  items: ProductWithSku[];
+  customItems: AlMayorCustomItem[];
+} {
+  const alMayor = storefrontExperience.home.alMayor;
+  const byReference = new Map<string, ProductRecord>();
+  for (const product of catalog.products || []) {
+    if (!product || product.is_archived === true) continue;
+    byReference.set(productReferenceKey(product), product);
+  }
+  const seen = new Set<string>();
+  const items: ProductWithSku[] = [];
+  for (const reference of alMayor?.items ?? []) {
+    const product = byReference.get(productReferenceKey(reference));
+    if (!product) continue;
+    const sku = getProductSku(product);
+    if (seen.has(sku)) continue;
+    seen.add(sku);
+    items.push({ sku, product });
+  }
   return {
-    dispatchDays: storefrontExperience.home.alMayor?.dispatchDays ?? [],
-    items: getProductsByReferences(storefrontExperience.home.alMayor?.items ?? []),
+    dispatchDays: alMayor?.dispatchDays ?? [],
+    items,
+    customItems: alMayor?.customItems ?? [],
   };
 }
 

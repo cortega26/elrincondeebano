@@ -44,6 +44,16 @@ export const storefrontExperienceSchema = z.object({
       .object({
         dispatchDays: z.array(z.string()),
         items: z.array(productReferenceSchema),
+        // Plan 313: ofertas contra pedido sin ficha en catálogo (precio a
+        // confirmar). Opcional para archivos legacy sin el campo.
+        customItems: z
+          .array(
+            z.object({
+              name: z.string(),
+              description: z.string().optional(),
+            })
+          )
+          .optional(),
       })
       .optional(),
   }),

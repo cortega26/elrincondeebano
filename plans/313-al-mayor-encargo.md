@@ -17,7 +17,12 @@
 > catálogo — el operador confirma/ajusta antes de anunciar;
 > (5) **pago 50% por adelantado y 50% al despacho** (operador,
 > 2026-12-13): visible en intro, banda home y mensajes de WhatsApp
-> precargados, contra confirmación del pedido.
+> precargados, contra confirmación del pedido; (6) **lista del operador
+> y regla 24 h** (2026-12-13): atún, leche, papel sanitario, toalla
+> Nova, bebidas (Coca-Cola 3L), harina de maíz (PAN), harina de trigo
+> (Mont Blanc, `stock:false` en menoreo pero resoluble para encargo) y
+> Felix como `customItem` sin ficha ni precio. **Todos** los pedidos
+> exigen ≥24 h de anticipación, sin excepción (intro, banda y mensajes).
 
 > **Drift check (run first)**: `git diff --stat HEAD -- astro-poc/src/data/storefront-experience.json admin/content-manager/src/shared/schemas/storefront.ts astro-poc/src/lib/catalog.ts astro-poc/src/pages/index.astro`
 
@@ -81,11 +86,11 @@ logístico del operador.
 
 - `home.alMayor` opcional en experience + schema canónico:
   `{ dispatchDays: string[], items: ProductReference[] }`.
-  Días provisorios: `["miércoles","sábado"]`. Items provisorios (8,
-  solo `stock:true` al momento de escribir): Coca-Cola 2L (Bebidas),
-  Leche Entera (Lacteos), Iansa Azúcar Blanca (Despensa),
-  Nescafé Dolca (Despensa), Atún Líder (Despensa), Oreo Original
-  (SnacksDulces), Jamón PF (Carnesyembutidos), Toalla Nova (Limpiezayaseo).
+  Días provisorios: `["miércoles","sábado"]`. Lista del operador (decisión
+  6): Atún Líder, Leche Entera, Confort Papel Sanitario, Toalla Nova,
+  Coca-Cola 3L, PAN Harina de Maiz, Mont Blanc Harina sin polvos
+  (resuelve aunque `stock:false`: el encargo no depende del stock de
+  menoreo) + `customItems: [Felix · Comida para gatos]` sin precio.
 - `getHomeAlMayor()` en `catalog.ts` (resuelve refs) +
   validación de refs en `storefrontValidation.ts` si el campo está.
 - Página `/al-mayor/`: intro con promesa de proceso (sin plazos),

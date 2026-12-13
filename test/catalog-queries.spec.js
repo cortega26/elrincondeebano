@@ -203,6 +203,20 @@ describe('getHomeAlMayor (plan 313)', () => {
       expect(product.is_archived).not.toBe(true);
     });
   });
+
+  it('includes the operator list, resolving out-of-stock catalog items (encargo ≠ menoreo)', () => {
+    const { items } = getHomeAlMayor();
+    const names = items.map(({ product }) => product.name);
+    expect(names).toContain('Mont Blanc • Harina sin polvos'); // stock:false en menoreo
+    expect(names).toContain('PAN • Harina de Maiz');
+    expect(names).toContain('Confort • Papel Sanitario');
+    expect(names).toContain('Coca-Cola 3L');
+  });
+
+  it('exposes custom (no-catalog) offers such as Felix', () => {
+    const { customItems } = getHomeAlMayor();
+    expect(customItems.some((item) => /Felix/.test(item.name))).toBe(true);
+  });
 });
 
 describe('Alcohol categories (plan 314)', () => {
