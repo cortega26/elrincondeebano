@@ -25,7 +25,9 @@ test.describe('Ver combos navigation', () => {
     await waitForReady(page);
     await expect(page.getByRole('heading', { name: 'Buscar productos' })).toBeVisible();
     await expect(page.locator('#filter-keyword')).toHaveValue('café');
-    await expect(page.locator('#product-container .producto:not(.is-hidden)').first()).toBeVisible();
+    await expect(
+      page.locator('#product-container .producto:not(.is-hidden)').first()
+    ).toBeVisible();
 
     await page.goto('/', { waitUntil: 'networkidle' });
     await waitForReady(page);

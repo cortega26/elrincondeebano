@@ -1,0 +1,227 @@
+[
+  {
+    "id": "h-1796486075203-13dbae",
+    "timestamp": "2026-12-05T15:54:35.203Z",
+    "kind": "change-set-applied",
+    "change_set_id": "cs-1796486075190-4ad470df",
+    "summary": {
+      "product_ids": ["p-2e296cf3dd38"]
+    },
+    "ops": [
+      {
+        "action": "purge",
+        "product_id": "p-2e296cf3dd38",
+        "data": {},
+        "base_revision": 4,
+        "before": {
+          "name": "Líder • Salsa de tomate",
+          "description": "Botella de 680g",
+          "price": 3500,
+          "discount": 0,
+          "stock": false,
+          "category": "Despensa",
+          "image_path": "assets/images/despensa/Salsa de Tomate Ketchup Lider 680g.webp",
+          "image_avif_path": "assets/images/despensa/Salsa de Tomate Ketchup Lider 680g.avif",
+          "order": 13,
+          "is_archived": false,
+          "rev": 4,
+          "field_last_modified": {
+            "name": {
+              "ts": "2025-10-17T18:25:32.501Z",
+              "by": "offline",
+              "rev": 0,
+              "base_rev": 0,
+              "changeset_id": null
+            },
+            "order": {
+              "ts": "2025-10-17T18:25:32.501Z",
+              "by": "offline",
+              "rev": 0,
+              "base_rev": 0,
+              "changeset_id": null
+            },
+            "description": {
+              "ts": "2026-10-18T16:37:25.120Z",
+              "by": "git",
+              "rev": 3,
+              "base_rev": 2,
+              "changeset_id": null
+            }
+          },
+          "id": "p-2e296cf3dd38"
+        },
+        "after": {
+          "purged": true
+        },
+        "resulting_revision": 4
+      }
+    ]
+  },
+  {
+    "id": "h-1796490727491-7c9e1f",
+    "timestamp": "2026-12-05T17:12:07.491Z",
+    "kind": "change-set-applied",
+    "change_set_id": "cs-1796490727475-b0d1c795",
+    "summary": {
+      "product_ids": ["p-4498f840ae22"]
+    },
+    "ops": [
+      {
+        "action": "purge",
+        "product_id": "p-4498f840ae22",
+        "data": {},
+        "base_revision": 3,
+        "before": {
+          "name": "Doritos • Tortillas Maíz Queso",
+          "description": "Bolsa de 140g",
+          "price": 2000,
+          "discount": 0,
+          "stock": false,
+          "category": "SnacksSalados",
+          "image_path": "assets/images/snacks_salados/Doritos Queso 140gr.webp",
+          "image_avif_path": "assets/images/snacks_salados/Doritos Queso 140gr.avif",
+          "order": 76,
+          "is_archived": false,
+          "rev": 3,
+          "field_last_modified": {
+            "stock": {
+              "ts": "2026-01-13T22:34:19.383391Z",
+              "by": "offline",
+              "rev": 0,
+              "base_rev": 0,
+              "changeset_id": null
+            },
+            "description": {
+              "ts": "2026-10-18T16:37:25.120Z",
+              "by": "git",
+              "rev": 2,
+              "base_rev": 1,
+              "changeset_id": null
+            }
+          },
+          "id": "p-4498f840ae22"
+        },
+        "after": {
+          "purged": true
+        },
+        "resulting_revision": 3
+      }
+    ]
+  },
+  {
+    "id": "h-1796511723338-5d5a08",
+    "timestamp": "2026-12-05T23:02:03.338Z",
+    "kind": "change-set-applied",
+    "change_set_id": "cs-1796511723319-42a3cd06",
+    "summary": {
+      "product_ids": ["p-00780291000417"]
+    },
+    "ops": [
+      {
+        "action": "purge",
+        "product_id": "p-00780291000417",
+        "data": {},
+        "base_revision": 5,
+        "before": {
+          "name": "Loncoleche • Crema de Leche Tradicional Sin Lactosa 200 ml",
+          "description": "Crema de leche tradicional sin lactosa, lista para servir. Envase de 200 ml.",
+          "price": 2000,
+          "discount": 200,
+          "stock": true,
+          "category": "Lacteos",
+          "image_path": "assets/images/lacteos/loncoleche-crema-sin-lactosa-200ml.webp",
+          "image_avif_path": "assets/images/lacteos/loncoleche-crema-sin-lactosa-200ml.avif",
+          "order": 179,
+          "is_archived": false,
+          "rev": 5,
+          "field_last_modified": {
+            "name": {
+              "ts": "2026-10-19T23:56:00.000Z",
+              "by": "git",
+              "rev": 1,
+              "base_rev": 0,
+              "changeset_id": null
+            },
+            "image_path": {
+              "ts": "2026-10-20T00:24:59.462Z",
+              "by": "git",
+              "rev": 2,
+              "base_rev": 1,
+              "changeset_id": null
+            },
+            "image_avif_path": {
+              "ts": "2026-10-20T00:24:59.462Z",
+              "by": "git",
+              "rev": 3,
+              "base_rev": 1,
+              "changeset_id": null
+            },
+            "description": {
+              "ts": "2026-10-20T04:20:40.312Z",
+              "by": "git",
+              "rev": 4,
+              "base_rev": 3,
+              "changeset_id": null
+            }
+          },
+          "id": "p-00780291000417"
+        },
+        "after": {
+          "purged": true
+        },
+        "resulting_revision": 5
+      }
+    ]
+  },
+  {
+    "id": "h-1796598331892-0a952b",
+    "timestamp": "2026-12-06T23:05:31.892Z",
+    "kind": "change-set-applied",
+    "change_set_id": "cs-1796598331880-339012c9",
+    "summary": {
+      "product_ids": ["p-99ae4ca1c47f"]
+    },
+    "ops": [
+      {
+        "action": "purge",
+        "product_id": "p-99ae4ca1c47f",
+        "data": {},
+        "base_revision": 3,
+        "before": {
+          "name": "Cristal • Cerveza Lager",
+          "description": "Lata de 350cc x 6 unidades",
+          "price": 4500,
+          "discount": 0,
+          "stock": false,
+          "category": "Cervezas",
+          "image_path": "assets/images/cervezas/Cristal lata b350cc.webp",
+          "image_avif_path": "assets/images/cervezas/Cristal lata b350cc.avif",
+          "order": 29,
+          "is_archived": false,
+          "rev": 3,
+          "field_last_modified": {
+            "stock": {
+              "ts": "2026-03-10T23:58:06.171186Z",
+              "by": "offline",
+              "rev": 0,
+              "base_rev": 0,
+              "changeset_id": null
+            },
+            "description": {
+              "ts": "2026-10-18T16:37:25.120Z",
+              "by": "git",
+              "rev": 2,
+              "base_rev": 1,
+              "changeset_id": null
+            }
+          },
+          "id": "p-99ae4ca1c47f"
+        },
+        "after": {
+          "purged": true
+        },
+        "resulting_revision": 3
+      }
+    ]
+  }
+]

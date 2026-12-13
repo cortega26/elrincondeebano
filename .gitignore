@@ -98,6 +98,11 @@ data/.admin-credential
 data/scheduled-publications.json
 # Plan 217: comunicaciones privadas (teléfonos de vecinos, plantillas, actividad)
 data/.comms/
+# Plan 296: costos, competencia, márgenes y promos — nunca al repo público.
+data/.pricing/
+# Backups locales del Content Manager (pueden contener catálogo previo).
+data/backups/
+data/backups-index.json
 data/sync-config.json
 # Plan 292: Content Manager sync queue + its lock are runtime state, never tracked.
 data/sync-queue.json

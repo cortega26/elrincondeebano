@@ -1,0 +1,386 @@
+# Plan 296: MCP de negocio local + dominio privado de precios, costos y promos
+
+> **Executor instructions**: Plan de implementación por fases. La Fase 1
+> (MCP base + catálogo + git) se construye primero y debe quedar verde antes
+> de tocar precios. No agregues campos de costo/margen a
+> `data/product_data.json`: el repo y el sitio son públicos.
+>
+> **Drift check (run first)**:
+> `git diff --stat 8958d656..HEAD -- admin/content-manager/src/server/routes/publication.ts admin/content-manager/src/server/adapters/gitAdapter.ts admin/content-manager/src/domain/products/productService.ts admin/content-manager/src/server/security/routePolicy.ts package.json .gitignore`
+
+## Status
+
+- **Priority**: P1 (operación del negocio)
+- **Effort**: L (4 fases; la Fase 1 es M)
+- **Risk**: MEDIUM–HIGH (datos privados, scraping, escrituras de catálogo)
+- **Depends on**: 095 (purga reversible), 217 (precedente `data/.comms/`), 284 (copias generadas), 288 (runbook de catálogo), 291 (pull/push honestos)
+- **Category**: operations / business tooling
+- **Planned at**: commit `8958d656`, 2026-12-03
+- **Estado**: IN PROGRESS — Fase 1 en construcción.
+
+## Why this matters
+
+El catálogo se opera a mano o con agentes que reescriben JSON. No existe una
+superficie estable para que Codex, Claude Code u OpenCode creen, actualicen,
+archiven o borren productos sin reimplementar las reglas del admin. Tampoco
+existe un lugar privado para costo de reposición, competencia, margen y promos:
+`data/product_data.json` se publica en `dist/data/product_data.json` y el
+repositorio es público.
+
+Este plan entrega dos cosas sobre una sola fuente de verdad:
+
+1. Un MCP local (stdio) que es **cliente de la API** del Content Manager, no un
+   escritor directo de JSON. Conserva `rev`, idempotencia, change-sets,
+   escritura atómica y publicación.
+2. Un dominio privado de precios en el admin (`data/.pricing/`, gitignored) con
+   auditoría de margen, mapeo a Líder, promos y ofertas; compartido por la UI y
+   el MCP.
+
+## Hechos verificados del repo
+
+- Node 24.x; workspaces `astro-poc` y `admin/content-manager`.
+- Admin Fastify en `127.0.0.1:3000`; `ADMIN_MODE=operator` para escribir;
+  `x-admin-credential` para peticiones no loopback; loopback exento.
+- `POST /api/v1/products` y `PATCH /api/v1/products/:id` usan
+  `CommandEnvelope` (`command_id`, `base_revision`, `payload`), idempotencia y
+  `runCatalogCommand`.
+- `DELETE /api/v1/products/:id` es purga con change-set y snapshot `before`;
+  el undo crea un change-set inverso que hay que aplicar.
+- `POST /api/v1/publications` hace preflight, validaciones, stage y commit solo
+  de rutas del manifest; `push` es opcional. `POST /api/v1/git/pull` hace
+  `pull --rebase`; `POST /api/v1/git/push-pending` recupera commits sin push.
+- `GitAdapter` no tiene merge. El repo usa PRs y `gh` está autenticado.
+- `data/.comms/` es el precedente de estado privado gitignored.
+- `data/backups/` y `data/backups-index.json` **no** están en `.gitignore`.
+- `lider.cl` publica `robots.txt` con `Disallow: /search*`,
+  `/catalogo/product*`, `/supermercado*`.
+- Playwright está en el stack; `package-lock.json` fija `1.65.0`.
+
+## Decisiones cerradas
+
+| Tema                        | Decisión                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------- |
+| Moneda                      | CLP entero; formato `es-CL`.                                                        |
+| Fuente de costo/competencia | Líder online, comuna Macul.                                                         |
+| Productos no-Líder          | Costo manual; sin competidor automático.                                            |
+| Base de costo               | `promo_price` si hay promo activa; si no, `regular_price`; manual si aplica.        |
+| Margen mínimo               | 20% + $500 CLP.                                                                     |
+| Pass-through de promo       | 100% del ahorro, nunca por debajo del piso.                                         |
+| Fin de promo                | Mostrar siempre piso regular y oferta sostenible; `riesgo_fin_promo`.               |
+| Borrado                     | Archivar primero; purga con `confirm: true`; snapshot en history; sin undo por API. |
+| Superficie                  | MCP + UI sobre el mismo dominio y la misma API.                                     |
+| Merge                       | PRs vía `gh` con checks verdes y confirmación; sin merge local arbitrario.          |
+| Scraper                     | Playwright opt-in, worker separado; Scrapling/Camoufox como adapter alternativo.    |
+| Arranque del admin          | El MCP no lo arranca; health check y error accionable.                              |
+| Escrituras MCP              | `EBANO_ALLOW_WRITES=1` obligatorio; por defecto solo lectura.                       |
+
+## Correcciones incorporadas de la revisión adversarial (2026-12-03)
+
+- **`publish` no empuja a `main`/`master`.** La tool consulta `git/status` y
+  rechaza `push: true` en ramas protegidas. El flujo es rama + PR; publicar en
+  `main` queda como operación manual de la UI, no del LLM.
+- **`merge_pr` exige `headRefOid` y checks no vacíos.** Usa
+  `gh pr merge --match-head-commit <sha>`, `MERGEABLE`, `CLEAN`, sin cambios
+  solicitados y todos los checks verdes. `allow_no_checks` es opt-in explícito.
+- **La purga no tiene undo por API.** `DELETE /products/:id` aplica un change
+  set de purga directamente y registra el `before` en el historial, pero **no
+  persiste el change set**; por eso `/change-sets/:id/undo` responde 404
+  (verificado 2026-12-03). La recuperación es manual desde el snapshot del
+  historial (`GET /api/v1/history`); los backups locales solo existen si se
+  crearon aparte. La tool devuelve el id de correlación y no promete undo.
+- **Pricing tendrá un solo escritor.** El worker de scraping no escribirá
+  `pricing.json`: enviará snapshots al admin (`POST /pricing/snapshots`), que
+  persiste bajo lock. Así no se pierden mappings editados por UI/MCP.
+- **La oferta tendrá ciclo de vida.** `offer.status`
+  (`pending|applied|expired|reverted|failed`), `offer_id`,
+  `catalog_rev_at_apply`, `previous_discount` y bloqueo de `publish` si una
+  oferta venció. La aplicación catálogo↔pricing será una saga/outbox, no dos
+  escrituras sueltas.
+- **Costo vs competencia separados.** `cost_source` y `competitor_source` no
+  son el mismo campo. El modelo de Fase 2 añade `pack_quantity`, `unit`,
+  `promo_type`, `promo_limit_qty`, `landed_cost` y `tax_included`.
+- **Spike antes del schema.** Antes de congelar el modelo de Fase 2, un spike
+  de 20 productos de Líder valida precio regular, promo, fin de promo, pack y
+  EAN/SKU. Si falla, el flujo manual/CSV es el camino primario.
+- **Markup vs margen.** La fórmula actual (`costo × 1.20 + 500`) es markup
+  sobre costo. Se nombrará `min_markup_percent` y se confirmará con el dueño
+  antes de implementar el dominio; si pidió margen sobre precio, la fórmula
+  cambia a `ceil((costo + 500) / 0.8)`.
+- **Confirmación no es aprobación humana.** `confirm: true` protege contra
+  accidentes, no contra prompt injection. La Fase 2 puede añadir aprobación
+  out-of-band en la UI; mientras tanto, el MCP escribe solo con
+  `EBANO_ALLOW_WRITES=1` y los destructivos exigen archivado previo.
+
+## Arquitectura
+
+```
+Codex / Claude Code / OpenCode
+            │ stdio (MCP)
+            ▼
+  admin/business-mcp  (Node 24, TS)
+            │ HTTP 127.0.0.1:3000 /api/v1
+            ▼
+  admin/content-manager (Fastify, único escritor)
+     ├── catálogo existente (ProductService, change-sets, publicación)
+     ├── dominio pricing (nuevo) ──► data/.pricing/pricing.json (gitignored)
+     ├── worker pricing (Playwright, opt-in) ──► lider.cl online (Macul)
+     └── UI Precios (React)
+```
+
+El MCP no escribe archivos ni ejecuta `git` local arbitrario. Publica por el
+flujo del admin y mergea PRs por `gh`. El scraper nunca corre dentro de una
+tool: es un worker separado para que un bloqueo de Líder no tumbe el admin.
+
+## Fórmulas y estados (Fase 2)
+
+```
+precio_efectivo = price - discount
+costo = promo_activa ? snapshot.promo_price : (lider ? regular_price : manual.cost)
+piso = ceil(costo * 1.20) + 500
+piso_regular = ceil(regular_price * 1.20) + 500
+margen = precio_efectivo - costo
+descuento_maximo = max(0, precio_efectivo - piso)
+oferta_100 = precio_efectivo - max(0, regular_price - promo_price)
+oferta_agresiva = max(oferta_100, piso)
+oferta_sostenible = max(precio_efectivo - ahorro, piso_regular)
+riesgo_fin_promo = promo_activa && oferta_agresiva < piso_regular
+```
+
+Estados por prioridad: `bajo_costo`, `bajo_piso`, `riesgo_fin_promo`,
+`dato_vencido`, `sin_mapeo`, `no_comparable`, `ok`. Advertencias:
+`vigencia_desconocida`, `precio_bajo_piso_regular`, `sin_oferta_sostenible`,
+`margen_negativo`.
+
+## Fase 1 — MCP base + catálogo + git
+
+**Entregable**: workspace `admin/business-mcp`, servidor stdio, cliente HTTP,
+tools de catálogo y publicación/git, tests sin red, documentación de clientes.
+
+- [x] Workspace `admin/business-mcp` con `package.json`, `tsconfig`,
+      `vitest.config.ts`, `eslint.config.mjs`.
+- [x] `config.ts` con URL loopback, credencial opcional, timeout, write flag y
+      `gh`.
+- [x] `adminClient.ts` con health/bootstrap, productos, change-sets, jobs,
+      git y publicación; errores accionables.
+- [x] `ghClient.ts` con `pr view --json`, evaluación de checks y
+      `pr merge --squash --delete-branch`.
+- [x] Tools: estado, catálogo (search/get/history/create/update/bulk/archive/
+      restore/delete), publicación (`preview`, `publish`, `git_sync`,
+      `git_push_pending`, `job_status`) y `merge_pr`.
+- [x] Escrituras bloqueadas por defecto; `confirm` en delete/publish/merge.
+- [x] Tests unitarios e integración MCP con transporte en memoria.
+- [x] README con configuración para Codex, Claude Code y OpenCode.
+- [x] Scripts raíz `mcp:*`, lint-staged, CI y `.gitignore` del workspace.
+
+**Criterio de aceptación**: `npm run mcp:lint`, `mcp:typecheck`, `mcp:test` y
+`mcp:build` verdes; el MCP lista tools, hace CRUD contra un admin fake y
+bloquea escrituras sin flag.
+
+## Fase 2 — Dominio de precios + UI + captura manual
+
+- [ ] **Spike 2.0**: 20 productos de Líder online Macul; validar precio
+      regular, promo, fin de promo, pack y EAN/SKU antes de congelar el schema.
+- [ ] `shared/schemas/pricing.ts`, `shared/pricing-math.ts` y tests de tabla;
+      `cost_source`/`competitor_source`, `pack_quantity`, `unit`,
+      `promo_type`, `promo_limit_qty`, `landed_cost`, `tax_included`.
+- [ ] `PricingRepository` sobre `data/.pricing/pricing.json`, backups atómicos,
+      `rev`, lock y `.gitignore`.
+- [ ] Ciclo de oferta (`offer.status`, `offer_id`, `catalog_rev_at_apply`,
+      `previous_discount`) y saga/outbox catálogo↔pricing.
+- [ ] Rutas `/api/v1/pricing/*` + `ROUTE_POLICY` + OpenAPI + contrato.
+- [ ] UI `/pricing`: Auditoría, Mapeo, Ajustes; modo read-only.
+- [ ] Import/export CSV de mapeo y costos manuales.
+- [ ] Tools MCP `pricing_audit`, `pricing_coverage`, `pricing_product`,
+      `pricing_map`, `pricing_unmap`, `pricing_record`, `pricing_settings`.
+- [ ] Guardrail: `.pricing` ignorado, fuera del manifest, sin campos de costo
+      en el schema de producto; escanear JSON crudo y backups.
+- [ ] `data/backups/` y `data/backups-index.json` en `.gitignore`.
+
+**Criterio de aceptación**: con datos manuales, UI y MCP muestran bajo costo,
+bajo piso, cobertura y margen; el mapeo persiste; no hay datos privados en git.
+
+## Fase 3 — Scraper Líder + promos
+
+- [ ] Alinear/verificar Playwright 1.65 y Chromium antes de la fase.
+- [ ] Spike de Líder online Macul (si no se cerró en Fase 2.0): JSON, DOM,
+      JSON-LD, promo, vigencia, pack y límites de compra.
+- [ ] `liderAdapter` con fixtures y tests sin red.
+- [ ] Worker `pricing-sync` con lock, rate limit 3–8 s, máximo 50, caché 12 h,
+      backoff y parada ante captcha/429. **El worker no escribe el archivo**:
+      envía snapshots al admin.
+- [ ] `POST /pricing/sync` y `POST /pricing/snapshots`, UI Sync y tool MCP
+      `pricing_sync`.
+- [ ] Extracción de `promo_price`/`promo_ends_at`; ofertas agresiva/sostenible;
+      `riesgo_fin_promo` contra la oferta aplicada, no solo la tentativa.
+- [ ] Tools `pricing_promos`, `pricing_apply_offer`, `pricing_revert_offer`.
+- [ ] Bloqueo de `publish` si una oferta venció y no se revirtió.
+- [ ] Smoke manual y cron/systemd documentado; cobertura 196 productos con
+      oldest-first o varias corridas/día.
+
+**Criterio de aceptación**: una corrida actualiza productos mapeados, registra
+fallos sin romper el admin, y UI/MCP muestran la oferta con su riesgo.
+
+## Fase 4 — Pulido
+
+- [ ] CSV avanzado, imágenes, categorías, bundles/destacados.
+- [ ] Programación de ofertas y recordatorios de reversión.
+- [ ] Dashboard de cobertura/margen por categoría.
+- [ ] Notificaciones en UI; WhatsApp sigue manual (ADR 0011).
+
+## Seguridad y privacidad
+
+1. `data/.pricing/` gitignored; nunca en `product_data.json`, `dist/` ni el
+   manifest de publicación.
+2. El MCP solo habla con loopback por defecto; URL remota exige
+   `EBANO_ALLOW_REMOTE_ADMIN=1` y HTTPS.
+3. Credencial desde env, nunca en logs ni en respuestas.
+4. `EBANO_ALLOW_WRITES=0` por defecto; destructivos exigen `confirm: true`.
+5. `merge_pr` exige PR abierto, `MERGEABLE`, `CLEAN`, sin cambios solicitados,
+   checks verdes y confirmación. Sin `--force`.
+6. Scraper opt-in, bajo volumen, solo precios públicos, datos privados; no
+   publicar precios de Líder en el storefront.
+7. El admin sigue siendo el único escritor del catálogo.
+
+## Verificación
+
+```bash
+npm run mcp:lint
+npm run mcp:typecheck
+npm run mcp:test
+npm run mcp:build
+npm run lint
+npm run typecheck
+npm test
+npm run admin:test
+```
+
+Fase 2+ añade `npm run admin:test`, E2E de precios y `npm run validate`.
+
+## Rollback
+
+- Fase 1 es aditiva: quitar el workspace y los scripts `mcp:*` revierte todo.
+- Fase 2 no toca el schema de producto; desactivar rutas/UI basta.
+- Fase 3 se apaga con `PRICING_SCRAPER_ENABLED=0`.
+- Los datos privados se conservan en `data/.pricing/` aunque se revierta código.
+- Cada fase se revierte con `git revert <sha>`; no hay migraciones destructivas.
+
+## Riesgos
+
+| Riesgo                           | Mitigación                                                      |
+| -------------------------------- | --------------------------------------------------------------- |
+| Líder bloquea o cambia el HTML   | Adapter + fixtures + run log + fallback manual + sidecar.       |
+| Mapping erróneo                  | `quality`, confirmación y revisión periódica.                   |
+| Costo basado en promo            | Mostrar `piso_regular` y `riesgo_fin_promo`; oferta sostenible. |
+| Oferta vencida sin revertir      | `offer.status`, bloqueo de `publish`, recordatorio y reversión. |
+| Worker y admin escriben a la vez | El worker envía snapshots; el admin es el único escritor.       |
+| Datos privados en repo público   | `.pricing` ignorado + guardrail + fuera del manifest.           |
+| `publish` directo a `main`       | Guard de rama protegida; el flujo es rama + PR.                 |
+| Merge con checks rojos           | `gh pr view` + checks verdes + `--match-head-commit`.           |
+| Dos clientes MCP                 | Un solo admin, `rev`, lock e idempotencia.                      |
+| Admin no corriendo               | Health check + error accionable; sin auto-arranque en v1.       |
+| Publicación lenta                | Job id + `job_status`; espera acotada.                          |
+
+## Deferrals
+
+- `product_reorder` (requiere el catálogo completo y es fácil de romper) —
+  reabrir si aparece una necesidad real.
+- Auto-arranque del admin desde el MCP.
+- Auto-reversión de ofertas al terminar la promo (v1: recordatorio + botón).
+- Scrapling/Camoufox mientras Playwright sea suficiente.
+
+## Fase 1.5 — Hardening pre-commit (Auditoría 14, 2026-12-12)
+
+Agregado por `/improve deep` (Auditoría 14) tras vetar el WIP de la Fase 1
+contra la fuente. **Nada de esto se numera como plan separado**: son
+defectos de un artefacto aún sin commitear y se cierran aquí, en esta
+rama, antes de dar la Fase 1 por verde. Evidencia: dos commits en la rama
+(primero los tests rojos, después los fixes) y una nota por hallazgo en la
+fila del plan 296 de `plans/README.md`. Orden sugerido: ejecutar antes el
+plan 298 (integridad del admin: git fail-closed, stores atómicos, sync
+pull, job-id de boot-recovery), porque el MCP hereda esas garantías; si
+el 298 se demora, la Fase 1.5 igualmente no debe commitear el workspace
+sin el bloque A.
+
+### A. Alta del workspace (bloqueante: hoy `npm ci` falla)
+
+- [ ] Regenerar `package-lock.json` (`npm install --package-lock-only` en
+      raíz): tres workspaces, `@modelcontextprotocol/sdk` presente, una
+      sola copia de `zod@4.6.7`, dos de `typescript` (6.0.3 + 7.0.2).
+      Verificar `HUSKY=0 npm ci` en un clon fresco.
+- [ ] `.gitignore`: agregar `data/history.json` (hoy untracked; lo escribe
+      `historyRepository.ts:36`).
+- [ ] `tools/guardrails/canonical-tree.mjs`: extender `tracked()` a
+      `admin/business-mcp` (hoy solo `admin/content-manager`, `:28`).
+- [ ] `.github/workflows/ci.yml`: job `unit-tests-mcp` espejando
+      `unit-tests-admin`, en `needs` de `verify` (hoy solo lo cubre
+      `admin.yml` path-filtered `admin/**`).
+- [ ] Cobertura: script `test:coverage` en el workspace, umbrales en su
+      `vitest.config.ts` (convención lograda − 5, medir primero), pierna
+      en el `test:coverage` raíz y `--coverage` en el job de `admin.yml`.
+- [ ] `package.json` lint-staged: `--ignore-pattern 'admin/business-mcp/**'`
+      en los patrones genéricos (`:164-171`); aliases de CWD raíz en los
+      overrides de `admin/business-mcp/eslint.config.mjs:39-57` (espejar
+      `admin/content-manager/eslint.config.mjs:11-21`).
+- [ ] `.env.example`: sección `EBANO_*` (8 nombres de
+      `admin/business-mcp/src/config.ts:96-122`, defaults desde su README;
+      nunca valores). `test/env-surface.contract.test.js`: sumar
+      `admin/business-mcp/src` a `SCAN_ROOTS` y detectar lectura vía
+      parámetro `env` inyectado, con sonda negativa rojo→verde.
+
+### B. Guardas de seguridad de las tools
+
+- [ ] `git_push_pending` sin chequeo de rama protegida
+      (`src/tools/publication.ts:174-188`) mientras `publish` sí lo tiene
+      (`:122-127`): bypass `publish(push:false)` en `main` + push-pending.
+      Aplicar `isProtectedBranch` en ambas tools (decisión de este plan:
+      publicación directa a `main` = manual, no del LLM); actualizar el
+      test que fija el éxito en `main`
+      (`test/publicationTools.test.ts:105-118`).
+- [ ] `product_purge` con `force:true` que saltea archive-first
+      (`src/tools/catalog.ts:84,397-405`), contra la decisión de este plan:
+      quitar `force`, exigir `is_archived`, actualizar su test
+      (`test/catalogTools.test.ts:250-261`). `confirm`+`force` del mismo
+      caller no son un chequeo independiente.
+- [ ] Validadores de imagen: rechazar `..` y `\` en
+      `content-manager/src/shared/schemas/product.ts:63-66`,
+      `tools/utils/product-contract.js:90-95` y
+      `business-mcp/src/tools/catalog.ts:15-16` (el estricto es
+      `media.ts:isSafeMediaPath:73-80`). Si el plan 298 se ejecuta antes
+      y endurece los validadores del admin/tools, este bullet se limita
+      a la copia del MCP; no duplicar criterio entre ambos.
+
+### C. Correctness del cliente
+
+- [ ] `product_history` devuelve lo más viejo: `catalog.ts:205`
+      `slice(-limit).reverse()` sobre la lista descendente del server
+      (`historyRoutes.ts:291`). Cambiar a `slice(0, limit)`; fixture del
+      fake con ≥3 entradas descendentes y aserción de orden exacto.
+- [ ] `product_bulk_update` crashea en replay deduplicado: el server
+      devuelve `{command_id,status,resulting_revision,deduplicated:true}`
+      sin `changes/changed/skipped` (`catalog-command.ts:112-119`). Tipos
+      opcionales + espejar el manejo de `product_create` (`catalog.ts:237`).
+- [ ] Timeout desarmado al leer el body: `adminClient.ts:292-294` limpia
+      el timer al resolver el fetch; `response.text()` (`:302,:328`) queda
+      sin señal. Limpiar tras consumir el body; test con `text()` colgado.
+- [ ] Tests de jobs: `waitForJob` (`src/jobs.ts:29-48`) timeout/failed/
+      cancelled y tool `job_status` sin ningún test (el fake siempre
+      completa, `test/fakes.ts:360-375`). Usar el `sleep` inyectado (`:13`).
+- [ ] Correlación: `httpError()` descarta `x-request-id` (`adminClient.ts:327-337`)
+      y `logger.ts:3-4` no emite timestamp (espejar `tools/utils/logger.mjs:41-46`,
+      siempre stderr: stdout es el protocolo).
+
+### Aceptación de la Fase 1.5
+
+```bash
+# en clon fresco:
+HUSKY=0 npm ci
+npm run mcp:validate
+npm test
+npm run lint
+```
+
+Los `[x]` de la checklist de Fase 1 solo se marcan cuando esto esté verde
+en limpio; la evidencia (salidas + conteo de `npm audit`) va en la fila
+del plan 296. Fuera de esta fase, por diseño: contrato de tipos generado
+(plan 306 de la Auditoría 14), ingest de imagen (plan 308), y todo el
+dominio de precios de las fases siguientes.

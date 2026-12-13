@@ -28,6 +28,7 @@ module.exports = [
       'node_modules/**',
       'astro-poc/**',
       'admin/content-manager/**',
+      'admin/business-mcp/**',
       'pages/**',
       'reports/**',
       'templates/**',

@@ -1,0 +1,440 @@
+import { z } from 'zod';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { AdminApiError } from '../errors.js';
+import { EbanoError } from '../errors.js';
+import { productSummary } from '../format.js';
+import type { ProductMutation, ProductResponse } from '../types.js';
+import {
+  guarded,
+  jsonResult,
+  requireWrites,
+  type ToolContext,
+  type ToolTextResult,
+} from './helpers.js';
+
+const IMAGE_PATH = /^assets\/images\/.+\.(?:webp|jpg|jpeg|png|avif|gif)$/i;
+const AVIF_PATH = /^assets\/images\/.+\.avif$/i;
+
+const productSearchInput = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Texto a buscar en nombre, descripción o categoría.'),
+  category: z.string().trim().min(1).max(50).optional(),
+  min_price: z.number().int().nonnegative().optional(),
+  max_price: z.number().int().nonnegative().optional(),
+  out_of_stock: z.boolean().optional().describe('true = solo agotados; omitir = ambos.'),
+  archived: z.boolean().optional().describe('true = solo archivados; false = solo activos.'),
+  page: z.number().int().min(1).default(1),
+  limit: z.number().int().min(1).max(50).default(20),
+});
+
+const productGetInput = z.object({ id: z.string().min(1).max(100) });
+
+const productHistoryInput = z.object({
+  product_id: z.string().min(1).max(100).optional(),
+  product_name: z.string().trim().min(1).max(200).optional(),
+  limit: z.number().int().min(1).max(100).default(20),
+});
+
+const productCreateInput = z.object({
+  command_id: z.string().uuid().optional().describe('Reutilízalo para reintentar sin duplicar.'),
+  name: z.string().trim().min(1).max(200),
+  price: z.number().int().positive().max(1_000_000),
+  category: z.string().trim().min(1).max(50),
+  description: z.string().max(1000).optional(),
+  discount: z.number().int().nonnegative().optional(),
+  stock: z.boolean().optional(),
+  image_path: z.string().regex(IMAGE_PATH).optional(),
+  image_avif_path: z.string().regex(AVIF_PATH).optional(),
+});
+
+const productUpdateInput = z.object({
+  id: z.string().min(1).max(100),
+  command_id: z.string().uuid().optional().describe('Reutilízalo para reintentar sin duplicar.'),
+  name: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(1000).optional(),
+  price: z.number().int().positive().max(1_000_000).optional(),
+  discount: z.number().int().nonnegative().optional(),
+  stock: z.boolean().optional(),
+  category: z.string().trim().min(1).max(50).optional(),
+  image_path: z.string().regex(IMAGE_PATH).optional(),
+  image_avif_path: z.string().regex(AVIF_PATH).optional(),
+});
+
+const BULK_ACTIONS = [
+  'set_discount_percent',
+  'set_discount_fixed',
+  'set_stock',
+  'set_price_delta_percent',
+  'set_category',
+] as const;
+
+const productBulkInput = z.object({
+  command_id: z.string().uuid().optional(),
+  action: z.enum(BULK_ACTIONS),
+  value: z.union([z.number(), z.boolean(), z.string()]),
+  product_ids: z.array(z.string().min(1)).min(1).max(100),
+  mode: z.enum(['preview', 'apply']).default('preview'),
+  confirm: z.boolean().default(false),
+});
+
+const productIdInput = z.object({ id: z.string().min(1).max(100) });
+
+const productDeleteInput = z.object({
+  id: z.string().min(1).max(100),
+  confirm: z.boolean().default(false),
+  force: z.boolean().default(false).describe('Permite purgar sin archivar antes (no recomendado).'),
+});
+
+function validateBulkValue(
+  action: (typeof BULK_ACTIONS)[number],
+  value: number | boolean | string
+): void {
+  if (action === 'set_stock' && typeof value !== 'boolean') {
+    throw new EbanoError('VALIDATION_ERROR', 'set_stock exige un value booleano.');
+  }
+  if (action === 'set_category' && (typeof value !== 'string' || value.trim() === '')) {
+    throw new EbanoError('VALIDATION_ERROR', 'set_category exige un value string no vacío.');
+  }
+  if (
+    action !== 'set_stock' &&
+    action !== 'set_category' &&
+    (typeof value !== 'number' || !Number.isFinite(value))
+  ) {
+    throw new EbanoError('VALIDATION_ERROR', `${action} exige un value numérico finito.`);
+  }
+}
+
+async function updateWithRetry(
+  ctx: ToolContext,
+  id: string,
+  changes: ProductMutation,
+  commandId?: string
+): Promise<{
+  product: ProductResponse;
+  response: Awaited<ReturnType<ToolContext['admin']['updateProduct']>>;
+  retried: boolean;
+}> {
+  const first = await ctx.admin.getProduct(id);
+
+  try {
+    const response = await ctx.admin.updateProduct(id, first.rev, changes, commandId);
+    const product = response.product ?? (await ctx.admin.getProduct(id));
+    return { product, response, retried: false };
+  } catch (error) {
+    if (!(error instanceof AdminApiError) || error.status !== 409) throw error;
+
+    const fresh = await ctx.admin.getProduct(id);
+    try {
+      const response = await ctx.admin.updateProduct(id, fresh.rev, changes, commandId);
+      const product = response.product ?? (await ctx.admin.getProduct(id));
+      return { product, response, retried: true };
+    } catch (retryError) {
+      if (retryError instanceof AdminApiError && retryError.status === 409) {
+        throw new EbanoError(
+          'CONFLICT',
+          `El producto ${id} cambió mientras se editaba. Revisa el estado actual y reintenta.`,
+          { current: productSummary(fresh) }
+        );
+      }
+      throw retryError;
+    }
+  }
+}
+
+export function registerCatalogTools(server: McpServer, ctx: ToolContext): void {
+  server.registerTool(
+    'product_search',
+    {
+      title: 'Buscar productos',
+      description:
+        'Busca productos por texto, categoría, precio, stock o estado de archivo. Devuelve una página compacta con precio efectivo.',
+      inputSchema: productSearchInput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    guarded(async (args: z.infer<typeof productSearchInput>): Promise<ToolTextResult> => {
+      const result = await ctx.admin.listProducts(args);
+      return jsonResult(
+        {
+          page: result.page,
+          limit: result.limit,
+          total: result.total,
+          items: result.items.map(productSummary),
+        },
+        `Encontré ${result.total} producto(s); página ${result.page} con ${result.items.length}.`
+      );
+    })
+  );
+
+  server.registerTool(
+    'product_get',
+    {
+      title: 'Obtener producto',
+      description:
+        'Devuelve un producto por id o SKU, con precio efectivo, descuento, stock, categoría, imágenes y revisión.',
+      inputSchema: productGetInput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    guarded(async ({ id }: z.infer<typeof productGetInput>): Promise<ToolTextResult> => {
+      const product = await ctx.admin.getProduct(id);
+      return jsonResult(
+        {
+          ...productSummary(product),
+          description: product.description,
+          sku: product.sku ?? null,
+          brand: product.brand ?? null,
+          image_path: product.image_path ?? '',
+          image_avif_path: product.image_avif_path ?? '',
+          discount_percentage: product.discount_percentage,
+          order: product.order,
+        },
+        `${product.name}: ${product.price} CLP con descuento ${product.discount} (efectivo ${product.discounted_price}).`
+      );
+    })
+  );
+
+  server.registerTool(
+    'product_history',
+    {
+      title: 'Historial de producto',
+      description:
+        'Lee el historial append-only del catálogo, filtrado por producto. Devuelve las entradas más recientes primero.',
+      inputSchema: productHistoryInput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    guarded(async (args: z.infer<typeof productHistoryInput>): Promise<ToolTextResult> => {
+      const history = await ctx.admin.getHistory();
+      const byId = args.product_id?.toLowerCase();
+      const byName = args.product_name?.toLowerCase();
+      const filtered = history.entries.filter((entry) => {
+        if (byId && entry.product_id?.toLowerCase() !== byId) return false;
+        if (byName && !entry.product_name?.toLowerCase().includes(byName)) return false;
+        return true;
+      });
+      const entries = filtered.slice(-args.limit).reverse();
+      return jsonResult(
+        {
+          total_products: history.total_products,
+          products_with_history: history.products_with_history,
+          matched: filtered.length,
+          entries,
+        },
+        `${entries.length} entrada(s) de historial${byId || byName ? ' para el filtro' : ''}.`
+      );
+    })
+  );
+
+  server.registerTool(
+    'product_create',
+    {
+      title: 'Crear producto',
+      description:
+        'Crea un producto en el catálogo. Valida nombre, precio CLP, categoría e imágenes; el admin asigna id y revisión.',
+      inputSchema: productCreateInput,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    guarded(async (args: z.infer<typeof productCreateInput>): Promise<ToolTextResult> => {
+      requireWrites(ctx);
+      const { command_id, ...payload } = args;
+      const response = await ctx.admin.createProduct(payload, command_id);
+      const created = response.product ?? null;
+      return jsonResult(
+        {
+          command_id: response.command_id,
+          resulting_revision: response.resulting_revision,
+          changed_fields: response.changed_fields ?? [],
+          deduplicated: response.deduplicated ?? false,
+          product: created ? productSummary(created) : null,
+        },
+        created
+          ? `Producto creado: ${created.name} (${created.id ?? created.sku ?? 'sin id'}), precio ${created.price} CLP.`
+          : 'El comando ya estaba aplicado; no se creó un duplicado.'
+      );
+    })
+  );
+
+  server.registerTool(
+    'product_update',
+    {
+      title: 'Actualizar producto',
+      description:
+        'Edita campos de un producto. Lee la revisión fresca y reintenta una vez si hay conflicto; no sobrescribe a ciegas. Usa product_archive/restore para el estado de archivo.',
+      inputSchema: productUpdateInput,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    guarded(async (args: z.infer<typeof productUpdateInput>): Promise<ToolTextResult> => {
+      requireWrites(ctx);
+      const { id, command_id, ...changes } = args;
+      if (Object.values(changes).every((value) => value === undefined)) {
+        throw new EbanoError('VALIDATION_ERROR', 'No indicaste ningún campo para actualizar.');
+      }
+      const { product, response, retried } = await updateWithRetry(ctx, id, changes, command_id);
+      return jsonResult(
+        {
+          command_id: response.command_id,
+          resulting_revision: response.resulting_revision,
+          changed_fields: response.changed_fields ?? [],
+          retried,
+          product: productSummary(product),
+        },
+        `Producto actualizado: ${product.name}; revisión ${product.rev}${retried ? ' (reintento tras conflicto)' : ''}.`
+      );
+    })
+  );
+
+  server.registerTool(
+    'product_bulk_update',
+    {
+      title: 'Actualización masiva',
+      description:
+        'Previsualiza o aplica un cambio masivo (descuento, precio, stock, categoría) a 1–100 productos. En modo apply exige confirm: true. El preview muestra los cambios antes de escribir.',
+      inputSchema: productBulkInput,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    guarded(async (args: z.infer<typeof productBulkInput>): Promise<ToolTextResult> => {
+      validateBulkValue(args.action, args.value);
+      const commandId = args.command_id ?? crypto.randomUUID();
+      const input = {
+        command_id: commandId,
+        action: args.action,
+        value: args.value,
+        product_ids: args.product_ids,
+      };
+
+      if (args.mode === 'preview') {
+        const preview = await ctx.admin.bulkPreview(input);
+        return jsonResult(
+          {
+            mode: 'preview',
+            command_id: preview.command_id,
+            action: preview.action,
+            total_changes: preview.total_changes,
+            changes: preview.changes.slice(0, 20),
+            truncated: preview.changes.length > 20,
+          },
+          `Preview: ${preview.total_changes} cambio(s) en ${args.product_ids.length} producto(s). No se escribió nada.`
+        );
+      }
+
+      requireWrites(ctx);
+      if (!args.confirm) {
+        throw new EbanoError(
+          'CONFIRMATION_REQUIRED',
+          'El modo apply exige confirm: true. Ejecuta primero mode="preview" y revisa los cambios.'
+        );
+      }
+
+      const applied = await ctx.admin.bulkApply(input);
+      return jsonResult(
+        {
+          mode: 'apply',
+          command_id: applied.command_id,
+          resulting_revision: applied.resulting_revision,
+          changed: applied.changed,
+          skipped: applied.skipped,
+          changes: applied.changes.slice(0, 20),
+          truncated: applied.changes.length > 20,
+        },
+        `Aplicado: ${applied.changed} producto(s) cambiados, ${applied.skipped} omitidos.`
+      );
+    })
+  );
+
+  server.registerTool(
+    'product_archive',
+    {
+      title: 'Archivar producto',
+      description:
+        'Marca un producto como archivado (is_archived=true). Es el paso previo obligatorio antes de una purga.',
+      inputSchema: productIdInput,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    guarded(async ({ id }: z.infer<typeof productIdInput>): Promise<ToolTextResult> => {
+      requireWrites(ctx);
+      const { product, response } = await updateWithRetry(ctx, id, { is_archived: true });
+      return jsonResult(
+        {
+          command_id: response.command_id,
+          resulting_revision: response.resulting_revision,
+          product: productSummary(product),
+        },
+        `Producto archivado: ${product.name}.`
+      );
+    })
+  );
+
+  server.registerTool(
+    'product_restore',
+    {
+      title: 'Restaurar producto',
+      description: 'Desarchiva un producto (is_archived=false).',
+      inputSchema: productIdInput,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    guarded(async ({ id }: z.infer<typeof productIdInput>): Promise<ToolTextResult> => {
+      requireWrites(ctx);
+      const { product, response } = await updateWithRetry(ctx, id, { is_archived: false });
+      return jsonResult(
+        {
+          command_id: response.command_id,
+          resulting_revision: response.resulting_revision,
+          product: productSummary(product),
+        },
+        `Producto restaurado: ${product.name}.`
+      );
+    })
+  );
+
+  server.registerTool(
+    'product_delete',
+    {
+      title: 'Purgar producto',
+      description:
+        'Purga un producto del catálogo. Exige confirm: true y, por defecto, que esté archivado antes. La purga NO tiene undo por API: el snapshot before queda en el historial y la recuperación es manual.',
+      inputSchema: productDeleteInput,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    guarded(async (args: z.infer<typeof productDeleteInput>): Promise<ToolTextResult> => {
+      requireWrites(ctx);
+      if (!args.confirm) {
+        throw new EbanoError(
+          'CONFIRMATION_REQUIRED',
+          'La purga exige confirm: true. Archiva primero y vuelve a llamar con confirm: true.'
+        );
+      }
+
+      const product = await ctx.admin.getProduct(args.id);
+      if (!product.is_archived && !args.force) {
+        throw new EbanoError(
+          'VALIDATION_ERROR',
+          `El producto "${product.name}" no está archivado. Usa product_archive primero, o force: true si de verdad quieres purgarlo.`
+        );
+      }
+
+      const response = await ctx.admin.deleteProduct(args.id, product.rev);
+      const operationId = response.command_id ?? null;
+      return jsonResult(
+        {
+          deleted: true,
+          product_id: args.id,
+          product: productSummary(product),
+          operation_id: operationId,
+          force: args.force && !product.is_archived,
+          recovery: {
+            undo_api: false,
+            history: operationId
+              ? `GET /api/v1/history y busca change_set_id=${operationId}`
+              : 'GET /api/v1/history (busca la entrada de purga más reciente)',
+            backups: 'data/backups/ solo si creaste un backup antes de purgar',
+            note: 'La purga es irreversible por API: el change set no se persiste. Recrea el producto con product_create usando el snapshot before del historial.',
+          },
+        },
+        `Producto purgado: ${product.name}. No hay undo por API; el snapshot before quedó en el historial.`
+      );
+    })
+  );
+}

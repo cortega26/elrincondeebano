@@ -112,3 +112,35 @@ jobs:
             reports/e2e
             reports/certification
           if-no-files-found: ignore
+
+  test-business-mcp:
+    name: TypeScript Business MCP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: admin/business-mcp
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-node-and-deps
+
+      - name: Lint
+        run: npx eslint . --config eslint.config.mjs
+
+      - name: Typecheck
+        run: |
+          npx tsc -p tsconfig.json --noEmit
+          npx tsc -p tsconfig.test.json --noEmit
+
+      - name: Unit tests
+        run: npx vitest run
+
+      - name: Build
+        run: npm run build
+
+      - name: Dependency audit
+        run: npm audit --omit=dev

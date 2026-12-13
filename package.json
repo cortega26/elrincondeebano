@@ -24,6 +24,13 @@
     "admin:certify": "npm -w admin/content-manager run certify",
     "admin:doctor": "npm -w admin/content-manager run doctor",
     "admin:validate": "npm run admin:typecheck && npm run admin:test && npm run admin:build && npm run admin:contract",
+    "mcp:build": "npm -w admin/business-mcp run build",
+    "mcp:dev": "npm -w admin/business-mcp run dev",
+    "mcp:lint": "npm -w admin/business-mcp run lint",
+    "mcp:start": "npm -w admin/business-mcp run start",
+    "mcp:test": "npm -w admin/business-mcp run test",
+    "mcp:typecheck": "npm -w admin/business-mcp run typecheck",
+    "mcp:validate": "npm run mcp:lint && npm run mcp:typecheck && npm run mcp:test && npm run mcp:build",
     "bootstrap": "npm ci",
     "fonts": "node tools/fetch-fonts.mjs",
     "categories:sync": "node tools/sync-category-catalog.js",
@@ -34,7 +41,7 @@
     "lint:root": "eslint .",
     "lint:astro": "npm -w astro-poc run lint",
     "lint:md": "markdownlint-cli2 'docs/**/*.md' '*.md' '#node_modules' '#astro-poc/node_modules' '#admin/content-manager/node_modules'",
-    "lint": "npm run lint:root && npm run lint:astro && npm run admin:lint",
+    "lint": "npm run lint:root && npm run lint:astro && npm run admin:lint && npm run mcp:lint",
     "check:determinism": "node tools/check-determinism-paths.mjs",
     "check:e2e-selectors": "node tools/check-e2e-class-selectors.mjs",
     "check:sass-imports": "node tools/check-sass-imports.mjs",
@@ -57,13 +64,13 @@
     "security:secret-scan": "node tools/guardrails/secret-scan.mjs",
     "ci:guardrails": "npm run build && npm run lint:images && npm run guardrails && npm run guardrails:assets",
     "prune:backups": "node tools/prune-backups.js",
-    "test": "vitest run && npm run admin:test",
+    "test": "vitest run && npm run admin:test && npm run mcp:test",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage && npm run admin:test:coverage",
     "test:mutation": "stryker run",
     "typecheck:astro": "npm -w astro-poc run typecheck",
     "typecheck:e2e": "tsc --noEmit -p tsconfig.json",
-    "typecheck": "npm run typecheck:astro && npm run admin:typecheck && npm run typecheck:e2e",
+    "typecheck": "npm run typecheck:astro && npm run admin:typecheck && npm run mcp:typecheck && npm run typecheck:e2e",
     "test:e2e": "playwright test -c playwright.astro.config.ts --trace on",
     "test:e2e:astro": "npm run test:e2e",
     "smoke:manual": "node scripts/smoke-checklist.mjs",
@@ -90,7 +97,8 @@
   "type": "commonjs",
   "workspaces": [
     "astro-poc",
-    "admin/content-manager"
+    "admin/content-manager",
+    "admin/business-mcp"
   ],
   "//popper": "Plan 013: @popperjs/core is Bootstrap's peerDependency and is required at runtime by storefront.js deep imports (dropdown.js via Navbar data-bs-toggle=dropdown). Bootstrap ships no transitive copy, so the direct dep stays.",
   "dependencies": {
@@ -122,11 +130,6 @@
     "vitest": "^5.0.1",
     "wrangler": "4.158.0"
   },
-  "overrides": {
-    "minimatch": ">=11.0.8",
-    "re2js": ">=2.8.7",
-    "katex": ">=0.18.2"
-  },
   "engines": {
     "node": ">=24 <25"
   },
@@ -154,6 +157,10 @@
       "eslint --no-warn-ignored --config admin/content-manager/eslint.config.mjs",
       "prettier --write"
     ],
+    "admin/business-mcp/**/*.{ts,js,mjs}": [
+      "eslint --no-warn-ignored --config admin/business-mcp/eslint.config.mjs",
+      "prettier --write"
+    ],
     "*.{js,mjs,cjs}": [
       "eslint --max-warnings=0 --no-warn-ignored --ignore-pattern 'astro-poc/**' --ignore-pattern 'admin/content-manager/**'",
       "prettier --write"
@@ -169,5 +176,10 @@
       "node tools/check-plan-archive.mjs",
       "prettier --write"
     ]
+  },
+  "overrides": {
+    "minimatch": ">=11.0.8",
+    "re2js": ">=2.8.7",
+    "katex": ">=0.18.2"
   }
 }
