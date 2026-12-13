@@ -21,6 +21,7 @@ const listWhatsAppUrl = whatsAppUrl(
     '1. ',
     '2. ',
     '3. ',
+    'Pago: 50% por adelantado y 50% al despacho.',
     `¿Me confirmas precio final y despacho${daysLabel ? ` (${daysLabel})` : ''}?`,
   ].join('\n')
 );
@@ -59,8 +60,10 @@ const sharePreview = createSharePreviewMetadata({
               {' '}—despachamos en el edificio los días <strong>{daysLabel}</strong>
             </>
           ) : null
-        }. Confirmamos todo antes del pago. El precio mostrado es referencial
-        por unidad; el de tu cantidad se confirma en la conversación.
+        }. El pago es <strong>50% por adelantado</strong> para encargar y{' '}
+        <strong>50% al despacho</strong>, siempre contra la confirmación del
+        pedido por WhatsApp. El precio mostrado es referencial por unidad; el
+        de tu cantidad se confirma en la conversación.
       </p>
       <p class="mb-0 mt-3">
         <a class="btn btn-primary" href={listWhatsAppUrl} target="_blank" rel="noopener noreferrer">
@@ -82,7 +85,7 @@ const sharePreview = createSharePreviewMetadata({
               (typeof product.discount === 'number' ? product.discount : 0),
             0
           );
-          const message = `Hola, quiero pedir por Al Mayor: ${product.name}. Cantidad: ___. ¿Me confirmas precio final y despacho${daysLabel ? ` (${daysLabel})` : ''}?`;
+          const message = `Hola, quiero pedir por Al Mayor: ${product.name}. Cantidad: ___. Pago: 50% por adelantado y 50% al despacho. ¿Me confirmas el total y el despacho${daysLabel ? ` (${daysLabel})` : ''}?`;
           return (
             <article class="producto col-6 col-sm-6 col-md-4 col-lg-3">
               <div class="card h-100">

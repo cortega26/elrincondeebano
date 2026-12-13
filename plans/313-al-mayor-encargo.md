@@ -14,7 +14,10 @@
 > la misma, residentes de Ébano (sin expansión de radio ni de público);
 > (4) días y lista inicial **provisorios editables** en la experience:
 > días `miércoles` y `sábado`, 8 staples de alta rotación ya en
-> catálogo — el operador confirma/ajusta antes de anunciar.
+> catálogo — el operador confirma/ajusta antes de anunciar;
+> (5) **pago 50% por adelantado y 50% al despacho** (operador,
+> 2026-12-13): visible en intro, banda home y mensajes de WhatsApp
+> precargados, contra confirmación del pedido.
 
 > **Drift check (run first)**: `git diff --stat HEAD -- astro-poc/src/data/storefront-experience.json admin/content-manager/src/shared/schemas/storefront.ts astro-poc/src/lib/catalog.ts astro-poc/src/pages/index.astro`
 

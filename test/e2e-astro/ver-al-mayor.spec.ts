@@ -15,6 +15,9 @@ test.describe('Al Mayor (plan 313)', () => {
 
     await expect(page.locator('#al-mayor-heading')).toBeVisible();
     await expect(page.locator('.category-summary')).toContainText(/miércoles/i);
+    // Condición de pago Al Mayor: 50% por adelantado, 50% al despacho.
+    await expect(page.locator('.category-summary')).toContainText(/50% por adelantado/);
+    await expect(page.locator('.category-summary')).toContainText(/50% al despacho/);
 
     const cards = page.locator('.al-mayor-order-btn');
     const count = await cards.count();
@@ -28,6 +31,8 @@ test.describe('Al Mayor (plan 313)', () => {
     const decoded = decodeURIComponent(firstHref ?? '');
     expect(decoded).toContain('Al Mayor');
     expect(decoded).toContain('Cantidad');
+    expect(decoded).toContain('50% por adelantado');
+    expect(decoded).toContain('50% al despacho');
 
     await expect(cards.first()).toHaveAttribute('target', '_blank');
   });
