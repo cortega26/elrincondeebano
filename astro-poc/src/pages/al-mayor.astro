@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getHomeAlMayor, getProductCardImageSource } from '../lib/catalog';
+import { getHomeAlMayor, getProductCardImageSource, type ResponsiveImageSource } from '../lib/catalog';
 import { formatCurrency } from '../lib/formatting';
 import { WHATSAPP_NUMBER } from '../lib/formatting';
 import { createSharePreviewMetadata, DEFAULT_OG_IMAGE } from '../lib/seo';
@@ -56,7 +56,7 @@ const offers = [
     key: `custom-${index}`,
     name: custom.name,
     description: custom.description ?? '',
-    image: { src: '/assets/images/web/placeholder.svg' },
+    image: { src: '/assets/images/web/placeholder.svg' } as ResponsiveImageSource,
     priceText: 'A confirmar',
     priceNote: ' por WhatsApp',
     message: `Hola, quiero pedir por Al Mayor: ${custom.name}. Cantidad: ___. ${advanceNotice} ${paymentTerms} ¿Me confirmas el total y el despacho${daysLabel ? ` (${daysLabel})` : ''}?`,

@@ -213,9 +213,14 @@ describe('getHomeAlMayor (plan 313)', () => {
     expect(names).toContain('Coca-Cola 3L');
   });
 
-  it('exposes custom (no-catalog) offers such as Felix', () => {
-    const { customItems } = getHomeAlMayor();
-    expect(customItems.some((item) => /Felix/.test(item.name))).toBe(true);
+  it('Felix is a single catalog SKU sold both retail and Al Mayor', () => {
+    const { items } = getHomeAlMayor();
+    const felix = items.find(({ product }) => /Felix/.test(product.name));
+    expect(felix).toBeTruthy();
+    expect(felix.product.category).toBe('Mascotas');
+    expect(
+      getProductsByCategory('Mascotas').some(({ product }) => /Felix/.test(product.name))
+    ).toBe(true);
   });
 });
 

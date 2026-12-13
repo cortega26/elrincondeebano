@@ -23,12 +23,12 @@ test.describe('Al Mayor (plan 313)', () => {
     await expect(page.locator('.category-summary')).toContainText(/sin excepción/);
 
     // Lista del operador: harina de trigo (sin stock en menoreo) y Felix
-    // (sin ficha en catálogo, precio a confirmar) deben renderizar.
+    // (SKU único de catálogo con los sabores en la descripción).
     await expect(
       page.getByRole('heading', { name: /Mont Blanc • Harina sin polvos/ })
     ).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Felix · Comida para gatos/ })).toBeVisible();
-    await expect(page.getByText('A confirmar').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Felix • Alimento para gatos/ })).toBeVisible();
+    await expect(page.locator('.card-text', { hasText: 'pescado blanco' }).first()).toBeVisible();
 
     const cards = page.locator('.al-mayor-order-btn');
     const count = await cards.count();

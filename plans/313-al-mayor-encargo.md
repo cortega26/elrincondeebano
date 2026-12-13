@@ -21,7 +21,11 @@
 > y regla 24 h** (2026-12-13): atún, leche, papel sanitario, toalla
 > Nova, bebidas (Coca-Cola 3L), harina de maíz (PAN), harina de trigo
 > (Mont Blanc, `stock:false` en menoreo pero resoluble para encargo) y
-> Felix como `customItem` sin ficha ni precio. **Todos** los pedidos
+> Felix primero como `customItem` y luego **promovido a SKU real**
+> (`Felix • Alimento para gatos en sobres`, categoría Mascotas, un solo
+> producto para los 4 sabores —carne, salmón, atún, pescado blanco—
+> con foto única pendiente del operador), vendible en detal y Al Mayor.
+> **Todos** los pedidos
 > exigen ≥24 h de anticipación, sin excepción (intro, banda y mensajes).
 
 > **Drift check (run first)**: `git diff --stat HEAD -- astro-poc/src/data/storefront-experience.json admin/content-manager/src/shared/schemas/storefront.ts astro-poc/src/lib/catalog.ts astro-poc/src/pages/index.astro`

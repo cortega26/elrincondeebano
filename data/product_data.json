@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-13T18:49:07.000Z",
-  "rev": 112,
+  "last_updated": "2026-12-13T22:22:20.000Z",
+  "rev": 113,
   "schema_version": 1,
   "products": [
     {
@@ -6847,6 +6847,43 @@
         }
       },
       "id": "eea77f62-3205-4e70-b09c-53e9809daa57"
+    },
+    {
+      "name": "Felix • Alimento para gatos en sobres",
+      "description": "Sobres de carne, salmón, atún y pescado blanco. Indica el sabor en tu pedido.",
+      "price": 850,
+      "discount": 0,
+      "stock": true,
+      "category": "Mascotas",
+      "image_path": "",
+      "image_avif_path": "",
+      "order": 206,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-13T22:22:20.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        },
+        "price": {
+          "ts": "2026-12-13T22:22:20.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-13T22:22:20.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "0e8e836d-8cc0-4564-ab74-c3b5da02dbc9"
     }
   ]
 }

@@ -114,12 +114,10 @@
         {
           "category": "Despensa",
           "name": "Mont Blanc • Harina sin polvos"
-        }
-      ],
-      "customItems": [
+        },
         {
-          "name": "Felix · Comida para gatos",
-          "description": "Comida para gatos, formato a confirmar"
+          "category": "Mascotas",
+          "name": "Felix • Alimento para gatos en sobres"
         }
       ]
     }
