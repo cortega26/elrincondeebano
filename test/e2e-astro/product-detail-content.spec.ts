@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isSolidColor, resolveCssColorToken } from './design-tokens.ts';
 import { getProductSku } from '../../astro-poc/src/lib/product-identity.ts';
 import productCatalogHelpers from '../helpers/product-catalog.js';
 
@@ -57,7 +58,7 @@ for (const item of [primary, secondary].map((product) => ({
     { width: 390, height: 844 },
     { width: 1440, height: 900 },
   ]) {
-    test(`image surfaces stay solid white for ${item.label} at ${viewport.width}px`, async ({
+    test(`image surfaces sit on the solid stage surface for ${item.label} at ${viewport.width}px`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
@@ -65,11 +66,29 @@ for (const item of [primary, secondary].map((product) => ({
 
       const media = page.locator('.product-detail__media');
       await expect(media.locator('img')).toBeVisible();
-      for (const selector of [
-        '.product-detail__media',
-        '.product-detail__media picture',
-        '.product-detail__media img',
-      ]) {
+
+      // Contrato de capas (revamp afec2786): el escenario es el fondo sólido
+      // (--stage-surface) y picture/img son transparentes sobre él, para que
+      // cualquier recorte de la foto se lea sobre una superficie definida.
+      // Se compara contra el token resuelto en runtime, no un literal.
+      const stageToken = await resolveCssColorToken(page, '--stage-surface');
+      expect(isSolidColor(stageToken), '--stage-surface debe ser un color sólido').toBe(true);
+
+      const surfaceStyle = await media.evaluate((element) => {
+        const computed = getComputedStyle(element);
+        return {
+          backgroundColor: computed.backgroundColor,
+          backgroundImage: computed.backgroundImage,
+        };
+      });
+      expect(surfaceStyle.backgroundColor, `.product-detail__media at ${viewport.width}px`).toBe(
+        stageToken
+      );
+      expect(surfaceStyle.backgroundImage, `.product-detail__media at ${viewport.width}px`).toBe(
+        'none'
+      );
+
+      for (const selector of ['.product-detail__media picture', '.product-detail__media img']) {
         const style = await page.locator(selector).evaluate((element) => {
           const computed = getComputedStyle(element);
           return {
@@ -78,7 +97,7 @@ for (const item of [primary, secondary].map((product) => ({
           };
         });
         expect(style.backgroundColor, `${selector} at ${viewport.width}px`).toBe(
-          'rgb(255, 255, 255)'
+          'rgba(0, 0, 0, 0)'
         );
         expect(style.backgroundImage, `${selector} at ${viewport.width}px`).toBe('none');
       }
