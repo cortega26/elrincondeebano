@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  getAlcoholCategories,
+  getCategoryNavGroupId,
   getProducts,
   getActiveCategories,
   getCategoryByKey,
+  getHomeAlMayor,
   getHomeFeaturedDeals,
+  getHomePrimaryCategories,
   getModernCategoryPath,
+  getProductsByCategory,
   getStorefrontBundles,
   getNavigationGroups,
   getProductByReference,
@@ -102,9 +107,8 @@ describe('getModernCategoryPath', () => {
       },
     }));
     try {
-      const { getModernCategoryPath: getPathWithFixture } = await import(
-        '../astro-poc/src/lib/catalog.ts'
-      );
+      const { getModernCategoryPath: getPathWithFixture } =
+        await import('../astro-poc/src/lib/catalog.ts');
       expect(getPathWithFixture('Bebidas')).toBe('/bebidas-retail/');
     } finally {
       vi.doUnmock('../astro-poc/src/data/categories.json');
@@ -137,7 +141,9 @@ describe('storefront search catalog', () => {
   it('keeps ordinary products such as coffee searchable', () => {
     const searchable = getSearchableProductsWithSku();
     expect(
-      searchable.some(({ product }) => /caf[eé]/i.test(`${product.name} ${product.description || ''}`))
+      searchable.some(({ product }) =>
+        /caf[eé]/i.test(`${product.name} ${product.description || ''}`)
+      )
     ).toBe(true);
   });
 
@@ -167,6 +173,51 @@ describe('getHomeFeaturedDeals', () => {
     deals.forEach(({ product }) => {
       expect(isSearchExcludedCategory(product.category)).toBe(false);
     });
+  });
+});
+
+describe('Artesanales category (plan 312)', () => {
+  it('resolves the 3 homemade preparations with positive prices', () => {
+    const items = getProductsByCategory('Artesanales');
+    expect(items).toHaveLength(3);
+    items.forEach(({ product }) => {
+      expect(product.category).toBe('Artesanales');
+      expect(product.price).toBeGreaterThan(0);
+      expect(product.stock).toBe(true);
+    });
+  });
+
+  it('is a home primary category so its strip renders on the home page', () => {
+    const keys = getHomePrimaryCategories().map((c) => c.key);
+    expect(keys).toContain('Artesanales');
+  });
+});
+
+describe('getHomeAlMayor (plan 313)', () => {
+  it('returns configured dispatch days and resolvable items', () => {
+    const { dispatchDays, items } = getHomeAlMayor();
+    expect(dispatchDays.length).toBeGreaterThan(0);
+    expect(items.length).toBeGreaterThan(0);
+    items.forEach(({ product }) => {
+      expect(product.price).toBeGreaterThan(0);
+      expect(product.is_archived).not.toBe(true);
+    });
+  });
+});
+
+describe('Alcohol categories (plan 314)', () => {
+  it('exposes Cervezas, Vinos, Espumantes, Piscos and Rones for the hub', () => {
+    const keys = getAlcoholCategories().map((c) => c.key);
+    expect(keys).toEqual(
+      expect.arrayContaining(['Cervezas', 'Vinos', 'Espumantes', 'Piscos', 'Rones'])
+    );
+  });
+
+  it('resolves the nav group id per category', () => {
+    expect(getCategoryNavGroupId('Cervezas')).toBe('alcohol');
+    expect(getCategoryNavGroupId('Rones')).toBe('alcohol');
+    expect(getCategoryNavGroupId('Despensa')).not.toBe('alcohol');
+    expect(getCategoryNavGroupId('')).toBeUndefined();
   });
 });
 

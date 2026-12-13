@@ -159,7 +159,7 @@ export function createDomHandlers({
     if (heroCta) {
       const href = heroCta.getAttribute('href') || '';
       trackAnalyticsEvent('home_hero_primary_cta_click', {
-        destination: href || '/combos/',
+        destination: href || '/artesanal/',
       });
     }
 

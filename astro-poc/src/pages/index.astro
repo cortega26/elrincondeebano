@@ -2,7 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CategoryAnchorBar from '../components/CategoryAnchorBar.astro';
 import CategoryStrip from '../components/CategoryStrip.astro';
-import HomeBundlesSection from '../components/HomeBundlesSection.astro';
+import AlMayorBand from '../components/AlMayorBand.astro';
+import CasaBeaBanner from '../components/CasaBeaBanner.astro';
 import HomeProductSection from '../components/HomeProductSection.astro';
 import ServiceGuideDialog from '../components/ServiceGuideDialog.astro';
 import { safeScriptJSON } from '../lib/serialization';
@@ -11,8 +12,8 @@ import {
   getHomeFeaturedStaples,
   getHomePrimaryCategories,
   getHomeQuickPicks,
+  getHomeAlMayor,
   getProductsByCategory,
-  getStorefrontBundles,
   getStorefrontExperience,
   getStorefrontStatusItems,
   getStorefrontTrustItems,
@@ -23,7 +24,7 @@ const fallbackQuickPicks = getHomeQuickPicks();
 const featuredStaples = getHomeFeaturedStaples();
 const quickOrderItems = featuredStaples.slice(0, 4).length > 0 ? featuredStaples.slice(0, 4) : fallbackQuickPicks;
 const featuredDeals = getHomeFeaturedDeals();
-const bundles = getStorefrontBundles();
+const alMayor = getHomeAlMayor();
 const primaryCategories = getHomePrimaryCategories();
 const trustItems = getStorefrontTrustItems();
 const statusItems = getStorefrontStatusItems();
@@ -57,7 +58,7 @@ const anchorItems = [
     targetId: `home-section-${category.slug}`,
   })),
   ...(featuredDeals.length > 0 ? [{ label: 'Ofertas', targetId: 'home-section-ofertas' }] : []),
-  ...(bundles.length > 0 ? [{ label: 'Combos', targetId: 'home-section-combos' }] : []),
+  ...(alMayor.items.length > 0 ? [{ label: 'Al Mayor', targetId: 'home-section-al-mayor' }] : []),
 ];
 const sharePreview = createSharePreviewMetadata({
   title: 'El Rincón de Ébano',
@@ -176,14 +177,17 @@ const sharePreview = createSharePreviewMetadata({
     <div id="catalog-section" class="home-layout__catalog">
       {
         catalogStrips.map(({ category, categoryProducts }) => (
-          <CategoryStrip
-            headingId={`home-strip-${category.slug}`}
-            title={category.label}
-            items={categoryProducts}
-            viewAllHref={category.modernPath}
-            viewAllLabel="Ver todo"
-            sectionId={`home-section-${category.slug}`}
-          />
+          <>
+            <CategoryStrip
+              headingId={`home-strip-${category.slug}`}
+              title={category.label}
+              items={categoryProducts}
+              viewAllHref={category.modernPath}
+              viewAllLabel="Ver todo"
+              sectionId={`home-section-${category.slug}`}
+            />
+            {category.key === 'Artesanales' ? <CasaBeaBanner /> : null}
+          </>
         ))
       }
     </div>
@@ -201,19 +205,7 @@ const sharePreview = createSharePreviewMetadata({
       />
     ) : null}
 
-    <HomeBundlesSection
-      headingId="home-bundles-heading"
-      title="Combos en un toque"
-      description="Suma un pedido completo al carrito sin armarlo producto por producto y ajusta después si quieres."
-      bundles={bundles}
-      className="home-layout__bundles"
-      sectionId="home-section-combos"
-      limit={3}
-      introHref="/combos/"
-      introLabel="Ver todos los combos listos"
-      footerHref="/combos/"
-      footerLabel="Explorar combos"
-    />
+    {alMayor.items.length > 0 ? <AlMayorBand dispatchDays={alMayor.dispatchDays} /> : null}
   </div>
 
   <ServiceGuideDialog targetHref="#catalog-section" targetLabel="Ir al catálogo" />

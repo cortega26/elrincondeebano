@@ -10,7 +10,7 @@ async function visibleCatalogCount(page: Page) {
   );
 }
 
-test.describe('Ver combos navigation', () => {
+test.describe('Artesanales navigation (plan 312)', () => {
   test('primary home search takes a shopper straight to matching products without mutating the home catalog', async ({
     page,
   }) => {
@@ -36,74 +36,59 @@ test.describe('Ver combos navigation', () => {
     expect(countAfter).toBe(countBefore);
   });
 
-  test('home teaser stays compact and its CTAs navigate to /combos/', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' });
-    await waitForReady(page);
-
-    const countBefore = await visibleCatalogCount(page);
-    expect(countBefore).toBeGreaterThan(0);
-
-    // Plan 187 trimmed the embedded experience JSON to companionRules
-    // (bundles render server-side), so the total comes from the combos
-    // page full list — not from the inline payload.
-    const teaserState = await page.evaluate(() => {
-      const cards = document.querySelectorAll('.home-layout__bundles .bundle-card');
-      const introLink = document.querySelector('.home-layout__bundles .home-section__link');
-      const footerLink = document.querySelector('.home-layout__bundles .home-section__footer a');
-
-      return {
-        cardCount: cards.length,
-        introHref: introLink?.getAttribute('href') || '',
-        footerHref: footerLink?.getAttribute('href') || '',
-      };
-    });
-
-    expect(teaserState.introHref).toBe('/combos/');
-    expect(teaserState.footerHref).toBe('/combos/');
-
-    await page.locator('.home-layout__bundles .home-section__footer a').click();
-    await expect(page).toHaveURL(/\/combos\/$/);
-    await waitForReady(page);
-    await expect(page.locator('#combos-list-heading')).toBeVisible();
-
-    const totalBundles = await page.locator('.home-layout__bundles .bundle-card').count();
-    expect(teaserState.cardCount).toBe(Math.min(3, totalBundles));
-
-    await page.goto('/', { waitUntil: 'networkidle' });
-    await waitForReady(page);
-
-    const countAfter = await visibleCatalogCount(page);
-    expect(countAfter).toBe(countBefore);
-  });
-
-  test('combos page renders the full list, adds a combo to the cart, and links back to the catalog', async ({
+  test('home Artesanales strip shows the 3 preparations, Casa Bea banner, and navigates to /artesanal/', async ({
     page,
   }) => {
-    await page.goto('/combos/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'networkidle' });
     await waitForReady(page);
 
-    const pageState = await page.evaluate(() => {
-      const cards = document.querySelectorAll('.bundle-card');
-      const backLink = document.querySelector('a[href="/#catalog-section"]');
-      return {
-        cardCount: cards.length,
-        backHref: backLink?.getAttribute('href') || '',
-      };
-    });
+    const strip = page.locator('#home-section-artesanal');
+    await expect(strip).toBeVisible();
+    await expect(strip.locator('.strip-card.producto')).toHaveCount(3);
 
-    expect(pageState.cardCount).toBeGreaterThan(0);
-    expect(pageState.backHref).toBe('/#catalog-section');
+    const casaBeaCta = page.locator('.casabea-banner__cta');
+    await expect(casaBeaCta).toBeVisible();
+    await expect(casaBeaCta).toHaveAttribute('href', /casabea\.cl/);
+    await expect(casaBeaCta).toHaveAttribute('target', '_blank');
 
-    await page.locator('.bundle-card__action').first().click();
+    await strip.locator('.category-strip__view-all').click();
+    await expect(page).toHaveURL(/\/artesanal\/$/);
+    await waitForReady(page);
+    await expect(page.locator('#category-heading')).toBeVisible();
+  });
+
+  test('/artesanal/ renders the preparations and adds one to the cart', async ({ page }) => {
+    await page.goto('/artesanal/', { waitUntil: 'networkidle' });
+    await waitForReady(page);
+    await expect(page.locator('#category-heading')).toBeVisible();
+
+    const cards = page.locator('#product-container .producto');
+    await expect(cards).toHaveCount(3);
+
+    await cards.first().locator('.add-to-cart-btn').click();
+    // En grilla de categoría agregar cambia a control de cantidad y badge;
+    // el offcanvas se abre al tocar el botón del carrito.
+    await expect(
+      page.getByRole('button', { name: /Carrito de compras — 1 producto/ })
+    ).toBeVisible();
+    await page.getByRole('button', { name: /Carrito de compras/ }).click();
     await expect(page.locator('#cartOffcanvas')).toBeVisible();
     await expect(page.locator('#cart-items .cart-item').first()).toBeVisible();
 
     await page.locator('#continue-shopping').click();
     await expect(page.locator('#cartOffcanvas')).toBeHidden();
+  });
 
-    await page.getByRole('link', { name: 'Volver al catálogo principal' }).click();
-    await expect(page).toHaveURL(/\/#catalog-section$/);
+  test('/combos/ redirects to /artesanal/ and stays out of the sitemap', async ({ page }) => {
+    await page.goto('/combos/', { waitUntil: 'networkidle' });
+    await expect(page).toHaveURL(/\/artesanal\/$/);
     await waitForReady(page);
-    await expect(page.locator('#catalog-section')).toBeVisible();
+    await expect(page.locator('#category-heading')).toBeVisible();
+
+    const sitemap = await page.request.get('/sitemap-0.xml');
+    expect(sitemap.status()).toBe(200);
+    const xml = await sitemap.text();
+    expect(xml).toContain('/artesanal/');
+    expect(xml).not.toContain('/combos/');
   });
 });

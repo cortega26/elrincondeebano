@@ -37,6 +37,15 @@ export const storefrontExperienceSchema = z.object({
     secondaryCategories: z.array(z.string()),
     fallbackQuickPicks: z.array(productReferenceSchema),
     featuredStaples: z.array(productReferenceSchema),
+    // Plan 313: Al Mayor (contra pedido, despachos programados). Optional so
+    // legacy experience files and fixtures without the field stay valid;
+    // declared here so admin saves preserve it instead of stripping it.
+    alMayor: z
+      .object({
+        dispatchDays: z.array(z.string()),
+        items: z.array(productReferenceSchema),
+      })
+      .optional(),
   }),
   bundles: z.array(storefrontBundleSchema),
   companionRules: z.array(storefrontCompanionRuleSchema),

@@ -1,0 +1,61 @@
+---
+// Plan 313: banda home de Al Mayor (contra pedido, despachos programados).
+// Sin plazos prometidos: solo proceso + días configurados en la experience.
+export interface Props {
+  dispatchDays: string[];
+}
+
+const { dispatchDays } = Astro.props;
+const daysLabel = dispatchDays.join(', ').replace(/, ([^,]*)$/, ' y $1');
+---
+
+<section class="home-section al-mayor-band" aria-labelledby="home-al-mayor-heading" id="home-section-al-mayor">
+  <div class="al-mayor-band__copy">
+    <p class="al-mayor-band__eyebrow">Compra planificada · Contra pedido</p>
+    <h2 id="home-al-mayor-heading">Al Mayor, sin urgencia</h2>
+    <p>
+      Pide hoy por WhatsApp y recíbelo en tu puerta en el próximo despacho
+      programado{daysLabel ? <> (<strong>{daysLabel}</strong>)</> : null}. Confirmamos
+      cantidad, precio final y día antes del pago.
+    </p>
+  </div>
+  <a class="btn btn-primary al-mayor-band__cta" href="/al-mayor/">Ver Al Mayor</a>
+</section>
+
+<style>
+  .al-mayor-band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem 1.25rem;
+    padding: clamp(1.15rem, 2.6vw, 1.75rem);
+    border: 1px solid rgba(138, 95, 38, 0.35);
+    border-radius: 16px;
+    background: var(--surface-muted);
+  }
+
+  .al-mayor-band__eyebrow {
+    margin: 0 0 0.2rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--brass-dark, #8a5f26);
+  }
+
+  .al-mayor-band h2 {
+    margin: 0 0 0.3rem;
+    font-family: var(--font-display);
+  }
+
+  .al-mayor-band p {
+    margin: 0;
+    max-width: 58ch;
+  }
+
+  .al-mayor-band__cta {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+</style>

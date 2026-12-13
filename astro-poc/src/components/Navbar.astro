@@ -85,6 +85,9 @@ const { navGroups } = Astro.props;
                   {group.label}
                 </button>
                 <ul class="dropdown-menu storefront-navbar__menu">
+                  {group.id === 'alcohol' ? (
+                    <li><a class="dropdown-item" href="/alcoholes/">Alcoholes</a></li>
+                  ) : null}
                   {group.categories.map((category) => (
                     <li><a class="dropdown-item" href={category.modernPath}>{category.label}</a></li>
                   ))}

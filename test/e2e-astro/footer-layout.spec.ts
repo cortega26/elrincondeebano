@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 
 const ROUTES = [
   '/',
-  '/combos/',
+  '/artesanal/',
+  '/al-mayor/',
   '/impresiones/',
   '/p/01a131ed-153a-721e-94fc-2eb8f6b9a44c/',
 ] as const;
@@ -33,12 +34,14 @@ for (const route of ROUTES) {
         };
       });
 
-      expect(bounds.contentTop, `${route} ${width}px: footer content exceeds the top`).toBeGreaterThanOrEqual(
-        bounds.containerTop - 1
-      );
-      expect(bounds.contentBottom, `${route} ${width}px: footer content exceeds the bottom`).toBeLessThanOrEqual(
-        bounds.containerBottom + 1
-      );
+      expect(
+        bounds.contentTop,
+        `${route} ${width}px: footer content exceeds the top`
+      ).toBeGreaterThanOrEqual(bounds.containerTop - 1);
+      expect(
+        bounds.contentBottom,
+        `${route} ${width}px: footer content exceeds the bottom`
+      ).toBeLessThanOrEqual(bounds.containerBottom + 1);
       expect(bounds.colorsMatch, `${route} ${width}px: footer has a split background`).toBe(true);
     }
   });

@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-06T23:06:40.031Z",
-  "rev": 111,
+  "last_updated": "2026-12-13T18:49:07.000Z",
+  "rev": 112,
   "schema_version": 1,
   "products": [
     {
@@ -6736,6 +6736,117 @@
         }
       },
       "id": "01a24822-b340-7a83-b7cb-1afd7051e7c1"
+    },
+    {
+      "name": "Artesanal • Mayonesa casera",
+      "description": "Pote de 250 g",
+      "price": 3500,
+      "discount": 0,
+      "stock": true,
+      "category": "Artesanales",
+      "image_path": "",
+      "image_avif_path": "",
+      "order": 203,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-13T18:49:07.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        },
+        "price": {
+          "ts": "2026-12-13T18:49:07.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-13T18:49:07.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "fd09e9cf-ec5e-4ed5-94e0-26ce954833ab"
+    },
+    {
+      "name": "Artesanal • Nata",
+      "description": "Pote de 250 g de nata cremosa",
+      "price": 3000,
+      "discount": 0,
+      "stock": true,
+      "category": "Artesanales",
+      "image_path": "",
+      "image_avif_path": "",
+      "order": 204,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-13T18:49:07.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        },
+        "price": {
+          "ts": "2026-12-13T18:49:07.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-13T18:49:07.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "ce07c06c-23c9-415a-b9a3-5a2e52149e21"
+    },
+    {
+      "name": "Artesanal • Crema para dip de queso crema",
+      "description": "Pote de 200 g, base de queso crema",
+      "price": 3500,
+      "discount": 0,
+      "stock": true,
+      "category": "Artesanales",
+      "image_path": "",
+      "image_avif_path": "",
+      "order": 205,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-13T18:49:07.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        },
+        "price": {
+          "ts": "2026-12-13T18:49:07.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-13T18:49:07.000Z",
+          "by": "git",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "eea77f62-3205-4e70-b09c-53e9809daa57"
     }
   ]
 }

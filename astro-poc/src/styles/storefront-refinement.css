@@ -79,7 +79,6 @@ h3,
 #cart-total,
 #cart-count,
 .discount-badge,
-.bundle-card__meta,
 .catalog-controls__status,
 .cart-item-price,
 .cart-item-subtotal {
@@ -580,103 +579,6 @@ h3,
 }
 
 /* ==========================================================================
-   Signature Dark Ebony Combos Showcase Band (#home-section-combos)
-   ========================================================================== */
-#home-section-combos.home-section {
-  padding: clamp(1.5rem, 3.2vw, 2.5rem);
-  margin-block: 1.25rem 1.5rem;
-  border: 1px solid var(--brass-border);
-  border-radius: 20px;
-  background: linear-gradient(160deg, #173028 0%, #10221c 100%);
-  color: #f4f0e6;
-  box-shadow: 0 20px 44px rgba(17, 35, 29, 0.16);
-}
-
-#home-section-combos .home-section__header h2 {
-  color: #f7f4ec;
-  font-size: clamp(1.45rem, 2.4vw, 2rem);
-}
-
-#home-section-combos .home-section__header p {
-  color: rgba(244, 240, 230, 0.8);
-}
-
-#home-section-combos .home-section__link {
-  color: var(--brass-light);
-  font-weight: 600;
-  text-underline-offset: 0.24em;
-}
-
-#home-section-combos .bundle-card {
-  border: 1px solid rgba(226, 188, 125, 0.24);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.055);
-  color: #f4f0e6;
-  box-shadow: none;
-  transition:
-    border-color 0.2s var(--ease-out-expo),
-    background-color 0.2s var(--ease-out-expo),
-    transform 0.22s var(--ease-out-expo);
-}
-
-#home-section-combos .bundle-card:hover {
-  border-color: rgba(226, 188, 125, 0.55);
-  background: rgba(255, 255, 255, 0.085);
-  transform: translateY(-3px);
-}
-
-#home-section-combos .bundle-card__savings-badge {
-  background: var(--brass-light);
-  color: var(--ebony-950);
-  font-weight: 800;
-}
-
-#home-section-combos .bundle-card__content h3 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  color: #ffffff;
-}
-
-#home-section-combos .bundle-card__content p,
-#home-section-combos .bundle-card__items,
-#home-section-combos .bundle-card__meta span {
-  color: rgba(244, 240, 230, 0.78);
-}
-
-#home-section-combos .bundle-card__meta strong {
-  color: var(--brass-light);
-  font-size: 1.25rem;
-}
-
-#home-section-combos .bundle-card__original-price {
-  color: rgba(244, 240, 230, 0.52);
-}
-
-#home-section-combos .bundle-card__action {
-  border: 1px solid #f4f0e6;
-  background: #f4f0e6;
-  color: var(--ebony-950);
-  font-weight: 700;
-}
-
-#home-section-combos .bundle-card__action:hover {
-  border-color: var(--brass-light);
-  background: var(--brass-light);
-  color: var(--ebony-950);
-}
-
-#home-section-combos .home-section__footer .btn-outline-primary {
-  border-color: rgba(226, 188, 125, 0.55);
-  color: var(--brass-light);
-}
-
-#home-section-combos .home-section__footer .btn-outline-primary:hover {
-  border-color: var(--brass-light);
-  background: var(--brass-light);
-  color: var(--ebony-950);
-}
-
-/* ==========================================================================
    TrustStrip, Category Page & Controls
    ========================================================================== */
 .trust-strip {
@@ -903,7 +805,6 @@ h3,
     padding: 0.85rem 0 1.15rem;
   }
 
-  #home-section-combos.home-section,
   #home-section-ofertas.home-section {
     padding: 1.15rem 1rem;
     border-radius: 15px;
@@ -931,7 +832,6 @@ h3,
 @media (prefers-reduced-motion: reduce) {
   .home-layout .strip-card .strip-card__inner,
   .producto .card,
-  .bundle-card,
   .product-card__media img,
   .home-layout .strip-card .strip-card__media img,
   .add-to-cart-btn,

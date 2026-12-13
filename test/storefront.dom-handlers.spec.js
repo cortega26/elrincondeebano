@@ -207,14 +207,14 @@ describe('storefront DOM handlers — pinned wiring rules (plan 265)', () => {
       });
     });
 
-    it('[data-home-hero-cta] click without href falls back to the /combos/ destination', () => {
-      document.body.innerHTML = '<button data-home-hero-cta>Combos</button>';
+    it('[data-home-hero-cta] click without href falls back to the /artesanal/ destination', () => {
+      document.body.innerHTML = '<button data-home-hero-cta>Artesanales</button>';
       const { handlers, deps } = createHarness();
 
       clickHandler(handlers.onDocumentClick, '[data-home-hero-cta]');
 
       expect(deps.trackAnalyticsEvent).toHaveBeenCalledWith('home_hero_primary_cta_click', {
-        destination: '/combos/',
+        destination: '/artesanal/',
       });
     });
 

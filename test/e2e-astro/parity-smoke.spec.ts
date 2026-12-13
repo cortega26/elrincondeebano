@@ -22,7 +22,7 @@ test('home renders with navbar, catalog, and SEO tags', async ({ page }) => {
   );
 });
 
-test('desktop home keeps the compact hero and hero CTA navigates to combos page', async ({
+test('desktop home keeps the compact hero and the Artesanales strip navigates to its page', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
@@ -33,10 +33,9 @@ test('desktop home keeps the compact hero and hero CTA navigates to combos page'
   await expect(page.locator('.home-entry')).toBeVisible();
   await expect(page.locator('#home-product-search')).toBeVisible();
 
-  await page.locator('.home-layout__bundles a[href="/combos/"]').first().click();
-  await expect(page).toHaveURL(/\/combos\/$/);
-  await expect(page.locator('#combos-page-heading')).toBeVisible();
-  await expect(page.locator('#combos-list-heading')).toBeVisible();
+  await page.locator('#home-section-artesanal .category-strip__view-all').first().click();
+  await expect(page).toHaveURL(/\/artesanal\/$/);
+  await expect(page.locator('#category-heading')).toBeVisible();
 });
 
 test('legacy category route /pages/*.html stays available', async ({ page }) => {

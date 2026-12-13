@@ -56,6 +56,12 @@ export function validateStorefrontCuration(
     );
   });
 
+  // Plan 313: Al Mayor refs are validated only when the field is present
+  // (optional in the schema so legacy experience files stay loadable).
+  experience.home.alMayor?.items?.forEach((item, index) => {
+    validateProductRef(item.category, item.name, products, `home.alMayor.items[${index}]`, issues);
+  });
+
   return issues.length === 0 ? { ok: true } : { ok: false, issues };
 }
 

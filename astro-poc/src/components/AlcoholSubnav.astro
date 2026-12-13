@@ -1,0 +1,82 @@
+---
+// Plan 314: subnavegación entre categorías de alcohol (hub /alcoholes/ y
+// páginas de categoría del grupo). Data-driven desde el nav group:
+// una categoría nueva de alcohol aparece sola, sin tocar este componente.
+import { getAlcoholCategories } from '../lib/catalog';
+
+export interface Props {
+  /** Key de la categoría actual; undefined en el hub (ahí rige «Alcoholes»). */
+  currentKey?: string;
+}
+
+const { currentKey } = Astro.props;
+const categories = getAlcoholCategories();
+---
+
+<nav class="alcohol-subnav" aria-label="Bebidas alcohólicas">
+  <ul class="alcohol-subnav__list">
+    <li>
+      <a
+        class="alcohol-subnav__chip"
+        href="/alcoholes/"
+        aria-current={currentKey ? undefined : 'page'}
+      >
+        Alcoholes
+      </a>
+    </li>
+    {
+      categories.map((category) => (
+        <li>
+          <a
+            class="alcohol-subnav__chip"
+            href={category.modernPath}
+            aria-current={category.key === currentKey ? 'page' : undefined}
+          >
+            {category.label}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  .alcohol-subnav {
+    margin-block-start: 0.85rem;
+  }
+
+  .alcohol-subnav__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .alcohol-subnav__chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.95rem;
+    border: 1px solid var(--line-soft);
+    border-radius: 999px;
+    background: var(--surface-color);
+    color: var(--text-color);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .alcohol-subnav__chip:hover,
+  .alcohol-subnav__chip:focus-visible {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+  }
+
+  .alcohol-subnav__chip[aria-current='page'] {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+    color: #fff;
+  }
+</style>

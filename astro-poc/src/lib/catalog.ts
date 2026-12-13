@@ -432,13 +432,15 @@ const SEARCH_EXCLUDED_NAV_GROUPS = new Set(['alcohol']);
 
 export function isSearchExcludedCategory(categoryKey: string): boolean {
   const navGroup = getCategoryByKey(categoryKey)?.nav_group;
-  return SEARCH_EXCLUDED_NAV_GROUPS.has(String(navGroup || '').trim().toLowerCase());
+  return SEARCH_EXCLUDED_NAV_GROUPS.has(
+    String(navGroup || '')
+      .trim()
+      .toLowerCase()
+  );
 }
 
 export function getSearchableProductsWithSku(): ProductWithSku[] {
-  return getProductsWithSku().filter(
-    ({ product }) => !isSearchExcludedCategory(product.category)
-  );
+  return getProductsWithSku().filter(({ product }) => !isSearchExcludedCategory(product.category));
 }
 
 function productReferenceKey(reference: ProductReference): string {
@@ -521,8 +523,7 @@ export function getHomeSecondaryCategories(): NavGroup['categories'] {
 export function getHomeFeaturedDeals(): ProductWithSku[] {
   return [...getProductsWithSku()]
     .filter(
-      ({ product }) =>
-        Number(product.discount) > 0 && !isSearchExcludedCategory(product.category)
+      ({ product }) => Number(product.discount) > 0 && !isSearchExcludedCategory(product.category)
     )
     .sort((a, b) => {
       const priceA = Number(a.product.price) || 0;
@@ -545,6 +546,16 @@ export function getHomeQuickPicks(): ProductWithSku[] {
 
 export function getHomeFeaturedStaples(): ProductWithSku[] {
   return getProductsByReferences(storefrontExperience.home.featuredStaples);
+}
+
+/** Plan 313: Al Mayor — colección contra pedido con días de despacho
+ *  programados. Los ítems se resuelven como cualquier referencia curada;
+ *  los días viajan en la experience para cambiarlos sin tocar código. */
+export function getHomeAlMayor(): { dispatchDays: string[]; items: ProductWithSku[] } {
+  return {
+    dispatchDays: storefrontExperience.home.alMayor?.dispatchDays ?? [],
+    items: getProductsByReferences(storefrontExperience.home.alMayor?.items ?? []),
+  };
 }
 
 export function getStorefrontBundles(): StorefrontBundle[] {
@@ -575,6 +586,23 @@ export function getStorefrontBundles(): StorefrontBundle[] {
       savingsPercent,
     };
   });
+}
+
+/** Plan 314: categorías del grupo alcohol (hub /alcoholes/ y subnavegación).
+ *  Data-driven desde los nav groups: una categoría nueva entra sola. */
+export function getAlcoholCategories(): NavGroup['categories'] {
+  return getNavigationGroups().find((group) => group.id === 'alcohol')?.categories || [];
+}
+
+export function getCategoryNavGroupId(categoryKey: string): string | undefined {
+  const normalized = normalizeCategoryToken(categoryKey);
+  if (!normalized) return undefined;
+  for (const group of getNavigationGroups()) {
+    if (group.categories.some((category) => normalizeCategoryToken(category.key) === normalized)) {
+      return group.id;
+    }
+  }
+  return undefined;
 }
 
 export function getStorefrontCompanionRules(): StorefrontCompanionRule[] {

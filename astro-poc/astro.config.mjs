@@ -3,6 +3,10 @@ import sitemap from '@astrojs/sitemap';
 
 export default defineConfig({
   output: 'static',
+  // Plan 312: la ruta histórica de Combos redirige a Artesanales.
+  redirects: {
+    '/combos/': '/artesanal/',
+  },
   site: 'https://www.elrincondeebano.com',
   build: {
     format: 'directory',
@@ -27,8 +31,13 @@ export default defineConfig({
         // Excluir rutas duplicadas que tienen canonical a otra URL principal:
         // - /c/[category]/ → canonical a /[category]/
         // - /pages/[slug].html/ → canonical a /[slug]/
+        // - /alcoholes/ → hub noindex (plan 314, decisión del operador)
         const pathname = new URL(item.url).pathname;
-        if (pathname.startsWith('/c/') || pathname.startsWith('/pages/')) {
+        if (
+          pathname.startsWith('/c/') ||
+          pathname.startsWith('/pages/') ||
+          pathname === '/alcoholes/'
+        ) {
           return null;
         }
         return item;

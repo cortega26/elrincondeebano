@@ -118,7 +118,7 @@ Use `npm run build` (full) for CI and when catalog data or images have changed.
 
 ## Production contract
 
-- Supported public routes: `/`, `/<category>/`, `/p/<sku>/`, `/combos/`, and `/impresiones/`.
+- Supported public routes: `/`, `/<category>/`, `/p/<sku>/`, `/artesanal/`, `/al-mayor/`, and `/impresiones/` (`/combos/` redirects to `/artesanal/`).
 - Catalog and assets are versioned build inputs; generated output is not edited
   by hand.
 - Social metadata and image versioning are centralized in

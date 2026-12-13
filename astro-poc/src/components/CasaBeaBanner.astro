@@ -1,0 +1,81 @@
+---
+// Plan 312: cross-selling a Casa Bea (casabea.cl) bajo el strip Artesanales.
+// Banner full-width (no tile): al final de un strip horizontal el tile
+// quedaría oculto tras el swipe en mobile. Link externo con UTM, mismo
+// patrón que el link a soporte.tooltician.com del footer.
+const casaBeaUrl =
+  'https://casabea.cl/?utm_source=elrincondeebano.com&utm_medium=referral&utm_campaign=artesanales';
+---
+
+<aside class="casabea-banner" aria-label="Casa Bea, roles de canela artesanales">
+  <div class="casabea-banner__copy">
+    <p class="casabea-banner__eyebrow">También hecho a mano</p>
+    <h3 class="casabea-banner__title">Roles de canela · Casa Bea</h3>
+    <p class="casabea-banner__text">
+      Masa con 18–24 h de frío y horneados el mismo día en Macul. Delivery en
+      Macul, Ñuñoa y Providencia.
+    </p>
+  </div>
+  <a
+    class="btn btn-outline-primary casabea-banner__cta"
+    href={casaBeaUrl}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Ver los roles de canela de Casa Bea en casabea.cl (abre en una pestaña nueva)"
+  >
+    Ver en casabea.cl <span aria-hidden="true">↗</span>
+  </a>
+</aside>
+
+<style>
+  .casabea-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem 1.25rem;
+    margin-block: 0.35rem 1rem;
+    padding: clamp(1rem, 2.4vw, 1.5rem);
+    border: 1px solid var(--brass-border);
+    border-radius: 16px;
+    background: linear-gradient(160deg, #173028 0%, #10221c 100%);
+    color: #f4f0e6;
+  }
+
+  .casabea-banner__eyebrow {
+    margin: 0 0 0.2rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--brass-light);
+  }
+
+  .casabea-banner__title {
+    margin: 0 0 0.3rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.15rem, 2vw, 1.45rem);
+    font-weight: 600;
+    color: #ffffff;
+  }
+
+  .casabea-banner__text {
+    margin: 0;
+    max-width: 52ch;
+    color: rgba(244, 240, 230, 0.82);
+  }
+
+  .casabea-banner__cta {
+    flex: 0 0 auto;
+    border-color: rgba(226, 188, 125, 0.55);
+    color: var(--brass-light);
+    min-height: 44px;
+  }
+
+  .casabea-banner__cta:hover,
+  .casabea-banner__cta:focus-visible {
+    border-color: var(--brass-light);
+    background: var(--brass-light);
+    color: var(--ebony-950);
+  }
+</style>

@@ -164,6 +164,17 @@
       "subcategories": []
     },
     {
+      "id": "artesanal",
+      "title": "Artesanales",
+      "product_key": "Artesanales",
+      "slug": "artesanal",
+      "description": "Explora nuestra selección de preparaciones artesanales en El Rincón de Ébano.",
+      "group_id": "alimentos",
+      "order": 35,
+      "enabled": true,
+      "subcategories": []
+    },
+    {
       "id": "energeticaseisotonicas",
       "title": "Energéticas e Isotónicas",
       "product_key": "Energeticaseisotonicas",
@@ -270,6 +281,17 @@
       "description": "Explora nuestra selección de piscos en El Rincón de Ébano.",
       "group_id": "alcohol",
       "order": 80,
+      "enabled": true,
+      "subcategories": []
+    },
+    {
+      "id": "rones",
+      "title": "Rones",
+      "product_key": "Rones",
+      "slug": "rones",
+      "description": "Explora nuestra selección de rones en El Rincón de Ébano.",
+      "group_id": "alcohol",
+      "order": 90,
       "enabled": true,
       "subcategories": []
     },

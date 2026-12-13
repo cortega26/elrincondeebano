@@ -36,7 +36,8 @@
       "Lacteos",
       "Aguas",
       "Carnesyembutidos",
-      "Limpiezayaseo"
+      "Limpiezayaseo",
+      "Artesanales"
     ],
     "secondaryCategories": ["Llaveros"],
     "fallbackQuickPicks": [
@@ -82,7 +83,44 @@
         "category": "Carnesyembutidos",
         "name": "PF • Jamón de Pierna Acaramelado"
       }
-    ]
+    ],
+    "alMayor": {
+      "dispatchDays": ["miércoles", "sábado"],
+      "items": [
+        {
+          "category": "Bebidas",
+          "name": "Coca-Cola 2L"
+        },
+        {
+          "category": "Lacteos",
+          "name": "Leche Entera"
+        },
+        {
+          "category": "Despensa",
+          "name": "Iansa • Azúcar Blanca"
+        },
+        {
+          "category": "Despensa",
+          "name": "Nescafé • Café Dolca"
+        },
+        {
+          "category": "Despensa",
+          "name": "Líder • Atún Lomitos en Agua"
+        },
+        {
+          "category": "SnacksDulces",
+          "name": "Nabisco • Galletas Oreo Original"
+        },
+        {
+          "category": "Carnesyembutidos",
+          "name": "PF • Jamón de Pierna Acaramelado"
+        },
+        {
+          "category": "Limpiezayaseo",
+          "name": "Toalla Papel Nova Clásica"
+        }
+      ]
+    }
   },
   "companionRules": [
     {
