@@ -36,6 +36,19 @@ export function hydrateCatalogSearchFromQuery({
  */
 const SEARCH_FIELD_WEIGHTS = { name: 30, description: 20, category: 10 };
 
+/**
+ * Sinónimos de intención → categoría: quien busca «gato» quiere artículos
+ * para gatos, no un vino de línea «Gato» ni Gatorade por prefijo. El boost
+ * va solo al campo categoría, así un match exacto en nombre (vino) no
+ * supera a un match plural + categoría correcta (Felix: 28,5 + 10).
+ */
+const CATEGORY_SYNONYMS = {
+  gato: ['mascota', 'mascotas'],
+  gatos: ['mascota', 'mascotas'],
+  perro: ['mascota', 'mascotas'],
+  perros: ['mascota', 'mascotas'],
+};
+
 export function tokenizeSearchWords(normalizedText) {
   return String(normalizedText || '')
     .split(/[^a-z0-9]+/)
@@ -67,10 +80,15 @@ export function scoreKeywordMatch(fields, tokens) {
   if (!tokens.length) return 0;
   let total = 0;
   for (const token of tokens) {
+    const categorySynonyms = CATEGORY_SYNONYMS[token] || [];
+    const synonymScore = categorySynonyms.some((synonym) => fields.categoryWords.includes(synonym))
+      ? SEARCH_FIELD_WEIGHTS.category
+      : 0;
     const tokenScore =
       scoreTokenAgainstWords(token, fields.nameWords, SEARCH_FIELD_WEIGHTS.name) +
       scoreTokenAgainstWords(token, fields.descriptionWords, SEARCH_FIELD_WEIGHTS.description) +
-      scoreTokenAgainstWords(token, fields.categoryWords, SEARCH_FIELD_WEIGHTS.category);
+      scoreTokenAgainstWords(token, fields.categoryWords, SEARCH_FIELD_WEIGHTS.category) +
+      synonymScore;
     if (tokenScore === 0) return 0;
     total += tokenScore;
   }

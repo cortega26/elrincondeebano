@@ -343,6 +343,20 @@ describe('search relevance ranking (operador 2026-12-13: gato ≠ Gatorade)', ()
     expect(scoreKeywordMatch(gatorade, ['gato'])).toBeGreaterThan(0);
   });
 
+  it('category synonym boost puts cat food above a wine literally named «Gato»', () => {
+    const felix = fieldsFor({
+      name: 'Felix • Alimento para gatos en sobres',
+      description: 'Sobres de carne, salmón, atún y pescado blanco',
+      category: 'Mascotas',
+    });
+    const wine = fieldsFor({
+      name: 'San Pedro • Merlot, Gato',
+      description: 'Vino tinto',
+      category: 'Vinos',
+    });
+    expect(scoreKeywordMatch(felix, ['gato'])).toBeGreaterThan(scoreKeywordMatch(wine, ['gato']));
+  });
+
   it('requires every query token to match somewhere', () => {
     const felix = fieldsFor({ name: 'Felix • Alimento para gatos en sobres' });
     expect(scoreKeywordMatch(felix, ['gato', 'felix'])).toBeGreaterThan(0);

@@ -58,7 +58,7 @@ test.describe('Al Mayor (plan 313)', () => {
       .evaluateAll((elements) => elements.map((el) => el.textContent?.trim() || ''));
     const felixIndex = titles.findIndex((title) => /Felix/.test(title));
     const gatoradeIndex = titles.findIndex((title) => /Gatorade/.test(title));
-    expect(felixIndex).toBeGreaterThanOrEqual(0);
+    expect(felixIndex).toBe(0);
     if (gatoradeIndex >= 0) {
       expect(felixIndex).toBeLessThan(gatoradeIndex);
     }
