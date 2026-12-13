@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-13T22:30:41.000Z",
-  "rev": 114,
+  "last_updated": "2026-12-13T22:47:22.000Z",
+  "rev": 115,
   "schema_version": 1,
   "products": [
     {
@@ -6855,11 +6855,11 @@
       "discount": 0,
       "stock": true,
       "category": "Mascotas",
-      "image_path": "",
-      "image_avif_path": "",
+      "image_path": "assets/images/mascotas/felix-sobres-sabores.webp",
+      "image_avif_path": "assets/images/mascotas/felix-sobres-sabores.avif",
       "order": 206,
       "is_archived": false,
-      "rev": 2,
+      "rev": 3,
       "field_last_modified": {
         "name": {
           "ts": "2026-12-13T22:22:20.000Z",
@@ -6880,6 +6880,13 @@
           "by": "git",
           "rev": 1,
           "base_rev": 0,
+          "changeset_id": null
+        },
+        "image_path": {
+          "ts": "2026-12-13T22:47:22.000Z",
+          "by": "git",
+          "rev": 3,
+          "base_rev": 2,
           "changeset_id": null
         }
       },

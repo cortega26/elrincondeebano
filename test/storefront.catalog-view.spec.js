@@ -4,6 +4,8 @@ import { JSDOM } from 'jsdom';
 import {
   createCatalogViewController,
   hydrateCatalogSearchFromQuery,
+  scoreKeywordMatch,
+  tokenizeSearchWords,
 } from '../astro-poc/src/scripts/storefront/catalog-view.js';
 
 function setupCatalogDom() {
@@ -313,6 +315,68 @@ describe('createCatalogViewController', () => {
     expect(container.innerHTML).toBe(before);
     controller.updateView();
     expect(container.innerHTML).toBe(before);
+  });
+});
+
+describe('search relevance ranking (operador 2026-12-13: gato ≠ Gatorade)', () => {
+  const fieldsFor = ({ name, description = '', category = '' }) => ({
+    nameWords: tokenizeSearchWords(normalizeSearchText(name)),
+    descriptionWords: tokenizeSearchWords(normalizeSearchText(description)),
+    categoryWords: tokenizeSearchWords(normalizeSearchText(category)),
+  });
+
+  it('ranks plural word matches (gato→gatos) above prefix matches (Gatorade)', () => {
+    const felix = fieldsFor({
+      name: 'Felix • Alimento para gatos en sobres',
+      description: 'Sobres de carne, salmón, atún y pescado blanco',
+      category: 'Mascotas',
+    });
+    const gatorade = fieldsFor({
+      name: 'Gatorade • Bebida Isotónica Cool Blue',
+      description: 'Bebida isotónica',
+      category: 'Energeticaseisotonicas',
+    });
+
+    expect(scoreKeywordMatch(felix, ['gato'])).toBeGreaterThan(
+      scoreKeywordMatch(gatorade, ['gato'])
+    );
+    expect(scoreKeywordMatch(gatorade, ['gato'])).toBeGreaterThan(0);
+  });
+
+  it('requires every query token to match somewhere', () => {
+    const felix = fieldsFor({ name: 'Felix • Alimento para gatos en sobres' });
+    expect(scoreKeywordMatch(felix, ['gato', 'felix'])).toBeGreaterThan(0);
+    expect(scoreKeywordMatch(felix, ['gato', 'inexistente'])).toBe(0);
+  });
+
+  it('controller puts the cat food first in the DOM for keyword «gato»', () => {
+    setupCatalogDom();
+    document.getElementById('product-container').innerHTML = `
+        <article class="producto" data-product-id="gatorade" data-product-name="Gatorade • Bebida Isotónica" data-product-description="Bebida isotónica" data-product-category="Energeticaseisotonicas" data-product-order="0" data-product-final-price="2200" data-product-discount="0"></article>
+        <article class="producto" data-product-id="felix" data-product-name="Felix • Alimento para gatos en sobres" data-product-description="Sobres de carne, salmón, atún y pescado blanco" data-product-category="Mascotas" data-product-order="1" data-product-final-price="1200" data-product-discount="0"></article>
+      `;
+    document.getElementById('filter-keyword').value = 'gato';
+
+    const controller = createCatalogViewController({
+      container: document.getElementById('product-container'),
+      sortSelect: document.getElementById('sort-options'),
+      searchInput: document.getElementById('filter-keyword'),
+      discountCheckbox: document.getElementById('filter-discount'),
+      loadMoreButton: document.getElementById('catalog-load-more'),
+      resultsStatus: document.getElementById('catalog-results-status'),
+      emptyState: document.getElementById('catalog-empty-state'),
+      normalizeSearchText,
+      parseNumber,
+      pageSize: 10,
+    });
+
+    const state = controller.updateView();
+    const orderedIds = Array.from(document.querySelectorAll('#product-container .producto')).map(
+      (element) => element.getAttribute('data-product-id')
+    );
+
+    expect(state.matchedCount).toBe(2);
+    expect(orderedIds).toEqual(['felix', 'gatorade']);
   });
 });
 

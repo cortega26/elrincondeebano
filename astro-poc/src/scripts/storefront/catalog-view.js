@@ -23,6 +23,60 @@ export function hydrateCatalogSearchFromQuery({
   }
 }
 
+/**
+ * Ranking de búsqueda por relevancia (operador 2026-12-13: «gato» debe
+ * mostrar antes lo de gatos que Gatorade). Antes el match era substring
+ * puro y el orden, el del catálogo: «gato» matcheaba Gatorade por
+ * prefijo y Felix (order alto) quedaba al final.
+ *
+ * Score por token, sumado entre campos (nombre 30, descripción 20,
+ * categoría 10): palabra exacta > variante plural (gato≈gatos) >
+ * prefijo de palabra (≥3 chars) > substring. Ej.: «gato» contra Felix
+ * = plural en nombre+descripción; contra Gatorade = prefijo en nombre.
+ */
+const SEARCH_FIELD_WEIGHTS = { name: 30, description: 20, category: 10 };
+
+export function tokenizeSearchWords(normalizedText) {
+  return String(normalizedText || '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function isPluralVariant(token, word) {
+  return (
+    word === `${token}s` || word === `${token}es` || token === `${word}s` || token === `${word}es`
+  );
+}
+
+function scoreTokenAgainstWords(token, words, weight) {
+  let best = 0;
+  for (const word of words) {
+    if (word === token) best = Math.max(best, weight);
+    else if (isPluralVariant(token, word)) best = Math.max(best, weight * 0.95);
+    else if (token.length >= 3 && word.startsWith(token)) best = Math.max(best, weight * 0.6);
+    else if (word.includes(token)) best = Math.max(best, weight * 0.3);
+  }
+  return best;
+}
+
+/**
+ * Score total de un producto para la consulta (0 = no coincide).
+ * Todos los tokens deben coincidir en algún campo.
+ */
+export function scoreKeywordMatch(fields, tokens) {
+  if (!tokens.length) return 0;
+  let total = 0;
+  for (const token of tokens) {
+    const tokenScore =
+      scoreTokenAgainstWords(token, fields.nameWords, SEARCH_FIELD_WEIGHTS.name) +
+      scoreTokenAgainstWords(token, fields.descriptionWords, SEARCH_FIELD_WEIGHTS.description) +
+      scoreTokenAgainstWords(token, fields.categoryWords, SEARCH_FIELD_WEIGHTS.category);
+    if (tokenScore === 0) return 0;
+    total += tokenScore;
+  }
+  return total;
+}
+
 export function createCatalogViewController({
   container,
   sortSelect,
@@ -75,6 +129,11 @@ export function createCatalogViewController({
         order: parseNumber(item.dataset.productOrder, 0),
         name: normalizedName,
         price: parseNumber(item.dataset.productFinalPrice, 0),
+        nameWords: tokenizeSearchWords(normalizedName),
+        descriptionWords: tokenizeSearchWords(
+          normalizeSearchText(item.dataset.productDescription || '')
+        ),
+        categoryWords: tokenizeSearchWords(normalizeSearchText(item.dataset.productCategory || '')),
         searchText: item.dataset.productSearchText
           ? normalizeSearchText(item.dataset.productSearchText)
           : [
@@ -111,20 +170,48 @@ export function createCatalogViewController({
       container.appendChild(reorderFragment);
     }
 
+    const queryTokens = tokenizeSearchWords(keyword);
+    const scoreByItem = new Map();
     const matchingProducts = [];
     keyed.forEach((k) => {
       const hasDiscount = parseNumber(k.item.dataset.productDiscount, 0) > 0;
-      const keywordMatch = !keyword || k.searchText.includes(keyword);
+      const score = queryTokens.length ? scoreKeywordMatch(k, queryTokens) : 0;
+      scoreByItem.set(k.item, score);
+      const keywordMatch = !keyword || score > 0;
       const discountMatch = !discountOnly || hasDiscount;
       if (keywordMatch && discountMatch) {
         matchingProducts.push(k.item);
       }
     });
 
-    matchedCount = matchingProducts.length;
-    const matchingSet = new Set(matchingProducts);
+    // Relevancia primero solo con el orden por defecto: si el usuario
+    // eligió un orden explícito (precio/nombre), se respeta ese criterio.
+    // El DOM solo se reordena si cambia el orden relativo de los que
+    // coinciden (los ocultos no afectan el orden visible).
+    let rankedMatching = matchingProducts;
+    if (queryTokens.length && sortValue === 'original') {
+      rankedMatching = [...matchingProducts].sort(
+        (a, b) => scoreByItem.get(b) - scoreByItem.get(a)
+      );
+      const relativeOrderChanged = sortedProducts
+        .filter((item) => rankedMatching.includes(item))
+        .some((item, index) => item !== rankedMatching[index]);
+      if (relativeOrderChanged) {
+        const rankedSet = new Set(rankedMatching);
+        const finalOrder = [
+          ...rankedMatching,
+          ...sortedProducts.filter((item) => !rankedSet.has(item)),
+        ];
+        const rankFragment = document.createDocumentFragment();
+        finalOrder.forEach((item) => rankFragment.appendChild(item));
+        container.appendChild(rankFragment);
+      }
+    }
 
-    matchingProducts.forEach((item, index) => {
+    matchedCount = rankedMatching.length;
+    const matchingSet = new Set(rankedMatching);
+
+    rankedMatching.forEach((item, index) => {
       item.classList.toggle('is-hidden', index >= visibleLimit);
     });
 
