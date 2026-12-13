@@ -54,10 +54,39 @@ test.describe('Alcoholes hub (plan 314)', () => {
     await expect(page.locator('#alcoholes-heading')).toBeVisible();
   });
 
-  test('non-alcohol category pages do not render the alcohol subnav', async ({ page }) => {
+  test('non-alcohol category pages do not render the alcohol subnav or nav dropdown', async ({
+    page,
+  }) => {
     await page.goto('/despensa/', { waitUntil: 'networkidle' });
     await waitForReady(page);
     await expect(page.locator('.alcohol-subnav')).toHaveCount(0);
+    // Plan 314 rev: solo las páginas de alcohol enlazan alcohol.
+    await expect(
+      page.locator('.storefront-navbar__group-toggle', { hasText: 'Alcohol' })
+    ).toHaveCount(0);
+    await expect(page.locator('a[href="/alcoholes/"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/cervezas/"]')).toHaveCount(0);
+  });
+
+  test('alcohol category pages do show the Alcohol nav dropdown', async ({ page }) => {
+    await page.goto('/cervezas/', { waitUntil: 'networkidle' });
+    await waitForReady(page);
+    await expect(
+      page.locator('.storefront-navbar__group-toggle', { hasText: 'Alcohol' })
+    ).toBeVisible();
+  });
+
+  test('the 404 page does not show Alcohol anywhere in the nav', async ({ page }) => {
+    const response = await page.goto('/esta-pagina-no-existe-314/', {
+      waitUntil: 'networkidle',
+    });
+    expect(response?.status()).toBe(404);
+    // Sin waitForReady: la 404 no levanta __APP_READY__.
+    await expect(
+      page.locator('.storefront-navbar__group-toggle', { hasText: 'Alcohol' })
+    ).toHaveCount(0);
+    await expect(page.locator('a[href="/alcoholes/"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/cervezas/"]')).toHaveCount(0);
   });
 
   test('home stays alcohol-free: no hub link anywhere on /', async ({ page }) => {

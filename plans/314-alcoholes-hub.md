@@ -13,7 +13,11 @@
 > del executor; (3) hub **`noindex`** (`noindex, follow`, fuera del
 > sitemap, igual que las rutas `/c/...`); (4) **sin link en el footer**
 > ni en la home: la exclusión de alcohol de la home/buscador es
-> intencional y se preserva.
+> intencional y se preserva; (5) **corrección del operador
+> (2026-12-13)**: las ÚNICAS páginas que enlazan/muestran alcohol son
+> las propias páginas de alcohol (hub + categorías del grupo) — el
+> dropdown Alcohol del navbar se suprime en todo lo demás, incluida la
+> 404, vía `showAlcoholNav` en `BaseLayout` (default false).
 
 > **Drift check (run first)**: `git diff --stat HEAD -- astro-poc/src/components/CategoryCatalogPage.astro astro-poc/src/components/Navbar.astro astro-poc/src/lib/catalog.ts data/category_registry.json`
 

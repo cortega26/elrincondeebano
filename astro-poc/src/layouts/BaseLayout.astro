@@ -35,6 +35,13 @@ export interface Props {
   hideCartShortcut?: boolean;
   /** Tipo de página para Schema.org: 'home', 'category', 'product', 'page' */
   pageType?: 'home' | 'category' | 'product' | 'page';
+  /**
+   * Plan 314: el grupo Alcohol (dropdown del navbar) solo existe en las
+   * propias páginas de alcohol (hub /alcoholes/ y categorías del grupo).
+   * Default false: home, 404, búsqueda, producto, impresiones y el resto
+   * de categorías NO enlazan ni muestran alcohol.
+   */
+  showAlcoholNav?: boolean;
   /** Productos para JSON-LD StructuredData */
   structuredProducts?: import('../components/StructuredData.astro').StructuredDataProduct[];
   /** Migas de pan para BreadcrumbList */
@@ -61,11 +68,15 @@ const {
   structuredProducts = [],
   breadcrumbs = [],
   categoryName,
+  showAlcoholNav = false,
 } = Astro.props;
 
-// Operator request 2026-08-29: Alcohol exists but no link on landing (still accessible via /cervezas etc.)
+// Operator request 2026-08-29 + plan 314: Alcohol exists but is only linked
+// from the alcohol pages themselves (still accessible via /cervezas etc.).
 const rawNavGroups = getNavigationGroups();
-const navGroups = pageType === 'home' ? rawNavGroups.filter((g) => g.id !== 'alcohol') : rawNavGroups;
+const navGroups = showAlcoholNav
+  ? rawNavGroups
+  : rawNavGroups.filter((g) => g.id !== 'alcohol');
 const resolvedSharePreview =
   sharePreview ||
   createSharePreviewMetadata({
