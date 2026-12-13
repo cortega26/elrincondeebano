@@ -1,7 +1,7 @@
 # Implementation Plans
 
-Índice de los planes de implementación (001–297). Generados por `/improve deep`
-en trece auditorías (2026-06-14 → 2026-11-12) y ampliados por la directiva de
+Índice de los planes de implementación (001–311). Generados por `/improve deep`
+en catorce auditorías (2026-06-14 → 2026-12-12) y ampliados por la directiva de
 migración del 2026-07-15 (plan 055) y el master roadmap del Content Manager
 TS (plan 127). El retiro de Python (plan 069) se ejecutó el 2026-08-11 de
 forma revertible. El histórico completo vive en
@@ -22,6 +22,7 @@ forma revertible. El histórico completo vive en
 | 11        | 2026-09-14 | `0847089c` | 170–214 |
 | 12        | 2026-10-18 | `97b21096` | 218–251 |
 | 13        | 2026-11-12 | `6d0a29af` | 280–295 |
+| 14        | 2026-12-12 | `a347be6d` | 298–311 |
 
 **Status values**: `TODO | IN PROGRESS | PARTIAL | DONE | BLOCKED (reason) |
 REJECTED (rationale)`, más `SUPERSEDED`/`ABSORBED` (reemplazados por el plan
@@ -149,6 +150,123 @@ deja `images.yml`. Diferidos vivos en
 | Plan                                              | Título                                          | Prioridad | Esfuerzo | Depende de    | Estado                                                                                                                           |
 | ------------------------------------------------- | ----------------------------------------------- | --------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | [297](archive/297-content-manager-ux-overhaul.md) | Overhaul UX y design system del Content Manager | P1        | L        | 093, 127, 271 | DONE — 2026-12-05: dirección Cuaderno de Despacho, filtro tri-estado de stock, upload AVIF con polling y Finish Reviewer `ship`. |
+
+## Iniciativa 2026-12-03 — MCP de negocio y precios
+
+Trabajo nuevo, fuera de las auditorías 1–13: un MCP local (Codex / Claude Code
+/ OpenCode) como cliente del Content Manager, más un dominio privado de
+costos, competencia y promos en `data/.pricing/` (gitignored). El repo y el
+sitio son públicos: los costos nunca entran en `product_data.json`.
+
+| Plan | Título | Prioridad | Esfuerzo | Depende de | Estado |
+| --- | --- | --- | --- | --- | --- |
+| [296](296-business-mcp-pricing-domain.md) | MCP de negocio local + dominio privado de precios y promos | P1 | L | 095, 217, 284, 288, 291 | IN PROGRESS — 2026-12-03: Fase 1 (MCP base + catálogo + git) en construcción. |
+
+**Fases**: 1) MCP base + catálogo + git; 2) precios + UI + captura manual;
+3) scraper Líder + promos + ofertas; 4) pulido (CSV, imágenes, bundles). Cada
+fase es revertible con `git revert`; la Fase 1 es puramente aditiva.
+
+---
+
+## Auditoría 14 — 2026-12-12 (`/improve deep`, commit `a347be6d` + árbol sucio)
+
+Auditoría completa (9 categorías, 9 subagentes paralelos, "very thorough")
+sobre el checkout en `a347be6d` **con el árbol sucio del dueño** (WIP sin
+commitear del plan 296: `admin/business-mcp/`, scripts `mcp:*`, job en
+`admin.yml`). 73 hallazgos brutos; el advisor los vetó en vivo contra la
+fuente y una segunda opinión adversarial (`advisor`) corrigió tres cosas
+antes de numerar: (1) los defectos del artefacto sin commitear **no se
+numeran** — se pliegan a la **Fase 1.5** agregada al plan 296 (lockfile,
+guardas de rama protegida/purge, correctness del cliente, cobertura/CI
+del workspace), porque no se puede abrir un defecto contra código que no
+existe en ningún commit y el gate de la Fase 1 no puede estar verde sin
+lockfile; (2) el undo de purge de `DELETE /products/:id` es inalcanzable
+(nunca persiste el change-set) — se resuelve dentro del 298 según
+alcanzabilidad medida; (3) la copia pública del SW ya fue rechazada en la
+Auditoría 10 y `/`+`/index.html` no se "deduplican" (fallback offline,
+plan 294). Alcance pedido por el dueño: todos los hallazgos con beneficio
+neto positivo. Comandos marcados `declared` salvo los ejecutados en la
+auditoría (`npm audit`, conteos, greps) según cada plan.
+
+**Regla DEFERRALS**: el advisor solo escribe en `plans/`. Cada executor
+registra los `**Deferred:**` de su plan en
+[`DEFERRALS`](../docs/operations/DEFERRALS.md) en el mismo commit de cierre.
+
+| Plan | Título | Prioridad | Esfuerzo | Depende de | Estado |
+| --- | --- | --- | --- | --- | --- |
+| [298](298-admin-integrity-durability.md) | Sync sin envenenar, stores atómicos, git fail-closed, job-id durable, purge-undo honesto | P1 | M | — | TODO |
+| [299](299-storefront-order-truthfulness.md) | Pedido solo tras abrir WhatsApp + fixture de parser para `safeScriptJSON` | P1 | S | — | TODO |
+| [300](300-image-pipeline-perf.md) | Gap-fill AVIF por pares, OG a peso web, hash de contenido en CI | P2 | S–M | — | TODO |
+| [301](301-service-worker-payload.md) | SW sin icon-512 en precache y revalidación con gate temporal | P2 | S | — | TODO |
+| [302](302-css-font-payload.md) | `.home-entry*` a la hoja de la home; Fraunces instanciada (con gate) | P2 | M | — | TODO |
+| [303](303-deps-security-hygiene.md) | Pin wrangler, `persist-credentials`, registro veraz, fuera `anymatch` | P2 | S | — | TODO |
+| [304](304-css-what-investigate.md) | Cadena css-what: override probado o riesgo aceptado firmado | P3 | S | 303 | TODO |
+| [305](305-docs-gardening.md) | Entry docs con MCP, enmiendas ADR 0001/0003/0006, banner raíz | P2 | S | 296 F1.5, 301 | TODO |
+| [306](306-mcp-contract-and-price.md) | Contrato MCP generado + precio efectivo único por paquete | P2 | M | 296 F1.5 | TODO |
+| [307](307-catalog-ops-reconciliation.md) | CATALOG_OPS vs MCP: decisión del dueño + `by` parametrizado | P2 | S | 296 F1 | TODO |
+| [308](308-mcp-media-ingestion.md) | Foto de producto desde el MCP por la ruta canónica (decidir q50/q60) | P2 | M | 296 F1.5 | TODO |
+| [309](309-test-signal-quality.md) | Fuera `networkidle`, fuera `expect(true)`, mutation en el camino de dinero | P2 | M | — | TODO |
+| [310](310-waitlist-decision.md) | Waitlist vencida: spot-check 5 SKUs, decisión y rama honesta | P2 | S | — | TODO |
+| [311](311-comms-reminders-signal.md) | Señal local de reminders: medir 2 semanas y firmar la salida | P3 | S | — | TODO |
+| [312](312-artesanales-replaces-combos.md) | Artesanales (categoría nativa) reemplaza a Combos; banner Casa Bea; redirect `/combos/` | P2 | M | — | IN PROGRESS |
+| [313](313-al-mayor-encargo.md) | Al Mayor: compra planificada solo contra pedido, despachos miércoles y sábado | P2 | M | 312 | IN PROGRESS |
+| [314](314-alcoholes-hub.md) | Hub «Alcoholes» noindex + subnavegación entre categorías de alcohol (incluye Rones) | P3 | S | — | IN PROGRESS |
+
+### Orden de ejecución recomendado (Auditoría 14)
+
+298 (desde `main`, sin workspace MCP: el MCP hereda git fail-closed,
+stores atómicos y el job-id durable) → **296 Fase 1.5** (dueño, dentro
+del 296; es el commit que deja verde la Fase 1 en clon limpio) → 299,
+300, 303 → 304 → 301, 302 → 305, 306, 307, 308 → 309 → 310, 311 (los dos
+últimos gated por disponibilidad del dueño, en cualquier orden).
+
+### Dependencias (Auditoría 14)
+
+- 304 consume el formato de overrides/registro que deja el 303.
+- 305 requiere la Fase 1.5 commiteada (indexar un workspace inexistente
+  es ficción) y el bump de versión del 301 para la tabla del ADR 0006.
+- 306/308 requieren el workspace MCP commiteado y verde; 307 requiere la
+  Fase 1 del 296 landed para reconciliar contra código real.
+- 310/311 son decisiones del dueño con código contingente: sin respuesta
+  registrada, su entregable honesto es BLOCKED con la pregunta y la
+  evidencia parcial, nunca una rama elegida por el executor.
+
+### Considerados y rechazados / sin plan (Auditoría 14)
+
+- **Defectos del MCP como planes numerados**: rechazado por el advisor
+  (artefacto sin commitear). Van como Fase 1.5 dentro del plan 296, con
+  evidencia rojo→verde en la misma rama.
+- **`service-worker.js` raíz vs copia pública trackeada**: ya rechazado
+  en la Auditoría 10 (esta misma tabla histórica lo registra); el plan
+  294 además exige igualdad byte a byte. No reabrir sin evidencia nueva.
+- **Deduplicar `/` y `/index.html` del precache**: falso positivo —
+  claves distintas y `/index.html` es el fallback offline (`service-worker.js:306`).
+- **Coverage del admin en `ci.yml` (TEST-05)**: sin acción. Verificado:
+  el admin no importa código raíz y `admin.yml` corre `--coverage` en
+  todo push `admin/**`, que es donde vive su cobertura; el hueco del
+  plan 289 era de la suite raíz, ya cerrado.
+- **Controles positivos para `sw-forbidden`/`image-size-check`**: el
+  trigger del diferido (plan 293) no disparó — patrones intactos desde
+  el 2026-10-18. Sigue en DEFERRALS.
+- **Fundir `storefront-refinement.css` en `global.css`** (TD-05 completo),
+  **split del CSS admin de 2.234 líneas** (TD-06), **god pages post-297**
+  (TD-07), **seguir extrayendo `storefront.js`** (TD-08) y **split de
+  `catalog.ts`** (TD-09): reales pero sin plan ahora — esfuerzo L/riesgo
+  MED-ALTO justo tras el revamp, sin gate medido que los justifique hoy.
+  El 302 salva el subconjunto medido (`.home-entry*` con match cero) y
+  deja el resto diferido con trigger.
+- **Paginación server-side de `GET /history` y `catalog_overview`**:
+  impacto actual de milisegundos en localhost; diferido en el plan 300/306
+  según superficie. Reabrir con un consumidor remoto o crecimiento del
+  historial.
+- **Paralelizar gates locales (DX-07)**: sin medición de tiempos en esta
+  auditoría estática y con riesgo de semántica de salida; medir primero.
+- **Convergencia TS6/TS7**: explícitamente no recomendable (peers
+  bloquean); el 303 solo actualiza el texto de la política.
+- **Spike 2.0 de pricing (DIR-03)**: ya es el gate de la Fase 2 del plan
+  296; no se duplica como plan numerado — se ejecuta dentro del 296.
+- **Checklist móvil en dispositivo (plan 251)**: acción del operador con
+  su teléfono, no trabajo de agente. Queda en DEFERRALS hasta que corra.
 
 ### Reaperturas: cierres anteriores que resultaron falsos (Auditoría 13)
 

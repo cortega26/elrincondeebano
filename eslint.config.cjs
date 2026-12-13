@@ -119,6 +119,11 @@ module.exports = [
     },
     languageOptions: {
       parser: tseslint.parser,
+      // Sin esto, el parser no resuelve el root cuando hay varios tsconfig
+      // en el repo (astro-poc, admin) y lint-staged falla en specs e2e.
+      parserOptions: {
+        tsconfigRootDir: __dirname,
+      },
     },
     rules: {
       ...unusedVarsRules,
