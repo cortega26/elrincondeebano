@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom';
 import {
   createCatalogViewController,
   hydrateCatalogSearchFromQuery,
+  isKnownCompleteToken,
   scoreKeywordMatch,
   tokenizeSearchWords,
 } from '../astro-poc/src/scripts/storefront/catalog-view.js';
@@ -343,6 +344,32 @@ describe('search relevance ranking (operador 2026-12-13: gato ≠ Gatorade)', ()
     expect(scoreKeywordMatch(gatorade, ['gato'])).toBeGreaterThan(0);
   });
 
+  it('known complete tokens reject weak prefix matches (gato ≠ Gatorade)', () => {
+    const gatorade = fieldsFor({
+      name: 'Gatorade • Bebida Isotónica Cool Blue',
+      description: 'Bebida isotónica',
+      category: 'Energeticaseisotonicas',
+    });
+    const felix = fieldsFor({
+      name: 'Felix • Alimento para gatos en sobres',
+      description: 'Sobres de carne, salmón, atún y pescado blanco',
+      category: 'Mascotas',
+    });
+    const corpus = new Set([
+      ...felix.nameWords,
+      ...felix.descriptionWords,
+      ...felix.categoryWords,
+      ...gatorade.nameWords,
+    ]);
+
+    expect(isKnownCompleteToken('gato', corpus)).toBe(true); // vía plural «gatos»
+    expect(isKnownCompleteToken('gat', corpus)).toBe(false); // escritura parcial sí prefija
+    const known = { knownCompleteTokens: new Set(['gato']) };
+    expect(scoreKeywordMatch(gatorade, ['gato'], known)).toBe(0);
+    expect(scoreKeywordMatch(felix, ['gato'], known)).toBeGreaterThan(0);
+    expect(scoreKeywordMatch(gatorade, ['gat'])).toBeGreaterThan(0);
+  });
+
   it('category synonym boost puts cat food above a wine literally named «Gato»', () => {
     const felix = fieldsFor({
       name: 'Felix • Alimento para gatos en sobres',
@@ -389,8 +416,18 @@ describe('search relevance ranking (operador 2026-12-13: gato ≠ Gatorade)', ()
       (element) => element.getAttribute('data-product-id')
     );
 
-    expect(state.matchedCount).toBe(2);
-    expect(orderedIds).toEqual(['felix', 'gatorade']);
+    // «gato» es palabra completa conocida (plural «gatos» en Felix):
+    // Gatorade no coincide en absoluto, no solo queda segundo.
+    expect(state.matchedCount).toBe(1);
+    // Sin coincidencias rivales no hace falta reordenar el DOM: Felix es
+    // el único visible (Gatorade oculto), se mire el orden que se mire.
+    expect(orderedIds).toEqual(['gatorade', 'felix']);
+    expect(
+      document.querySelector('[data-product-id="felix"]').classList.contains('is-hidden')
+    ).toBe(false);
+    expect(
+      document.querySelector('[data-product-id="gatorade"]').classList.contains('is-hidden')
+    ).toBe(true);
   });
 });
 

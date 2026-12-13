@@ -61,11 +61,12 @@ function isPluralVariant(token, word) {
   );
 }
 
-function scoreTokenAgainstWords(token, words, weight) {
+function scoreTokenAgainstWords(token, words, weight, allowWeakMatches = true) {
   let best = 0;
   for (const word of words) {
     if (word === token) best = Math.max(best, weight);
     else if (isPluralVariant(token, word)) best = Math.max(best, weight * 0.95);
+    else if (!allowWeakMatches) continue;
     else if (token.length >= 3 && word.startsWith(token)) best = Math.max(best, weight * 0.6);
     else if (word.includes(token)) best = Math.max(best, weight * 0.3);
   }
@@ -73,21 +74,46 @@ function scoreTokenAgainstWords(token, words, weight) {
 }
 
 /**
+ * Una consulta es «palabra completa conocida» si el corpus contiene el
+ * token tal cual o su plural (gato/gatos). En ese caso no se aceptan
+ * matches débiles (prefijo/substring): «gato» no debe matchear
+ * Gatorade, pero «gat» (escritura parcial) sí sigue funcionando.
+ */
+export function isKnownCompleteToken(token, corpusWords) {
+  for (const word of corpusWords) {
+    if (word === token || isPluralVariant(token, word)) return true;
+  }
+  return false;
+}
+
+/**
  * Score total de un producto para la consulta (0 = no coincide).
  * Todos los tokens deben coincidir en algún campo.
  */
-export function scoreKeywordMatch(fields, tokens) {
+export function scoreKeywordMatch(fields, tokens, options = {}) {
   if (!tokens.length) return 0;
+  const knownCompleteTokens = options.knownCompleteTokens || new Set();
   let total = 0;
   for (const token of tokens) {
+    const allowWeakMatches = !knownCompleteTokens.has(token);
     const categorySynonyms = CATEGORY_SYNONYMS[token] || [];
     const synonymScore = categorySynonyms.some((synonym) => fields.categoryWords.includes(synonym))
       ? SEARCH_FIELD_WEIGHTS.category
       : 0;
     const tokenScore =
-      scoreTokenAgainstWords(token, fields.nameWords, SEARCH_FIELD_WEIGHTS.name) +
-      scoreTokenAgainstWords(token, fields.descriptionWords, SEARCH_FIELD_WEIGHTS.description) +
-      scoreTokenAgainstWords(token, fields.categoryWords, SEARCH_FIELD_WEIGHTS.category) +
+      scoreTokenAgainstWords(token, fields.nameWords, SEARCH_FIELD_WEIGHTS.name, allowWeakMatches) +
+      scoreTokenAgainstWords(
+        token,
+        fields.descriptionWords,
+        SEARCH_FIELD_WEIGHTS.description,
+        allowWeakMatches
+      ) +
+      scoreTokenAgainstWords(
+        token,
+        fields.categoryWords,
+        SEARCH_FIELD_WEIGHTS.category,
+        allowWeakMatches
+      ) +
       synonymScore;
     if (tokenScore === 0) return 0;
     total += tokenScore;
@@ -189,11 +215,22 @@ export function createCatalogViewController({
     }
 
     const queryTokens = tokenizeSearchWords(keyword);
+    // Vocabulario del corpus visible: si el token ya es una palabra
+    // completa conocida (o su plural), se le cortan prefijo/substring
+    // para que «gato» no matchee Gatorade (ver isKnownCompleteToken).
+    const corpusWords = new Set(
+      keyed.flatMap((k) => [...k.nameWords, ...k.descriptionWords, ...k.categoryWords])
+    );
+    const knownCompleteTokens = new Set(
+      queryTokens.filter((token) => isKnownCompleteToken(token, corpusWords))
+    );
     const scoreByItem = new Map();
     const matchingProducts = [];
     keyed.forEach((k) => {
       const hasDiscount = parseNumber(k.item.dataset.productDiscount, 0) > 0;
-      const score = queryTokens.length ? scoreKeywordMatch(k, queryTokens) : 0;
+      const score = queryTokens.length
+        ? scoreKeywordMatch(k, queryTokens, { knownCompleteTokens })
+        : 0;
       scoreByItem.set(k.item, score);
       const keywordMatch = !keyword || score > 0;
       const discountMatch = !discountOnly || hasDiscount;

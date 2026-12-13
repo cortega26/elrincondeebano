@@ -49,7 +49,7 @@ test.describe('Al Mayor (plan 313)', () => {
     await expect(cards.first()).toHaveAttribute('target', '_blank');
   });
 
-  test('searching «gato» ranks Felix cat food above Gatorade', async ({ page }) => {
+  test('searching «gato» shows Felix first and no Gatorade at all', async ({ page }) => {
     await page.goto('/buscar/?q=gato', { waitUntil: 'networkidle' });
     await waitForReady(page);
 
@@ -59,9 +59,7 @@ test.describe('Al Mayor (plan 313)', () => {
     const felixIndex = titles.findIndex((title) => /Felix/.test(title));
     const gatoradeIndex = titles.findIndex((title) => /Gatorade/.test(title));
     expect(felixIndex).toBe(0);
-    if (gatoradeIndex >= 0) {
-      expect(felixIndex).toBeLessThan(gatoradeIndex);
-    }
+    expect(gatoradeIndex).toBe(-1);
   });
 
   test('home Al Mayor band navigates to /al-mayor/', async ({ page }) => {
