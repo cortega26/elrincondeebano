@@ -167,12 +167,24 @@ try {
         : (goldenCategories.categories ?? []);
       result.category_count_contract = goldenCatList.length;
 
+      // El golden es la foto del manager Python retirado (plan 069): su forma
+      // ni siquiera parsea con el esquema TS y el catálogo real crece con el
+      // negocio (24 categorías hoy vs 21 de la foto). Un conteo distinto es
+      // informativo, no una regresión; la regresión real es que el registro
+      // VIVO deje de cumplir el esquema (rama `else` de abajo).
       if (result.category_count_ts !== result.category_count_contract) {
-        result.category_diffs.push(
-          `Category count: ts=${result.category_count_ts} contract=${result.category_count_contract}`
+        result.warnings.push(
+          `Category count differs from the retired-Python golden (informational): ts=${result.category_count_ts} golden=${result.category_count_contract}`
         );
-        result.ok = false;
       }
+    } else {
+      result.ok = false;
+      result.category_diffs.push(
+        `data/category_registry.json rejected by the TS schema: ${tsCategoryResult.error.issues
+          .slice(0, 3)
+          .map((i) => `${i.path.join('.')}: ${i.message}`)
+          .join('; ')}`
+      );
     }
   } else {
     result.ok = false;

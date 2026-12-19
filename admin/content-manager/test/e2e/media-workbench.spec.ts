@@ -49,7 +49,10 @@ test('upload -> create intent -> run avif -> apply updates product and assets', 
 
   const product = await page.request.get(`${BASE}/api/v1/products/e2e-cafe`);
   const body = await product.json();
-  expect(body.image_avif_path).toBe('assets/images/cafe.avif');
+  // Plan 315: el servidor reubica la foto en la carpeta de la categoría del
+  // producto (e2e-cafe es de `bebidas`), aunque el operador dejó la ruta
+  // sugerida `assets/images/cafe.png`.
+  expect(body.image_avif_path).toBe('assets/images/bebidas/cafe.avif');
 
   // Inventory shows the canonical asset (assets-relative path).
   await expect(page.getByText('cafe.avif')).toBeVisible();
