@@ -270,7 +270,7 @@ test('intents survive restart and apply requires a succeeded status', async () =
       headers: credHeaders(app2),
     });
     expect(apply.statusCode).toBe(200);
-    expect(existsSync(resolve(dir, 'assets', 'images', 'product-480.png'))).toBe(true);
+    expect(existsSync(resolve(dir, 'assets', 'images', 'product-480.webp'))).toBe(true);
 
     await app2.close();
   } finally {

@@ -1,4 +1,8 @@
 import type { CreateCategoryInput } from '../../domain/categories/categoryService.ts';
+import {
+  countProductsUsingKey,
+  productsUsingKey,
+} from '../../domain/categories/categoryService.ts';
 import { randomUUID } from 'node:crypto';
 import { categoryRecordSchema } from '../../shared/schemas/category.ts';
 import { requireWriteMode } from './helpers.ts';
@@ -88,7 +92,16 @@ export async function registerCategoryCrudRoutes({
       load: () => repos.categories.load(),
       getBaseRevision: () => readBaseRevision(request.body),
       apply: (registry) => {
-        const result = categoryService.edit(registry, id, request.body ?? {});
+        // Plan 316: la clave de la categoría actual (no el id) es lo que
+        // referencian los productos. Solo se lee el catálogo si la edición
+        // intenta cambiarla.
+        const current = registry.categories?.find((c) => c.id === id);
+        const requestedKey = (request.body as { key?: string } | undefined)?.key;
+        const usingKey =
+          current && requestedKey && requestedKey !== current.key
+            ? countProductsUsingKey(repos.products.loadCatalog().products, current.key)
+            : 0;
+        const result = categoryService.edit(registry, id, request.body ?? {}, usingKey);
         if (!result.ok) {
           // Plan 094: typed code from the service — never string-match messages.
           const status = result.code === 'NOT_FOUND' ? 404 : result.code === 'CONFLICT' ? 409 : 422;
@@ -124,10 +137,17 @@ export async function registerCategoryCrudRoutes({
 
     // Plan 096: full-catalog usage scan (no 200 cap) — products referencing
     // the category are either reassigned first or block the delete.
-    const usage = catalog.products.filter((p) => p.category === id);
+    // Plan 316: los productos referencian la CLAVE de la categoría, no su id
+    // (p. ej. id `snacksdulces` / clave `SnacksDulces`): comparar contra el id
+    // dejaba borrar categorías en uso y rompía el build.
+    const doomed = registry.categories?.find((c) => c.id === id);
+    const usage = productsUsingKey(catalog.products, doomed?.key ?? id);
+    const reassignTarget = body?.reassign_to
+      ? registry.categories?.find((c) => c.id === body.reassign_to)
+      : undefined;
 
     if (body?.reassign_to && body.reassign_to !== id) {
-      if (!registry.categories?.some((c) => c.id === body.reassign_to)) {
+      if (!reassignTarget) {
         return reply.status(422).send({
           error: {
             code: 'REASSIGN_TARGET_NOT_FOUND',
@@ -137,7 +157,7 @@ export async function registerCategoryCrudRoutes({
       }
       const now = new Date().toISOString();
       for (const product of usage) {
-        product.category = body.reassign_to;
+        product.category = reassignTarget.key;
         product.rev += 1;
         product.field_last_modified.category = {
           ts: now,
@@ -234,6 +254,20 @@ export async function registerCategoryCrudRoutes({
             },
           });
         }
+        // Plan 316: deshacer/rehacer no puede cambiar la clave de una categoría
+        // en uso (mismo invariante que PATCH /categories/:id).
+        const before = registry.categories?.find((c) => c.id === parsed.data.id);
+        if (before && before.key !== parsed.data.key) {
+          const inUse = countProductsUsingKey(catalog.products, before.key);
+          if (inUse > 0) {
+            return reply.status(409).send({
+              error: {
+                code: 'CATEGORY_KEY_IN_USE',
+                message: `La clave "${before.key}" está en uso por ${inUse} producto(s) y no puede cambiarse.`,
+              },
+            });
+          }
+        }
         parsedOps.push({ type: 'upsert', category: parsed.data });
       } else if (op.type === 'delete') {
         const id = (op.category as { id?: string } | undefined)?.id;
@@ -242,7 +276,9 @@ export async function registerCategoryCrudRoutes({
             error: { code: 'NOT_FOUND', message: `Category "${id ?? ''}" not found` },
           });
         }
-        const usage = catalog.products.filter((p) => p.category === id);
+        // Plan 316: uso por CLAVE de la categoría, no por id.
+        const doomedKey = registry.categories?.find((c) => c.id === id)?.key ?? id;
+        const usage = productsUsingKey(catalog.products, doomedKey);
         if (usage.length > 0) {
           return reply.status(409).send({
             error: {

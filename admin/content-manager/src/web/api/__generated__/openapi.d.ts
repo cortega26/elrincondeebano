@@ -1523,6 +1523,7 @@ export interface paths {
             target_path: string;
             product_id?: string;
             category_slug?: string;
+            category_key?: string;
           };
         };
       };

@@ -33,6 +33,25 @@ export interface CategoryServiceResult {
   code?: CategoryServiceErrorCode;
 }
 
+// Plan 316: la referencia producto → categoría es por CLAVE (`product.category`)
+// y se compara sin distinguir mayúsculas, igual que el validador del build
+// (tools/validate-category-registry.js). Una sola definición para contar uso.
+export function productsUsingKey<T extends { category?: string }>(
+  products: ReadonlyArray<T>,
+  key: string
+): T[] {
+  const needle = key.trim().toLowerCase();
+  if (!needle) return [];
+  return products.filter((p) => (p.category ?? '').trim().toLowerCase() === needle);
+}
+
+export function countProductsUsingKey(
+  products: ReadonlyArray<{ category?: string }>,
+  key: string
+): number {
+  return productsUsingKey(products, key).length;
+}
+
 export class CategoryService {
   create(
     registry: CategoryRegistry,
@@ -115,7 +134,8 @@ export class CategoryService {
   edit(
     registry: CategoryRegistry,
     id: string,
-    changes: Partial<CreateCategoryInput>
+    changes: Partial<CreateCategoryInput>,
+    productsUsingKey = 0
   ): CategoryServiceResult & { category?: CategoryRecord } {
     const categories = registry.categories ?? [];
     const idx = categories.findIndex((c) => c.id === id);
@@ -124,6 +144,20 @@ export class CategoryService {
     }
 
     const existing = categories[idx];
+
+    // Plan 316: la clave es la llave foránea de los productos. Cambiarla con
+    // productos usándola deja el catálogo apuntando a una categoría que ya no
+    // existe y el build falla ("references unknown category"). Se rechaza en
+    // vez de reescribir productos en silencio.
+    if (changes.key && changes.key !== existing.key && productsUsingKey > 0) {
+      return {
+        ok: false,
+        code: 'CONFLICT',
+        error:
+          `La clave "${existing.key}" está en uso por ${productsUsingKey} producto(s) y no puede ` +
+          'cambiarse. Crea una categoría nueva y reasigna los productos, o conserva la clave.',
+      };
+    }
 
     if (
       changes.key &&

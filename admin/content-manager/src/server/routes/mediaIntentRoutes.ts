@@ -9,6 +9,7 @@ import {
 } from '../../shared/schemas/mediaIntent.ts';
 import { isSafeId, isContainedWithin } from '../../shared/identity.ts';
 import { runAvifJob, runVariantJob, runCategoryOgJob } from '../services/mediaJobs.ts';
+import { resolveMediaPlacement } from '../services/mediaPlacement.ts';
 import type { MediaRouteContext } from './media-common.ts';
 
 function cleanupIntentFiles(intent: MediaIntent, stagingRoot: string): void {
@@ -46,6 +47,7 @@ function cleanupIntentFiles(intent: MediaIntent, stagingRoot: string): void {
 // Plan 198: media mediaIntent slice of mediaMutRoutes (move-only split).
 export async function registerMediaIntentRoutes({
   app,
+  repos,
   media,
   repoRoot,
   intents,
@@ -57,6 +59,7 @@ export async function registerMediaIntentRoutes({
       target_path?: string;
       product_id?: string;
       category_slug?: string;
+      category_key?: string;
     };
     const type = body?.type;
     if (!type || !['avif', 'variant', 'og', 'og-delete'].includes(type) || !body?.target_path) {
@@ -90,6 +93,35 @@ export async function registerMediaIntentRoutes({
       }
     }
 
+    // Plan 315 (fase 2): el servidor decide la carpeta de la foto según la
+    // categoría (explícita o la del producto); el cliente no la elige.
+    let targetPath = body.target_path;
+    if (type === 'variant' || type === 'avif') {
+      const placement = resolveMediaPlacement(
+        targetPath,
+        { categoryKey: body.category_key, productId: body.product_id },
+        {
+          categoryOfProduct: (id) => repos.products.getById(id)?.category,
+          slugOfCategory: (key) => {
+            const found = repos.categories.getByKey(key);
+            return found ? { key: found.key, slug: found.slug } : undefined;
+          },
+        }
+      );
+      if (!placement.ok) {
+        return reply
+          .status(422)
+          .send({ error: { code: 'VALIDATION_ERROR', message: placement.error } });
+      }
+      const placedCheck = media.validatePath(placement.targetPath);
+      if (!placedCheck.ok) {
+        return reply
+          .status(400)
+          .send({ error: { code: 'BAD_REQUEST', message: placedCheck.error } });
+      }
+      targetPath = placement.targetPath;
+    }
+
     const stagedFile = body.staged_file;
     if (stagedFile) {
       const stagedPath = resolve(intents.stagingRoot, stagedFile);
@@ -107,7 +139,7 @@ export async function registerMediaIntentRoutes({
       type: type as MediaIntent['type'],
       status: 'pending',
       source_path: stagedFile ? resolve(intents.stagingRoot, stagedFile) : undefined,
-      target_path: body.target_path,
+      target_path: targetPath,
       staged_file: stagedFile,
       product_id: body.product_id,
       category_slug: body.category_slug,

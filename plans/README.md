@@ -158,12 +158,11 @@ Trabajo nuevo, fuera de las auditorías 1–13: un MCP local (Codex / Claude Cod
 costos, competencia y promos en `data/.pricing/` (gitignored). El repo y el
 sitio son públicos: los costos nunca entran en `product_data.json`.
 
-| Plan | Título | Prioridad | Esfuerzo | Depende de | Estado |
-| --- | --- | --- | --- | --- | --- |
-| [296](296-business-mcp-pricing-domain.md) | MCP de negocio local + dominio privado de precios y promos | P1 | L | 095, 217, 284, 288, 291 | IN PROGRESS — 2026-12-03: Fase 1 (MCP base + catálogo + git) en construcción. |
+| Plan                                      | Título                                                     | Prioridad | Esfuerzo | Depende de              | Estado                                                                        |
+| ----------------------------------------- | ---------------------------------------------------------- | --------- | -------- | ----------------------- | ----------------------------------------------------------------------------- |
+| [296](296-business-mcp-pricing-domain.md) | MCP de negocio local + dominio privado de precios y promos | P1        | L        | 095, 217, 284, 288, 291 | IN PROGRESS — 2026-12-03: Fase 1 (MCP base + catálogo + git) en construcción. |
 
-**Fases**: 1) MCP base + catálogo + git; 2) precios + UI + captura manual;
-3) scraper Líder + promos + ofertas; 4) pulido (CSV, imágenes, bundles). Cada
+**Fases**: 1) MCP base + catálogo + git; 2) precios + UI + captura manual; 3) scraper Líder + promos + ofertas; 4) pulido (CSV, imágenes, bundles). Cada
 fase es revertible con `git revert`; la Fase 1 es puramente aditiva.
 
 ---
@@ -192,25 +191,27 @@ auditoría (`npm audit`, conteos, greps) según cada plan.
 registra los `**Deferred:**` de su plan en
 [`DEFERRALS`](../docs/operations/DEFERRALS.md) en el mismo commit de cierre.
 
-| Plan | Título | Prioridad | Esfuerzo | Depende de | Estado |
-| --- | --- | --- | --- | --- | --- |
-| [298](298-admin-integrity-durability.md) | Sync sin envenenar, stores atómicos, git fail-closed, job-id durable, purge-undo honesto | P1 | M | — | TODO |
-| [299](299-storefront-order-truthfulness.md) | Pedido solo tras abrir WhatsApp + fixture de parser para `safeScriptJSON` | P1 | S | — | TODO |
-| [300](300-image-pipeline-perf.md) | Gap-fill AVIF por pares, OG a peso web, hash de contenido en CI | P2 | S–M | — | TODO |
-| [301](301-service-worker-payload.md) | SW sin icon-512 en precache y revalidación con gate temporal | P2 | S | — | TODO |
-| [302](302-css-font-payload.md) | `.home-entry*` a la hoja de la home; Fraunces instanciada (con gate) | P2 | M | — | TODO |
-| [303](303-deps-security-hygiene.md) | Pin wrangler, `persist-credentials`, registro veraz, fuera `anymatch` | P2 | S | — | TODO |
-| [304](304-css-what-investigate.md) | Cadena css-what: override probado o riesgo aceptado firmado | P3 | S | 303 | TODO |
-| [305](305-docs-gardening.md) | Entry docs con MCP, enmiendas ADR 0001/0003/0006, banner raíz | P2 | S | 296 F1.5, 301 | TODO |
-| [306](306-mcp-contract-and-price.md) | Contrato MCP generado + precio efectivo único por paquete | P2 | M | 296 F1.5 | TODO |
-| [307](307-catalog-ops-reconciliation.md) | CATALOG_OPS vs MCP: decisión del dueño + `by` parametrizado | P2 | S | 296 F1 | TODO |
-| [308](308-mcp-media-ingestion.md) | Foto de producto desde el MCP por la ruta canónica (decidir q50/q60) | P2 | M | 296 F1.5 | TODO |
-| [309](309-test-signal-quality.md) | Fuera `networkidle`, fuera `expect(true)`, mutation en el camino de dinero | P2 | M | — | TODO |
-| [310](310-waitlist-decision.md) | Waitlist vencida: spot-check 5 SKUs, decisión y rama honesta | P2 | S | — | TODO |
-| [311](311-comms-reminders-signal.md) | Señal local de reminders: medir 2 semanas y firmar la salida | P3 | S | — | TODO |
-| [312](312-artesanales-replaces-combos.md) | Artesanales (categoría nativa) reemplaza a Combos; banner Casa Bea; redirect `/combos/` | P2 | M | — | IN PROGRESS |
-| [313](313-al-mayor-encargo.md) | Al Mayor: compra planificada solo contra pedido, despachos miércoles y sábado | P2 | M | 312 | IN PROGRESS |
-| [314](314-alcoholes-hub.md) | Hub «Alcoholes» noindex + subnavegación entre categorías de alcohol (incluye Rones) | P3 | S | — | IN PROGRESS |
+| Plan                                        | Título                                                                                                       | Prioridad | Esfuerzo | Depende de    | Estado      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------- | -------- | ------------- | ----------- |
+| [298](298-admin-integrity-durability.md)    | Sync sin envenenar, stores atómicos, git fail-closed, job-id durable, purge-undo honesto                     | P1        | M        | —             | TODO        |
+| [299](299-storefront-order-truthfulness.md) | Pedido solo tras abrir WhatsApp + fixture de parser para `safeScriptJSON`                                    | P1        | S        | —             | TODO        |
+| [300](300-image-pipeline-perf.md)           | Gap-fill AVIF por pares, OG a peso web, hash de contenido en CI                                              | P2        | S–M      | —             | TODO        |
+| [301](301-service-worker-payload.md)        | SW sin icon-512 en precache y revalidación con gate temporal                                                 | P2        | S        | —             | TODO        |
+| [302](302-css-font-payload.md)              | `.home-entry*` a la hoja de la home; Fraunces instanciada (con gate)                                         | P2        | M        | —             | TODO        |
+| [303](303-deps-security-hygiene.md)         | Pin wrangler, `persist-credentials`, registro veraz, fuera `anymatch`                                        | P2        | S        | —             | TODO        |
+| [304](304-css-what-investigate.md)          | Cadena css-what: override probado o riesgo aceptado firmado                                                  | P3        | S        | 303           | TODO        |
+| [305](305-docs-gardening.md)                | Entry docs con MCP, enmiendas ADR 0001/0003/0006, banner raíz                                                | P2        | S        | 296 F1.5, 301 | TODO        |
+| [306](306-mcp-contract-and-price.md)        | Contrato MCP generado + precio efectivo único por paquete                                                    | P2        | M        | 296 F1.5      | TODO        |
+| [307](307-catalog-ops-reconciliation.md)    | CATALOG_OPS vs MCP: decisión del dueño + `by` parametrizado                                                  | P2        | S        | 296 F1        | TODO        |
+| [308](308-mcp-media-ingestion.md)           | Foto de producto desde el MCP por la ruta canónica (decidir q50/q60)                                         | P2        | M        | 296 F1.5      | TODO        |
+| [309](309-test-signal-quality.md)           | Fuera `networkidle`, fuera `expect(true)`, mutation en el camino de dinero                                   | P2        | M        | —             | TODO        |
+| [310](310-waitlist-decision.md)             | Waitlist vencida: spot-check 5 SKUs, decisión y rama honesta                                                 | P2        | S        | —             | TODO        |
+| [311](311-comms-reminders-signal.md)        | Señal local de reminders: medir 2 semanas y firmar la salida                                                 | P3        | S        | —             | TODO        |
+| [312](312-artesanales-replaces-combos.md)   | Artesanales (categoría nativa) reemplaza a Combos; banner Casa Bea; redirect `/combos/`                      | P2        | M        | —             | IN PROGRESS |
+| [313](313-al-mayor-encargo.md)              | Al Mayor: compra planificada solo contra pedido, despachos miércoles y sábado                                | P2        | M        | 312           | IN PROGRESS |
+| [314](314-alcoholes-hub.md)                 | Hub «Alcoholes» noindex + subnavegación entre categorías de alcohol (incluye Rones)                          | P3        | S        | —             | IN PROGRESS |
+| [315](315-upload-jpg-to-webp-avif.md)       | Subida de JPG en el Content Manager → WebP (480) + AVIF normalizados de verdad; tests de los jobs            | P2        | S        | —             | IN PROGRESS |
+| [316](316-category-key-integrity.md)        | Integridad producto → categoría: no renombrar claves en uso, validar referencias al publicar y en pre-commit | P1        | S        | —             | IN PROGRESS |
 
 ### Orden de ejecución recomendado (Auditoría 14)
 

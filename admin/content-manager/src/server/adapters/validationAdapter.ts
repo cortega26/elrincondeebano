@@ -83,7 +83,12 @@ export class ValidationAdapter {
     }
   }
 
-  async runTool(repoRoot: string, command: string, args: string[]): Promise<ValidationResult> {
+  async runTool(
+    repoRoot: string,
+    command: string,
+    args: string[],
+    step: string = command
+  ): Promise<ValidationResult> {
     const start = Date.now();
     try {
       const { stdout } = await execFileAsync(command, args, {
@@ -94,17 +99,22 @@ export class ValidationAdapter {
         shell: false,
       });
       return {
-        step: command,
+        step,
         status: 'pass',
         output: stdout.trim().slice(0, 500),
         duration_ms: Date.now() - start,
       };
     } catch (err) {
-      const execErr = err as { stderr?: string; code?: number; message?: string };
+      const execErr = err as { stderr?: string; stdout?: string; code?: number; message?: string };
       return {
-        step: command,
+        step,
         status: 'fail',
-        error: execErr.stderr ?? execErr.message,
+        // Las herramientas del repo (logger) escriben el detalle por stdout o
+        // stderr según el nivel; `??` dejaba pasar un stderr vacío y el
+        // operador veía un error en blanco.
+        error: (execErr.stderr || execErr.stdout || execErr.message || '')
+          .toString()
+          .slice(0, 2000),
         duration_ms: Date.now() - start,
       };
     }
@@ -119,6 +129,16 @@ export class ValidationAdapter {
 
     const packageJson = resolve(repoRoot, 'package.json');
     if (existsSync(packageJson)) {
+      // Plan 316: las validaciones de arriba miran cada archivo por separado;
+      // esta cruza productos contra categorías (la misma regla que corta el
+      // build: "references unknown category"). Va ANTES de cualquier paso que
+      // escriba archivos y antes del commit/push.
+      const crossRefTool = resolve(repoRoot, 'tools', 'validate-category-registry.js');
+      if (existsSync(crossRefTool)) {
+        results.push(
+          await this.runTool(repoRoot, process.execPath, [crossRefTool], 'category-references')
+        );
+      }
       results.push(await this.runTool(repoRoot, 'npm', ['run', 'categories:sync']));
       results.push(await this.runTool(repoRoot, 'npm', ['run', 'images:avif']));
     }

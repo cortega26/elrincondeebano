@@ -200,6 +200,8 @@ describe('ProductImageUploader AVIF polling and path wiring (plan 297)', () => {
       id: 'intent-avif-1',
       type: 'avif',
       status: 'pending',
+      // Plan 315: el servidor devuelve el destino ya reubicado por categoría.
+      target_path: 'assets/images/despensa/crazy-glue.avif',
     } as unknown as Awaited<ReturnType<typeof mockApi.createIntent>>);
     mockApi.runIntent.mockResolvedValue({
       status: 'started',
@@ -231,7 +233,7 @@ describe('ProductImageUploader AVIF polling and path wiring (plan 297)', () => {
     } as unknown as Awaited<ReturnType<typeof mockApi.applyIntent>>);
 
     const { container } = renderWithRouter(
-      <ProductImageUploader productName="Crazy Glue" onUploaded={onUploaded} />
+      <ProductImageUploader productName="Crazy Glue" category="Despensa" onUploaded={onUploaded} />
     );
 
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -249,9 +251,93 @@ describe('ProductImageUploader AVIF polling and path wiring (plan 297)', () => {
       expect(mockApi.applyIntent).toHaveBeenCalledWith('intent-avif-1');
     });
     expect(pollCount).toBeGreaterThanOrEqual(2);
+    expect(mockApi.createIntent).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'avif', category_key: 'Despensa' })
+    );
+    // Las rutas salen de lo que el servidor colocó, no de lo que el cliente envió.
     expect(onUploaded).toHaveBeenCalledWith({
-      imagePath: 'assets/images/web/crazy-glue.avif',
-      imageAvifPath: 'assets/images/web/crazy-glue.avif',
+      imagePath: 'assets/images/despensa/crazy-glue.avif',
+      imageAvifPath: 'assets/images/despensa/crazy-glue.avif',
     });
+  });
+
+  // Plan 315 (fase 2): JPG → variante WebP + AVIF en la carpeta de la categoría.
+  test('a JPG ends up in the category folder (variant -480.webp + avif) with no web/ path', async () => {
+    const onUploaded = vi.fn();
+    mockApi.uploadMedia.mockResolvedValue(
+      new Response(JSON.stringify({ staged_file: 'abc123.jpg' }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    let n = 0;
+    mockApi.createIntent.mockImplementation(async (body) => {
+      n += 1;
+      return {
+        id: `intent-jpg-${n}`,
+        type: body.type,
+        status: 'pending',
+        target_path: body.target_path.replace('assets/images/', 'assets/images/frutossecos/'),
+      } as unknown as Awaited<ReturnType<typeof mockApi.createIntent>>;
+    });
+    mockApi.runIntent.mockResolvedValue({
+      status: 'started',
+    } as unknown as Awaited<ReturnType<typeof mockApi.runIntent>>);
+    mockApi.getMedia.mockImplementation(async () => {
+      return {
+        items: [],
+        summary: { total: 0, active: 0, orphans: 0, generated: 0, staged: 0, missing: 0 },
+        intents: [1, 2].map((i) => ({
+          id: `intent-jpg-${i}`,
+          type: 'x',
+          status: 'succeeded',
+          progress: 100,
+          errors: [],
+        })),
+      } as unknown as Awaited<ReturnType<typeof mockApi.getMedia>>;
+    });
+    mockApi.applyIntent.mockResolvedValue({
+      status: 'applied',
+    } as unknown as Awaited<ReturnType<typeof mockApi.applyIntent>>);
+
+    const { container } = renderWithRouter(
+      <ProductImageUploader
+        productName="Pistacho salado"
+        category="FrutosSecos"
+        onUploaded={onUploaded}
+      />
+    );
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const jpg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'foto.jpg', {
+      type: 'image/jpeg',
+    });
+    fireEvent.change(fileInput, { target: { files: [jpg] } });
+
+    await waitFor(() => expect(onUploaded).toHaveBeenCalled());
+    expect(onUploaded).toHaveBeenCalledWith({
+      imagePath: 'assets/images/frutossecos/pistacho-salado-480.webp',
+      imageAvifPath: 'assets/images/frutossecos/pistacho-salado.avif',
+    });
+    for (const call of mockApi.createIntent.mock.calls) {
+      expect(call[0].target_path).not.toContain('/web/');
+      expect(call[0].category_key).toBe('FrutosSecos');
+    }
+  });
+
+  test('refuses to upload without a category (nothing is sent)', async () => {
+    const onUploaded = vi.fn();
+    const { container } = renderWithRouter(
+      <ProductImageUploader productName="Algo" category="" onUploaded={onUploaded} />
+    );
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const jpg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'foto.jpg', {
+      type: 'image/jpeg',
+    });
+    mockApi.uploadMedia.mockClear();
+    fireEvent.change(fileInput, { target: { files: [jpg] } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/categoría/i);
+    expect(mockApi.uploadMedia).not.toHaveBeenCalled();
+    expect(onUploaded).not.toHaveBeenCalled();
   });
 });

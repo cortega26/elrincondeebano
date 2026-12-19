@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-19T20:05:35.580Z",
-  "rev": 117,
+  "last_updated": "2026-12-19T20:19:49.693Z",
+  "rev": 118,
   "schema_version": 1,
   "products": [
     {
@@ -6899,17 +6899,31 @@
       "discount": 0,
       "stock": true,
       "category": "FrutosSecos",
-      "image_path": "assets/images/web/pistacho-480.jpg",
-      "image_avif_path": "assets/images/web/pistacho.avif",
+      "image_path": "assets/images/frutossecos/pistacho-480.jpg",
+      "image_avif_path": "assets/images/frutossecos/pistacho.avif",
       "order": 207,
       "is_archived": false,
-      "rev": 1,
+      "rev": 2,
       "field_last_modified": {
         "name": {
           "ts": "2026-12-19T20:04:30.929Z",
           "by": "admin",
           "rev": 1,
           "base_rev": 0,
+          "changeset_id": null
+        },
+        "image_path": {
+          "ts": "2026-12-19T20:19:49.693Z",
+          "by": "media-workbench",
+          "rev": 2,
+          "base_rev": 1,
+          "changeset_id": null
+        },
+        "image_avif_path": {
+          "ts": "2026-12-19T20:19:49.693Z",
+          "by": "media-workbench",
+          "rev": 2,
+          "base_rev": 1,
           "changeset_id": null
         }
       },

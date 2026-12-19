@@ -172,6 +172,9 @@
     "*.{json,md,css,html}": [
       "prettier --write"
     ],
+    "data/{product_data,category_registry}.json": [
+      "node tools/validate-category-registry.js"
+    ],
     "plans/**/*.md": [
       "node tools/check-plan-archive.mjs",
       "prettier --write"

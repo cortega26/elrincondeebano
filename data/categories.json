@@ -1,6 +1,6 @@
 {
   "version": "20260213-145517",
-  "last_updated": "2026-12-19T19:49:40.095Z",
+  "last_updated": "2026-12-19T20:23:15.605Z",
   "nav_groups": [
     {
       "id": "alimentos",
@@ -125,12 +125,23 @@
     },
     {
       "id": "snacksdulces",
-      "title": "Frutos Secos",
-      "product_key": "FrutosSecos",
-      "slug": "frutossecos",
+      "title": "Snacks Dulces",
+      "product_key": "SnacksDulces",
+      "slug": "snacksdulces",
       "description": "Explora nuestra selección de Snacks Dulces en El Rincón de Ébano.",
       "group_id": "snacks",
       "order": 20,
+      "enabled": true,
+      "subcategories": []
+    },
+    {
+      "id": "frutossecos",
+      "title": "Frutos Secos",
+      "product_key": "FrutosSecos",
+      "slug": "frutossecos",
+      "description": "Explora nuestra selección de frutos secos en El Rincón de Ébano.",
+      "group_id": "snacks",
+      "order": 25,
       "enabled": true,
       "subcategories": []
     },

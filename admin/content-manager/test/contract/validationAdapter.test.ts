@@ -311,3 +311,57 @@ test('validation results have correct shapes', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ── plan 316: referencias producto → categoría en la publicación ───────────
+
+test('runTool conserva el detalle del fallo aunque venga por stdout (plan 316)', async () => {
+  const dir = createTempDir();
+  try {
+    const result = await new ValidationAdapter().runTool(
+      dir,
+      process.execPath,
+      ['-e', 'process.stdout.write("motivo-visible"); process.exit(1)'],
+      'mi-paso'
+    );
+    expect(result.status).toBe('fail');
+    expect(result.step).toBe('mi-paso');
+    expect(result.error).toContain('motivo-visible');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runAllValidations corre la validación cruzada de categorías antes de escribir nada (plan 316)', async () => {
+  const dir = createTempDir();
+  try {
+    writeValidData(dir);
+    writeFileSync(resolve(dir, 'package.json'), JSON.stringify({ name: 'tmp', scripts: {} }));
+    // Stub del validador del repo: falla como lo haría con una referencia rota.
+    mkdirSync(resolve(dir, 'tools'), { recursive: true });
+    writeFileSync(
+      resolve(dir, 'tools', 'validate-category-registry.js'),
+      'console.error("references unknown category \\"SnacksDulces\\""); process.exit(1);\n'
+    );
+
+    const results = await new ValidationAdapter().runAllValidations(dir);
+    const crossRef = results.find((r) => r.step === 'category-references');
+    expect(crossRef?.status).toBe('fail');
+    expect(crossRef?.error).toContain('unknown category');
+    // Va antes que los pasos de npm (que escriben archivos): fail-fast.
+    const order = results.map((r) => r.step);
+    expect(order.indexOf('category-references')).toBeLessThan(order.indexOf('npm'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runAllValidations omite el paso si el repo no trae el validador (plan 316)', async () => {
+  const dir = createTempDir();
+  try {
+    writeValidData(dir);
+    const results = await new ValidationAdapter().runAllValidations(dir);
+    expect(results.some((r) => r.step === 'category-references')).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

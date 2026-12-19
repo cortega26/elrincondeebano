@@ -171,6 +171,23 @@
         "width": 1200
       }
     },
+    "frutossecos": {
+      "jpg": {
+        "exists": true,
+        "file": "frutossecos.og_v3.jpg",
+        "height": 1200,
+        "sha256": "b46ecbc438f901a89dad0d14c9175f8f2073b9dfdf643dfd836f875d56fcbb50",
+        "size": 78818,
+        "width": 1200
+      },
+      "svg": {
+        "exists": true,
+        "height": 1200,
+        "sha256": "95f21b405ed07010ea486f31ca08f47eb7245dc0e3cf0aff9703f0c78e734156",
+        "size": 1942,
+        "width": 1200
+      }
+    },
     "juegos": {
       "jpg": {
         "exists": true,
@@ -406,6 +423,7 @@
     "electronicos",
     "energeticaseisotonicas",
     "espumantes",
+    "frutossecos",
     "juegos",
     "jugos",
     "lacteos",

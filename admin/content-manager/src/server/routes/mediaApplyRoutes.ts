@@ -208,7 +208,8 @@ export async function registerMediaApplyRoutes({
       return base.replace(/\.(png|jpe?g|webp)$/i, '.avif');
     }
     if (intent.type === 'variant') {
-      return base.replace(/(\.[a-z0-9]+)$/i, '-480$1');
+      // Plan 315: la variante es WebP real sea cual sea la extensión de origen.
+      return base.replace(/\.[a-z0-9]+$/i, '-480.webp');
     }
     return base;
   }

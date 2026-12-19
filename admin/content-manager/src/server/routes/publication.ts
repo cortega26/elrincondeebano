@@ -122,7 +122,9 @@ async function runPublicationJob(
     const failedValidations = validations.filter((v) => v.status === 'fail');
     if (failedValidations.length > 0) {
       throw new Error(
-        `${failedValidations.length} validations failed: ${failedValidations.map((v) => v.step).join(', ')}`
+        `${failedValidations.length} validations failed: ${failedValidations
+          .map((v) => (v.error ? `${v.step} (${v.error.trim().slice(0, 500)})` : v.step))
+          .join('; ')}`
       );
     }
 

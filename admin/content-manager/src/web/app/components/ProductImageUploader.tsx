@@ -80,26 +80,35 @@ async function waitForIntentSucceeded(intentId: string): Promise<void> {
   throw new Error('Tiempo de espera agotado al procesar la imagen');
 }
 
+// Plan 315 (fase 2): el servidor reubica el destino en la carpeta de la
+// categoría y lo devuelve en `target_path`; devolvemos ESA ruta, no la que
+// enviamos, para que el producto apunte donde quedó el archivo.
 async function runAndApplyIntent(
   type: 'variant' | 'avif',
   stagedFile: string,
-  targetPath: string
-): Promise<void> {
+  targetPath: string,
+  category: string
+): Promise<string> {
   const intent = await client.createIntent({
     type,
     staged_file: stagedFile,
     target_path: targetPath,
+    category_key: category,
   });
   await client.runIntent(intent.id);
   await waitForIntentSucceeded(intent.id);
   await client.applyIntent(intent.id);
+  return intent.target_path ?? targetPath;
 }
 
 export function ProductImageUploader({
   productName,
+  category,
   onUploaded,
 }: {
   productName: string;
+  /** Clave de categoría del formulario: define la carpeta de destino. */
+  category: string;
   onUploaded: (paths: { imagePath?: string; imageAvifPath?: string }) => void;
 }): React.ReactElement {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -117,9 +126,15 @@ export function ProductImageUploader({
       return;
     }
 
+    if (!category.trim()) {
+      setError('Elige primero la categoría del producto: define dónde se guarda la imagen.');
+      return;
+    }
+
     const base = slugifyImageBase(productName.trim() || file.name);
     const ext = extFromMime(mimeType);
-    const targetPath = `assets/images/web/${base}.${ext}`;
+    // Ruta provisoria: el servidor la reubica en assets/images/<categoría>/.
+    const targetPath = `assets/images/${base}.${ext}`;
 
     setBusy(true);
     try {
@@ -140,16 +155,26 @@ export function ProductImageUploader({
 
       if (ext === 'avif') {
         setStatus('Procesando AVIF…');
-        await runAndApplyIntent('avif', payload.staged_file, targetPath);
-        onUploaded({ imagePath: targetPath, imageAvifPath: targetPath });
+        const placed = await runAndApplyIntent('avif', payload.staged_file, targetPath, category);
+        onUploaded({ imagePath: placed, imageAvifPath: placed });
       } else {
         setStatus('Optimizando versión web…');
-        await runAndApplyIntent('variant', payload.staged_file, targetPath);
-        const variantPath = targetPath.replace(/(\.[a-z0-9]+)$/i, '-480$1');
+        const variantTarget = await runAndApplyIntent(
+          'variant',
+          payload.staged_file,
+          targetPath,
+          category
+        );
+        const variantPath = variantTarget.replace(/\.[a-z0-9]+$/i, '-480.webp');
 
         setStatus('Generando versión AVIF…');
-        await runAndApplyIntent('avif', payload.staged_file, targetPath);
-        const avifPath = targetPath.replace(/\.(png|jpe?g|webp)$/i, '.avif');
+        const avifTarget = await runAndApplyIntent(
+          'avif',
+          payload.staged_file,
+          targetPath,
+          category
+        );
+        const avifPath = avifTarget.replace(/\.(png|jpe?g|webp)$/i, '.avif');
 
         onUploaded({ imagePath: variantPath, imageAvifPath: avifPath });
       }

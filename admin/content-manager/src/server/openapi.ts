@@ -410,6 +410,8 @@ export function buildOpenApi() {
               target_path: z.string(),
               product_id: z.string().optional(),
               category_slug: z.string().optional(),
+              // Plan 315: carpeta de destino por categoría (la decide el servidor).
+              category_key: z.string().optional(),
             }),
           },
         },

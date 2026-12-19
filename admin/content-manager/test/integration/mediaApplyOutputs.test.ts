@@ -88,7 +88,13 @@ function cleanup(dir: string): void {
   rmSync(dir, { recursive: true, force: true });
 }
 
-function craftIntent(dir: string, id: string, outputs: string[], type = 'variant'): void {
+function craftIntent(
+  dir: string,
+  id: string,
+  outputs: string[],
+  type = 'variant',
+  targetPath = 'assets/images/p1.webp'
+): void {
   mkdirSync(resolve(dir, 'data', 'media-intents'), { recursive: true });
   writeFileSync(
     resolve(dir, 'data', 'media-intents', `${id}.json`),
@@ -97,7 +103,7 @@ function craftIntent(dir: string, id: string, outputs: string[], type = 'variant
       id,
       type,
       status: 'succeeded',
-      target_path: 'assets/images/p1.webp',
+      target_path: targetPath,
       product_id: 'm-1',
       outputs,
       progress: 100,
@@ -268,6 +274,43 @@ test('apply failure before the catalog commit still rolls the promoted file back
       expect(readFileSync(staged, 'utf8')).toBe('STAGED-BYTES');
       expect(await revision(app)).toBe(revBefore);
       expect(await productImage(app)).toBe('');
+    } finally {
+      await app.close();
+    }
+  } finally {
+    cleanup(dir);
+  }
+});
+
+// ── plan 315: destinos canónicos según el formato de origen ─────────────────
+
+test.each([
+  ['variant', 'assets/images/foto.jpg', 'assets/images/foto-480.webp'],
+  ['variant', 'assets/images/foto.jpeg', 'assets/images/foto-480.webp'],
+  ['variant', 'assets/images/foto.png', 'assets/images/foto-480.webp'],
+  ['avif', 'assets/images/foto.jpg', 'assets/images/foto.avif'],
+  ['avif', 'assets/images/foto.jpeg', 'assets/images/foto.avif'],
+  ['avif', 'assets/images/foto.png', 'assets/images/foto.avif'],
+])('apply %s of %s promotes to %s (plan 315)', async (type, target, expected) => {
+  const dir = createTempDir();
+  setup(dir);
+  try {
+    const app = createApp({ repoRoot: dir, enableWrites: true, logger: false });
+    await app.ready();
+    try {
+      const stagedDir = resolve(dir, 'data', '.media-staging');
+      mkdirSync(stagedDir, { recursive: true });
+      const staged = resolve(stagedDir, `out-${type}`);
+      writeFileSync(staged, 'BYTES');
+      craftIntent(dir, 'intent-315', [staged], type, target);
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/media/intents/intent-315/apply',
+        headers: headers(app),
+      });
+      expect(res.statusCode).toBe(200);
+      expect(existsSync(resolve(dir, expected))).toBe(true);
     } finally {
       await app.close();
     }

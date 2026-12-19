@@ -52,7 +52,7 @@ function setupData(dir: string): void {
           price: 1000,
           discount: 0,
           stock: true,
-          category: 'cat1',
+          category: 'bebidas',
           image_path: '',
           image_avif_path: '',
           order: 0,
@@ -405,7 +405,8 @@ test('DELETE /api/v1/categories/:id reassigns products and deletes', async () =>
 
     const catalog = JSON.parse(readFileSync(resolve(dir, 'data', 'product_data.json'), 'utf8'));
     for (const p of catalog.products) {
-      expect(p.category).not.toBe('cat1');
+      // Plan 316: los productos apuntan a la CLAVE de la categoría destino.
+      expect(p.category).toBe('cat2');
     }
     const registry = readRegistry(dir);
     expect(registry.categories.some((c: { id: string }) => c.id === 'cat1')).toBe(false);

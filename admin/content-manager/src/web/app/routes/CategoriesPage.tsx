@@ -520,7 +520,8 @@ export function CategoriesPage(): React.ReactElement {
         {editing && (
           <CategoryForm
             product={editing}
-            fields={['key', 'slug', 'display_name', 'nav_group', 'sort_order', 'active']}
+            // Plan 316: la clave es la llave foránea de los productos; no se edita.
+            fields={['slug', 'display_name', 'nav_group', 'sort_order', 'active']}
             onSave={(form) => {
               void handleSave(form);
             }}

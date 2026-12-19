@@ -73,6 +73,19 @@ Campos requeridos por `tools/utils/product-contract.js` y
 - `order` (entero), `is_archived`, `rev`, `field_last_modified`;
 - `id` explícito y estable (las tarjetas y el carrito lo usan como SKU).
 
+## 4b. Crear o renombrar una categoría
+
+`product.category` guarda la **clave** de la categoría (`SnacksDulces`), no su
+`id`. Por eso:
+
+- Una categoría nueva se crea con **+ Añadir** en Categorías (no editando otra).
+- La clave de una categoría con productos **no se puede cambiar**: el admin
+  responde 409 y la UI no ofrece el campo. Para «renombrar», crea la nueva y
+  borra la vieja con reasignación (`reassign_to`).
+- Si falta una referencia, la publicación se detiene en el paso
+  `category-references` (y el pre-commit también) con la lista de productos
+  afectados, antes de hacer push. Detalle: plan 316.
+
 ## 5. Agregar o cambiar una foto
 
 Camino soportado hoy: shell local con
@@ -80,6 +93,20 @@ Camino soportado hoy: shell local con
 junto al cambio de catálogo; o la página Medios del Content Manager.
 `images.yml` solo corre en `main` para `assets/images/originals/**` y abre una
 rama `bot/optimized-images-*` para que una persona abra el PR.
+
+Desde el Content Manager no hace falta convertir a mano: al subir un JPG, JPEG
+o PNG (hasta 10 MB) el servidor genera una variante **WebP** de 480 px
+(`<base>-480.webp`, `image_path`) y un **AVIF** (`<base>.avif`,
+`image_avif_path`), ambos con la orientación EXIF aplicada y el lado mayor
+acotado a 1280 px (plan 315). El original queda en staging y no entra al repo.
+Ambos archivos se guardan en `assets/images/<carpeta-de-la-categoría>/`: la
+decide el servidor (`mediaPlacement.ts`) a partir de la categoría del
+formulario o del producto — nunca `assets/images/web/`. La carpeta es el slug
+de la categoría, salvo `carnes_y_embutidos`, `limpieza_y_aseo`, `snacks_dulces`
+y `snacks_salados` (carpetas históricas fijadas en `LEGACY_IMAGE_DIRS`). Sin
+categoría elegida, el formulario no deja subir la imagen.
+Calidades y tamaños viven en las constantes `MEDIA_*` de
+`admin/content-manager/src/server/services/mediaJobs.ts`.
 
 No crees workflows ad hoc con `contents: write` para subir una foto. La entrada
 headless de operaciones de catálogo se diseña en el plan 295:

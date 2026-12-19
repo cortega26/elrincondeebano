@@ -407,6 +407,7 @@ export function ProductForm({
 
           <ProductImageUploader
             productName={name}
+            category={category}
             onUploaded={({ imagePath: nextPath, imageAvifPath: nextAvif }) => {
               if (nextPath) setImagePath(nextPath);
               if (nextAvif) setImageAvifPath(nextAvif);

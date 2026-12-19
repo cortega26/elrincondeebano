@@ -2,11 +2,21 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 
 // Allowlisted media jobs (plan 063 step 3): fixed arguments only, never
 // browser-controlled flags. Diagnostics are captured and sanitized; the
 // canonical assets are never touched until apply.
+
+// Plan 315: una sola fuente de verdad para el encode de uploads. El lado
+// máximo es ≥ 2× el ancho mayor del build (PRODUCT_IMAGE_WIDTHS = 640).
+// La calidad AVIF diverge a propósito de tools/sync-avif-assets.js (q50) hasta
+// que el plan 308 decida; cambiarla es editar esta constante.
+export const MEDIA_MAX_SIDE = 1280;
+export const MEDIA_WEBP_QUALITY = 80;
+export const MEDIA_AVIF_QUALITY = 60;
+export const MEDIA_AVIF_EFFORT = 4;
+export const MEDIA_VARIANT_WIDTH = 480;
 
 export type MediaJobInput = {
   repoRoot: string;
@@ -26,6 +36,18 @@ export interface MediaJobResult {
   // staged files. Default is 'staged'.
   output_kind?: 'staged' | 'canonical';
   error?: string;
+}
+
+// Plan 315: `.rotate()` sin argumentos aplica la orientación EXIF y la
+// descarta; sharp no conserva metadatos por defecto. `fit: 'inside'` limita el
+// lado mayor sin deformar y `withoutEnlargement` nunca agranda una foto chica.
+function normalize(sourcePath: string): Sharp {
+  return sharp(sourcePath).rotate().resize({
+    width: MEDIA_MAX_SIDE,
+    height: MEDIA_MAX_SIDE,
+    fit: 'inside',
+    withoutEnlargement: true,
+  });
 }
 
 async function hashFile(path: string): Promise<string> {
@@ -52,14 +74,14 @@ export async function runAvifJob(input: MediaJobInput): Promise<MediaJobResult> 
   if (input.isCancelled()) return { ok: false, outputs: [], error: 'Cancelled' };
 
   try {
-    const buffer = await sharp(input.sourcePath).avif({ quality: 60 }).toBuffer();
+    const buffer = await normalize(input.sourcePath)
+      .avif({ quality: MEDIA_AVIF_QUALITY, effort: MEDIA_AVIF_EFFORT })
+      .toBuffer();
     if (input.isCancelled()) return { ok: false, outputs: [], error: 'Cancelled' };
     input.onProgress(80);
 
     const output = await writeOutput(input, 'avif.avif', buffer);
-    const expected = input.targetRelativePath.replace(/\.(png|jpe?g|webp)$/i, '.avif');
     input.onProgress(95);
-    void expected;
     return { ok: true, outputs: [output] };
   } catch (err) {
     return { ok: false, outputs: [], error: `AVIF conversion failed: ${(err as Error).message}` };
@@ -74,8 +96,9 @@ export async function runVariantJob(input: MediaJobInput): Promise<MediaJobResul
   if (input.isCancelled()) return { ok: false, outputs: [], error: 'Cancelled' };
 
   try {
-    const buffer = await sharp(input.sourcePath)
-      .resize({ width: 480, withoutEnlargement: true })
+    const buffer = await normalize(input.sourcePath)
+      .resize({ width: MEDIA_VARIANT_WIDTH, withoutEnlargement: true })
+      .webp({ quality: MEDIA_WEBP_QUALITY })
       .toBuffer();
     if (input.isCancelled()) return { ok: false, outputs: [], error: 'Cancelled' };
     input.onProgress(80);

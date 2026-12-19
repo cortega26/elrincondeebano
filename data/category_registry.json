@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "source": "categories.json",
   "version": "20260213-145517",
-  "last_updated": "2026-12-19T19:49:40.095Z",
-  "rev": 8,
+  "last_updated": "2026-12-19T20:23:15.605Z",
+  "rev": 9,
   "nav_groups": [
     {
       "id": "alimentos",
@@ -148,6 +148,19 @@
     },
     {
       "id": "snacksdulces",
+      "key": "SnacksDulces",
+      "slug": "snacksdulces",
+      "display_name": {
+        "default": "Snacks Dulces"
+      },
+      "nav_group": "snacks",
+      "active": true,
+      "sort_order": 20,
+      "description": "Explora nuestra selección de Snacks Dulces en El Rincón de Ébano.",
+      "subcategories": []
+    },
+    {
+      "id": "frutossecos",
       "key": "FrutosSecos",
       "slug": "frutossecos",
       "display_name": {
@@ -155,8 +168,8 @@
       },
       "nav_group": "snacks",
       "active": true,
-      "sort_order": 20,
-      "description": "Explora nuestra selección de Snacks Dulces en El Rincón de Ébano.",
+      "sort_order": 25,
+      "description": "Explora nuestra selección de frutos secos en El Rincón de Ébano.",
       "subcategories": []
     },
     {
