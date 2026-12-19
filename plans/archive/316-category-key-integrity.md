@@ -10,6 +10,7 @@
 
 ## Status
 
+- **State**: DONE — 2026-12-19 (`b42f1f2d`)
 - **Priority**: P1 (un deploy roto no se ve hasta que el sitio no se actualiza)
 - **Effort**: S
 - **Risk**: LOW — solo agrega rechazos y una validación previa; no cambia datos.

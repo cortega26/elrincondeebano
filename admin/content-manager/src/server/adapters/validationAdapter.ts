@@ -141,6 +141,13 @@ export class ValidationAdapter {
       }
       results.push(await this.runTool(repoRoot, 'npm', ['run', 'categories:sync']));
       results.push(await this.runTool(repoRoot, 'npm', ['run', 'images:avif']));
+      // Los variantes responsive (assets/images/variants/w*) son derivados que
+      // el build de CI regenera. Si la publicación no los genera y commitea,
+      // "Verify catalog build artifacts" falla por deriva tras cada foto nueva.
+      // Mismo orden que el preflight: gap-fill va después de images:avif.
+      results.push(
+        await this.runTool(repoRoot, 'npm', ['run', 'images:gap-fill'], 'images:gap-fill')
+      );
     }
 
     return results;

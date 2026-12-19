@@ -11,6 +11,7 @@
 
 ## Status
 
+- **State**: DONE — 2026-12-19 (`b42f1f2d`; cierre de CI en `643be569` y el commit de variantes de publicación)
 - **Priority**: P2
 - **Effort**: S
 - **Risk**: LOW — cambia solo los jobs de media del admin y una línea del
@@ -190,12 +191,12 @@ la clave cruda como carpeta y no coincide con la convención real: ver plan 316.
 
 ## Done criteria
 
-- [ ] Variante de JPG/PNG sale en WebP real (`format === 'webp'`), no JPEG
-- [ ] AVIF con lado mayor ≤ 1280 px y orientación EXIF aplicada
-- [ ] Calidades/esfuerzo/tamaño máximo en constantes únicas exportadas
-- [ ] `canonicalTargetFor` y `ProductImageUploader` coinciden (`-480.webp`)
-- [ ] 6 tests nuevos verdes; `lint` + `typecheck` + `test` + `guardrails:assets` verdes
-- [ ] Fila 315 en `plans/README.md`
+- [x] Variante de JPG/PNG sale en WebP real (`format === 'webp'`), no JPEG
+- [x] AVIF con lado mayor ≤ 1280 px y orientación EXIF aplicada
+- [x] Calidades/esfuerzo/tamaño máximo en constantes únicas exportadas
+- [x] `canonicalTargetFor` y `ProductImageUploader` coinciden (`-480.webp`)
+- [x] 6 tests nuevos verdes; `lint` + `typecheck` + `test` + `guardrails:assets` verdes
+- [x] Fila 315 en `plans/README.md`
 
 ## STOP conditions
 
@@ -214,3 +215,8 @@ la clave cruda como carpeta y no coincide con la convención real: ver plan 316.
   storefront — el build ya emite WebP+AVIF por ancho; reabrir solo si se
   mide que falta cobertura de formato en navegadores objetivo.
 - **Deferred:** vista previa de pesos (antes/después) en la UI de subida.
+- La publicación del admin (`ValidationAdapter.runAllValidations`) ejecuta
+  `images:gap-fill` tras `images:avif`, igual que el preflight. Sin ese paso,
+  cada foto nueva dejaba `assets/images/variants/w*` sin commitear y el job
+  «Verify catalog build artifacts» fallaba por deriva (visto con
+  `doritos-480.webp` en `22ba1ff1`).

@@ -365,3 +365,25 @@ test('runAllValidations omite el paso si el repo no trae el validador (plan 316)
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('runAllValidations genera los variantes derivados tras images:avif (evita deriva del build)', async () => {
+  const dir = createTempDir();
+  try {
+    writeValidData(dir);
+    const ok = 'node -e "process.exit(0)"';
+    writeFileSync(
+      resolve(dir, 'package.json'),
+      JSON.stringify({
+        name: 'tmp',
+        scripts: { 'categories:sync': ok, 'images:avif': ok, 'images:gap-fill': ok },
+      })
+    );
+    const results = await new ValidationAdapter().runAllValidations(dir);
+    const gap = results.find((r) => r.step === 'images:gap-fill');
+    expect(gap?.status).toBe('pass');
+    const order = results.map((r) => r.step);
+    expect(order.indexOf('images:gap-fill')).toBe(order.length - 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
