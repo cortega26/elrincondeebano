@@ -1,6 +1,6 @@
 {
   "version": "20260213-145517",
-  "last_updated": "2026-12-05T17:54:00.000Z",
+  "last_updated": "2026-12-19T19:49:40.095Z",
   "nav_groups": [
     {
       "id": "alimentos",
@@ -43,13 +43,6 @@
       "order": 60,
       "description": "",
       "enabled": true
-    },
-    {
-      "id": "test",
-      "label": "Al Mayor",
-      "order": 90,
-      "description": "",
-      "enabled": false
     }
   ],
   "categories": [
@@ -132,9 +125,9 @@
     },
     {
       "id": "snacksdulces",
-      "title": "Snacks Dulces",
-      "product_key": "SnacksDulces",
-      "slug": "snacksdulces",
+      "title": "Frutos Secos",
+      "product_key": "FrutosSecos",
+      "slug": "frutossecos",
       "description": "Explora nuestra selección de Snacks Dulces en El Rincón de Ébano.",
       "group_id": "snacks",
       "order": 20,

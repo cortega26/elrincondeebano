@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "source": "categories.json",
   "version": "20260213-145517",
-  "last_updated": "2026-12-05T17:54:00.000Z",
-  "rev": 6,
+  "last_updated": "2026-12-19T19:49:40.095Z",
+  "rev": 8,
   "nav_groups": [
     {
       "id": "alimentos",
@@ -52,14 +52,6 @@
       },
       "active": true,
       "sort_order": 60
-    },
-    {
-      "id": "test",
-      "display_name": {
-        "default": "Al Mayor"
-      },
-      "active": false,
-      "sort_order": 90
     }
   ],
   "categories": [
@@ -156,10 +148,10 @@
     },
     {
       "id": "snacksdulces",
-      "key": "SnacksDulces",
-      "slug": "snacksdulces",
+      "key": "FrutosSecos",
+      "slug": "frutossecos",
       "display_name": {
-        "default": "Snacks Dulces"
+        "default": "Frutos Secos"
       },
       "nav_group": "snacks",
       "active": true,

@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-13T22:47:22.000Z",
-  "rev": 115,
+  "last_updated": "2026-12-19T20:05:35.580Z",
+  "rev": 117,
   "schema_version": 1,
   "products": [
     {
@@ -6891,6 +6891,52 @@
         }
       },
       "id": "0e8e836d-8cc0-4564-ab74-c3b5da02dbc9"
+    },
+    {
+      "name": "Pistacho salado",
+      "description": "Formato de 150g en bolsa Kraft con ventana",
+      "price": 5000,
+      "discount": 0,
+      "stock": true,
+      "category": "FrutosSecos",
+      "image_path": "assets/images/web/pistacho-480.jpg",
+      "image_avif_path": "assets/images/web/pistacho.avif",
+      "order": 207,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-19T20:04:30.929Z",
+          "by": "admin",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "01a28fe7-ec51-7461-968a-f7fca48d1a2b"
+    },
+    {
+      "name": "Almendras",
+      "description": "Formato de 150g en bolsa Kraft con ventana",
+      "price": 3000,
+      "discount": 0,
+      "stock": true,
+      "category": "FrutosSecos",
+      "image_path": "assets/images/web/almendras-480.webp",
+      "image_avif_path": "assets/images/web/almendras.avif",
+      "order": 208,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-19T20:05:35.580Z",
+          "by": "admin",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "01a28fe8-e8dc-7069-9cc2-011f85680cab"
     }
   ]
 }
