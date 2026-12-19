@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-19T20:19:49.693Z",
-  "rev": 118,
+  "last_updated": "2026-12-19T20:49:03.194Z",
+  "rev": 121,
   "schema_version": 1,
   "products": [
     {
@@ -39,13 +39,13 @@
       "description": "Empaque de 1Kg",
       "price": 1800,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "Despensa",
       "image_path": "assets/images/despensa/Harina Mont Blanc 1Kg.webp",
       "image_avif_path": "assets/images/despensa/Harina Mont Blanc 1Kg.avif",
       "order": 1,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "name": {
           "ts": "2025-10-17T18:27:19.701Z",
@@ -69,10 +69,10 @@
           "changeset_id": null
         },
         "stock": {
-          "ts": "2026-12-05T23:26:36.916Z",
+          "ts": "2026-12-19T20:49:03.194Z",
           "by": "admin",
-          "rev": 3,
-          "base_rev": 2,
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -4194,13 +4194,13 @@
       "description": "Tarro de 134g",
       "price": 2600,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "SnacksSalados",
       "image_path": "assets/images/snacks_salados/Lays - Papas Crema y Cebolla 134g.webp",
       "image_avif_path": "assets/images/snacks_salados/Lays - Papas Crema y Cebolla 134g.avif",
       "order": 128,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "price": {
           "ts": "2026-03-20T17:20:32.996339Z",
@@ -4214,6 +4214,13 @@
           "by": "git",
           "rev": 2,
           "base_rev": 1,
+          "changeset_id": null
+        },
+        "stock": {
+          "ts": "2026-12-19T20:44:41.555Z",
+          "by": "admin",
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -6951,6 +6958,29 @@
         }
       },
       "id": "01a28fe8-e8dc-7069-9cc2-011f85680cab"
+    },
+    {
+      "name": "Doritos",
+      "description": "Bolsa de 125g",
+      "price": 2000,
+      "discount": 0,
+      "stock": true,
+      "category": "SnacksSalados",
+      "image_path": "assets/images/snacks_salados/doritos-480.webp",
+      "image_avif_path": "assets/images/snacks_salados/doritos.avif",
+      "order": 209,
+      "is_archived": false,
+      "rev": 1,
+      "field_last_modified": {
+        "name": {
+          "ts": "2026-12-19T20:48:59.222Z",
+          "by": "admin",
+          "rev": 1,
+          "base_rev": 0,
+          "changeset_id": null
+        }
+      },
+      "id": "01a29010-a356-79a4-8b55-b0e8b1c6fb61"
     }
   ]
 }
