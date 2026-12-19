@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-19T20:49:03.194Z",
-  "rev": 121,
+  "last_updated": "2026-12-19T23:30:11.731Z",
+  "rev": 124,
   "schema_version": 1,
   "products": [
     {
@@ -6751,11 +6751,11 @@
       "discount": 0,
       "stock": true,
       "category": "Artesanales",
-      "image_path": "",
-      "image_avif_path": "",
+      "image_path": "assets/images/artesanales/mayonesa-casera.webp",
+      "image_avif_path": "assets/images/artesanales/mayonesa-casera.avif",
       "order": 203,
       "is_archived": false,
-      "rev": 1,
+      "rev": 3,
       "field_last_modified": {
         "name": {
           "ts": "2026-12-13T18:49:07.000Z",
@@ -6776,6 +6776,20 @@
           "by": "git",
           "rev": 1,
           "base_rev": 0,
+          "changeset_id": null
+        },
+        "image_path": {
+          "ts": "2026-12-19T23:30:11.704Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
+          "changeset_id": null
+        },
+        "image_avif_path": {
+          "ts": "2026-12-19T23:30:11.704Z",
+          "by": "admin",
+          "rev": 3,
+          "base_rev": 1,
           "changeset_id": null
         }
       },
@@ -6788,11 +6802,11 @@
       "discount": 0,
       "stock": true,
       "category": "Artesanales",
-      "image_path": "",
-      "image_avif_path": "",
+      "image_path": "assets/images/artesanales/nata.webp",
+      "image_avif_path": "assets/images/artesanales/nata.avif",
       "order": 204,
       "is_archived": false,
-      "rev": 1,
+      "rev": 3,
       "field_last_modified": {
         "name": {
           "ts": "2026-12-13T18:49:07.000Z",
@@ -6813,6 +6827,20 @@
           "by": "git",
           "rev": 1,
           "base_rev": 0,
+          "changeset_id": null
+        },
+        "image_path": {
+          "ts": "2026-12-19T23:30:11.717Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
+          "changeset_id": null
+        },
+        "image_avif_path": {
+          "ts": "2026-12-19T23:30:11.717Z",
+          "by": "admin",
+          "rev": 3,
+          "base_rev": 1,
           "changeset_id": null
         }
       },
@@ -6825,11 +6853,11 @@
       "discount": 0,
       "stock": true,
       "category": "Artesanales",
-      "image_path": "",
-      "image_avif_path": "",
+      "image_path": "assets/images/artesanales/crema-dip-queso-crema.webp",
+      "image_avif_path": "assets/images/artesanales/crema-dip-queso-crema.avif",
       "order": 205,
       "is_archived": false,
-      "rev": 1,
+      "rev": 3,
       "field_last_modified": {
         "name": {
           "ts": "2026-12-13T18:49:07.000Z",
@@ -6850,6 +6878,20 @@
           "by": "git",
           "rev": 1,
           "base_rev": 0,
+          "changeset_id": null
+        },
+        "image_path": {
+          "ts": "2026-12-19T23:30:11.731Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
+          "changeset_id": null
+        },
+        "image_avif_path": {
+          "ts": "2026-12-19T23:30:11.731Z",
+          "by": "admin",
+          "rev": 3,
+          "base_rev": 1,
           "changeset_id": null
         }
       },
