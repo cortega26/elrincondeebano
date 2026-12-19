@@ -1,8 +1,15 @@
 name: Admin Tools CI
 
 on:
+  # Se puede lanzar a mano (p. ej. tras arreglar un aviso de `npm audit`).
+  workflow_dispatch:
   push:
     paths:
+      # package-lock.json y este archivo: un arreglo de dependencias o de CI
+      # tiene que ejecutar el «Dependency audit» que lo valida (antes un bump
+      # solo del lock dejaba el último run en rojo sin poder reintentarlo).
+      - 'package-lock.json'
+      - '.github/workflows/admin.yml'
       - 'admin/**'
       - 'tools/category_og/**'
       - 'config/category_og_icon_map.json'
@@ -10,6 +17,8 @@ on:
       - 'assets/images/og/categories/**'
   pull_request:
     paths:
+      - 'package-lock.json'
+      - '.github/workflows/admin.yml'
       - 'admin/**'
       - 'tools/category_og/**'
       - 'config/category_og_icon_map.json'
