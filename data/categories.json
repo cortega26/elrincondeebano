@@ -1,6 +1,6 @@
 {
   "version": "20260213-145517",
-  "last_updated": "2026-12-19T20:23:15.605Z",
+  "last_updated": "2026-12-24T00:22:24.248Z",
   "nav_groups": [
     {
       "id": "alimentos",
@@ -289,17 +289,6 @@
       "subcategories": []
     },
     {
-      "id": "rones",
-      "title": "Rones",
-      "product_key": "Rones",
-      "slug": "rones",
-      "description": "Explora nuestra selección de rones en El Rincón de Ébano.",
-      "group_id": "alcohol",
-      "order": 90,
-      "enabled": true,
-      "subcategories": []
-    },
-    {
       "id": "papeleria",
       "title": "Papelería y Oficina",
       "product_key": "Papeleria",
@@ -307,6 +296,17 @@
       "description": "Papel y suministros de oficina para uso diario.",
       "group_id": "varios",
       "order": 40,
+      "enabled": true,
+      "subcategories": []
+    },
+    {
+      "id": "rones",
+      "title": "Rones y Whiskies",
+      "product_key": "Rones",
+      "slug": "rones",
+      "description": "Explora nuestra selección de rones en El Rincón de Ébano.",
+      "group_id": "alcohol",
+      "order": 90,
       "enabled": true,
       "subcategories": []
     }
