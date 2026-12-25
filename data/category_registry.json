@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "source": "categories.json",
   "version": "20260213-145517",
-  "last_updated": "2026-12-24T00:22:24.248Z",
-  "rev": 12,
+  "last_updated": "2026-12-25T03:25:01.301Z",
+  "rev": 13,
   "nav_groups": [
     {
       "id": "alimentos",
@@ -364,7 +364,7 @@
       "nav_group": "alcohol",
       "active": true,
       "sort_order": 90,
-      "description": "Explora nuestra selección de rones en El Rincón de Ébano.",
+      "description": "Explora nuestra selección de rones y whiskys en El Rincón de Ébano.",
       "subcategories": []
     }
   ]
