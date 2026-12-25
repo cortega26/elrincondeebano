@@ -189,6 +189,11 @@ h1 {
   order: 7;
 }
 
+/* Plan 313: la banda de Al Mayor cierra la home, después de ofertas. */
+.home-layout__al-mayor {
+  order: 8;
+}
+
 .home-entry,
 .home-section {
   margin-bottom: 1rem;

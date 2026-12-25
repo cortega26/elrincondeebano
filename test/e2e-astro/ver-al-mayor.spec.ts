@@ -37,14 +37,22 @@ test.describe('Al Mayor (plan 313)', () => {
     // Sin carrito en esta página: el encargo es contra pedido por WhatsApp.
     await expect(page.locator('.add-to-cart-btn')).toHaveCount(0);
 
-    const firstHref = await cards.first().getAttribute('href');
-    expect(firstHref).toMatch(/^https:\/\/wa\.me\//);
-    const decoded = decodeURIComponent(firstHref ?? '');
-    expect(decoded).toContain('Al Mayor');
-    expect(decoded).toContain('Cantidad');
-    expect(decoded).toContain('50% por adelantado');
-    expect(decoded).toContain('50% al despacho');
-    expect(decoded).toContain('24 horas de anticipación');
+    const links = await cards.evaluateAll((elements) =>
+      elements.map((element) => ({
+        href: element.getAttribute('href') ?? '',
+        name: element.closest('article')?.querySelector('.card-title')?.textContent?.trim() ?? '',
+      }))
+    );
+    for (const link of links) {
+      expect(link.href).toMatch(/^https:\/\/wa\.me\//);
+      const decoded = decodeURIComponent(link.href);
+      expect(decoded).toContain('Al Mayor');
+      expect(decoded).toContain(link.name);
+      expect(decoded).toContain('Cantidad');
+      expect(decoded).toContain('50% por adelantado');
+      expect(decoded).toContain('50% al despacho');
+      expect(decoded).toContain('24 horas de anticipación');
+    }
 
     await expect(cards.first()).toHaveAttribute('target', '_blank');
   });
@@ -62,12 +70,21 @@ test.describe('Al Mayor (plan 313)', () => {
     expect(gatoradeIndex).toBe(-1);
   });
 
-  test('home Al Mayor band navigates to /al-mayor/', async ({ page }) => {
+  test('home Al Mayor band appears after featured deals and navigates to /al-mayor/', async ({
+    page,
+  }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
     await waitForReady(page);
 
     const band = page.locator('#home-section-al-mayor');
     await expect(band).toBeVisible();
+    const deals = page.locator('#home-section-ofertas');
+    if ((await deals.count()) > 0) {
+      const dealsBox = await deals.boundingBox();
+      const bandBox = await band.boundingBox();
+      if (!dealsBox || !bandBox) throw new Error('Expected deals and band bounding boxes');
+      expect(bandBox.y).toBeGreaterThan(dealsBox.y + dealsBox.height);
+    }
     await band.locator('a[href="/al-mayor/"]').click();
     await expect(page).toHaveURL(/\/al-mayor\/$/);
     await waitForReady(page);
