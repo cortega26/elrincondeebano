@@ -30,6 +30,7 @@
 - **Depends on**: none (cómodo tras 312/313)
 - **Category**: storefront/navigation
 - **Planned at**: commit `a347be6d`, 2026-12-13
+- **Estado**: DONE — 2026-12-25 (`1c332395`, `231e6b1d`, `f2d39109`)
 
 ## Why this matters
 
@@ -156,10 +157,26 @@ anotados: lint root sobre `vendor/`).
 
 ## Done criteria
 
-- [ ] `/alcoholes/` noindex con 5 cards (Rones «Pronto») y nota 18+.
-- [ ] Páginas de alcohol con subnavegación y breadcrumb con Alcoholes; resto de categorías sin cambios visuales.
-- [ ] Home, buscador y footer sin alcohol (verificado en dist y e2e).
-- [ ] Fila 314 en README de planes; plan archivado al DONE.
+- [x] `/alcoholes/` noindex con 5 cards (Rones «Pronto») y nota 18+.
+- [x] Páginas de alcohol con subnavegación y breadcrumb con Alcoholes; resto de categorías sin cambios visuales.
+- [x] Home, buscador y footer sin alcohol (verificado en dist y e2e).
+- [x] Fila 314 en README de planes; plan archivado al DONE.
+
+## Resultado de ejecución (2026-12-25)
+
+- Implementación ya presente en `1c332395` (hub/subnav/dropdown + categoría Rones) y
+  `231e6b1d` (alcohol solo enlazado desde sus páginas).
+- Ajuste de test: `f2d39109` alinea el E2E al `display_name` real de la categoría
+  (`Rones y Whiskies`) en vez del literal corto `Rones`; el hub la muestra con su nombre
+  real y el estado «Pronto» porque no tiene productos.
+- Verificación: `npm run validate:categories` OK (24 categorías vigentes y 206 productos;
+  Combos ya retirada por el plan 312, Rones presente en grupo alcohol);
+  `npm run build:fast` exit 0; `npx vitest run test/catalog-queries.spec.js` 37/37;
+  `ver-alcoholes.spec.ts` 6/6 (hub noindex 5 cards + nota 18+, chips Cervezas→Vinos→hub,
+  resto sin subnav/dropdown, home y 404 sin alcohol, sitemap sin `/alcoholes/`).
+- Nota: `guardrails:assets` falla en checkout limpio de `4ecceabc` por assets
+  `assets/images/artesanales/*-v2.*` huérfanos (cambio de fotos de catálogo ajeno a este
+  plan); se registra aparte para limpieza antes de publicar `main`.
 
 ## STOP conditions
 
