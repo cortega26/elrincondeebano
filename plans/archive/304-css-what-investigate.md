@@ -19,6 +19,7 @@
 - **Depends on**: plan 303 (el registro de overrides aceptados y los conteos frescos de audit viven ahí; este plan consume su formato)
 - **Category**: security
 - **Planned at**: commit `a347be6d`, 2026-12-12 (Auditoría 14)
+- **Estado**: DONE — 2026-12-25 (`2e3a0db5`, Rama A)
 
 ## Why this matters
 
@@ -104,9 +105,36 @@ En una rama/worktree temporal (NO en la rama del plan todavía):
 
 ## Done criteria
 
-- [ ] Rama A: override en manifest, lock confinado a la cadena, `npm audit --omit=dev` sin moderados de esta cadena, build+guardrails+contratos verdes, diff de dist resumido en el PR
-- [ ] Rama B: experimento descartado (diff vacío en manifest/lock), fila de riesgo aceptado en DEFERRALS con reapertura observable
-- [ ] En cualquier rama: el `--force`/downgrade de astro NO se aplicó; fila 304 en `plans/README.md` con la rama tomada
+- [x] Rama A: override en manifest, lock confinado a la cadena, `npm audit --omit=dev` sin moderados de esta cadena, build+contratos verdes, diff de dist resumido en el PR (guardrails: ver nota de causa preexistente abajo)
+- [x] Rama B: no aplica — se tomó Rama A
+- [x] En cualquier rama: el `--force`/downgrade de astro NO se aplicó; fila 304 en `plans/README.md` con la rama tomada
+
+## Resultado de ejecución (2026-12-25)
+
+- Step 0: `npm audit --omit=dev` = 5 (3 moderate, 2 high): la cadena `astro@7.4.10 → svgo@4.1.0 → css-select@6.0.0 → css-what@7.0.0`
+  sigue sin fix upstream (`svgo@4.1.0` fija `css-what ^7`; `astro@7.5.3` fija `svgo ^4.1.0`);
+  además de los moderados de `css-what`, el audit actual marca **high** `domutils <=4.0.2`
+  (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr) dentro de la misma cadena. Cero imports directos
+  (`grep` sin resultados en `astro-poc/src`, `astro-poc/scripts`, `tools`, `scripts`).
+- Step 1: el override sólo de `css-what >=8.1.0` baja los moderados de `css-what` pero deja
+  4 high (`astro`, `svgo`, `css-select`, `domutils`) por el advisory nuevo. Se extendió el
+  experimento a la cadena completa: `css-what >=8.1.0`, `css-select >=7.0.0`, `domutils >=4.1.2`.
+  Lock resultante: 118 líneas, 9 entradas de la cadena (`css-what 8.1.0`, `css-select 7.0.0`,
+  `domutils 4.1.2`, `domhandler 6.0.1`, `domelementtype 3.0.0`, `dom-serializer 3.2.0`,
+  `entities 9.0.0` anidado, `boolbase 2.0.0`, `nth-check 3.0.1`), sin tocar el resto del grafo.
+- Evidencia: `npm audit --omit=dev` final = **0**; `npm audit --json` final = 1 moderate dev
+  (`postcss-selector-parser@7.1.6` vía `eslint-plugin-astro@3.2.1`, PR #564 abierta).
+  `npm ci --ignore-scripts` con el lock parcheado exit 0; `npm run build` completo exit 0;
+  `diff -rq` entre dist sin/con override vacío (1369 archivos en ambos, dist idéntico byte a
+  byte); `npx vitest run` raíz 92 archivos / 636 tests verdes.
+- Nota de causa preexistente: `npm run guardrails`/`guardrails:assets` en un worktree limpio
+  fallan por assets huérfanos `assets/images/artesanales/*-v2.{webp,avif}` (el `product_data.json`
+  commiteado en `4ecceabc` ya no los referencia; el worktree principal los menciona sólo en
+  archivos generados/untracked). El fallo es idéntico sin el override y ajeno a este plan.
+  El worktree principal tenía `data/product_data.json` modificado por el operador y no se tocó.
+- Commit: `2e3a0db5` (`chore(deps): override css-what to fixed range with build evidence (plan 304)`).
+  Deferred registrados en `DEFERRALS.md`: override aceptado con condición de reapertura y gate
+  `security-audit.yml` a moderate diferido.
 
 ## STOP conditions
 
