@@ -54,16 +54,13 @@ test('delete-last bundle persists [] in the projection Astro loads', async ({ pa
 
   await page.goto(`${BASE}/bundles`);
   await dismissCredentialPrompt(page);
-  // Plan 126: the destructive confirm is part of the contract.
-  let captured: { type: string; message: string } | null = null;
-  page.once('dialog', (dialog) => {
-    captured = { type: dialog.type(), message: dialog.message() };
-    void dialog.accept();
-  });
+  // Plan 317: deleting a combo goes through the accessible confirmation modal.
   await page.getByRole('button', { name: 'Eliminar combo 1' }).click();
-  expect(captured, 'expected a confirm dialog to fire').not.toBeNull();
-  expect(captured!.type).toBe('confirm');
-  expect(captured!.message).toMatch(/Eliminar/);
+  const deleteDialog = page.getByRole('dialog', { name: 'Eliminar combo' });
+  await expect(deleteDialog).toBeVisible();
+  await expect(deleteDialog).toContainText('Temporal');
+  await deleteDialog.getByRole('button', { name: 'Eliminar combo' }).click();
+  await expect(page.getByRole('dialog', { name: 'Eliminar combo' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Guardar combos' }).click();
   await expect(page.getByRole('status')).toContainText('guardados');
 

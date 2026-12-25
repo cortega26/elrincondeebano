@@ -22,10 +22,10 @@ test.describe('Alcoholes hub (plan 314)', () => {
 
     const cards = page.locator('.alcohol-card__title-link');
     await expect(cards).toHaveCount(5);
-    for (const label of ['Cervezas', 'Vinos', 'Espumantes', 'Piscos', 'Rones']) {
+    for (const label of ['Cervezas', 'Vinos', 'Espumantes', 'Piscos', 'Rones y Whiskies']) {
       await expect(page.getByRole('heading', { name: label, exact: true })).toBeVisible();
     }
-    // Rones todavía no tiene productos: la card lo dice en vez de mentir.
+    // Rones y Whiskies todavía no tiene productos: la card lo dice en vez de mentir.
     await expect(page.locator('.card-text', { hasText: 'Pronto' }).first()).toBeVisible();
 
     const sitemap = await page.request.get('/sitemap-0.xml');
