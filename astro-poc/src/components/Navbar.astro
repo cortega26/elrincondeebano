@@ -239,6 +239,12 @@ const { navGroups } = Astro.props;
     <p class="order-confirm__hint">
       Al confirmar se abrirá WhatsApp con el resumen listo. Solo presiona enviar.
     </p>
+    <p
+      id="order-confirm-error"
+      class="text-danger small mt-2"
+      role="alert"
+      aria-live="assertive"
+    ></p>
     <div class="order-confirm__actions">
       <button
         type="button"

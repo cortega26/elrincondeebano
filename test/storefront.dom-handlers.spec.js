@@ -720,6 +720,22 @@ describe('storefront DOM handlers — pinned wiring rules (plan 265)', () => {
       );
     });
 
+    it('#order-confirm-send restores the pending order when the handoff is blocked', () => {
+      document.body.innerHTML = '<button id="order-confirm-send">Enviar pedido</button>';
+      const restorePendingOrder = vi.fn();
+      const { handlers } = createHarness({
+        executeSendOrder: vi.fn(() => false),
+        orderSubmitController: {
+          takePendingOrder: vi.fn(() => PENDING_ORDER),
+          restorePendingOrder,
+        },
+      });
+
+      clickHandler(handlers.onDocumentClick, '#order-confirm-send');
+
+      expect(restorePendingOrder).toHaveBeenCalledWith(PENDING_ORDER);
+    });
+
     it('#order-mark-sent click marks the order as sent', () => {
       document.body.innerHTML = '<button id="order-mark-sent">Ya lo pedí</button>';
       const { handlers, deps } = createHarness();

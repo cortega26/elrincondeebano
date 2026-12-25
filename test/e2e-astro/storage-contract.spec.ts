@@ -75,7 +75,7 @@ test('repeat-order flow keeps canonical last-order state usable after reload', a
     window.open = ((url: string) => {
       (window as any).__openCallCount = ((window as any).__openCallCount || 0) + 1;
       (window as any).__lastOpenUrl = String(url);
-      return null;
+      return { opener: {} } as unknown as Window;
     }) as typeof window.open;
   });
 
@@ -183,7 +183,7 @@ test('repeat-order write failure keeps cart, badge and storage unchanged', async
   expect(productId).toBeTruthy();
 
   await page.evaluate(() => {
-    window.open = () => null;
+    window.open = (() => ({ opener: {} })) as unknown as typeof window.open;
   });
   await completeOrderFlow(page, productId!);
   await page.reload({ waitUntil: 'networkidle' });
@@ -260,7 +260,7 @@ test('mark-sent write failure keeps cart, badge and sent marker unchanged', asyn
   expect(productId).toBeTruthy();
 
   await page.evaluate(() => {
-    window.open = () => null;
+    window.open = (() => ({ opener: {} })) as unknown as typeof window.open;
   });
   await completeOrderFlow(page, productId!);
 
@@ -738,7 +738,7 @@ test('checkout from a page without product cards prices stale lines from the cat
     window.open = ((url: string) => {
       (window as any).__openCallCount = ((window as any).__openCallCount || 0) + 1;
       (window as any).__lastOpenUrl = String(url);
-      return null;
+      return { opener: {} } as unknown as Window;
     }) as typeof window.open;
   });
 

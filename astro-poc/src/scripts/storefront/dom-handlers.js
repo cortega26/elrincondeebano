@@ -265,7 +265,12 @@ export function createDomHandlers({
     if (confirmSendBtn) {
       event.preventDefault();
       const pending = orderSubmitController.takePendingOrder();
-      executeSendOrder(pending);
+      const sent = executeSendOrder(pending);
+      // Plan 299: a blocked popup keeps the confirmation open; restore the
+      // pending order so the operator can retry without rebuilding it.
+      if (sent === false && pending) {
+        orderSubmitController.restorePendingOrder?.(pending);
+      }
       return;
     }
 

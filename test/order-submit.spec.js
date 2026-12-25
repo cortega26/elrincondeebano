@@ -1,6 +1,11 @@
+/* eslint-disable max-lines-per-function -- order-submit golden + plan 299 handoff suite */
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOrderSubmitController } from '../astro-poc/src/scripts/storefront/order-submit.js';
+import {
+  createOrderSubmitController,
+  executeOrderSendFlow,
+} from '../astro-poc/src/scripts/storefront/order-submit.js';
+import { createPersonalizationEngine } from '../astro-poc/src/scripts/storefront/personalization.js';
 import { formatCurrency } from '../astro-poc/src/lib/formatting.ts';
 import { getCartState } from '../astro-poc/src/scripts/storefront/storefront-state.ts';
 
@@ -32,14 +37,22 @@ function makeController(overrides = {}) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   document.body.innerHTML = `
     <div id="payment-error"></div>
     <div id="order-confirm-summary"></div>
     <input type="radio" name="paymentMethod" value="Efectivo" />
+    <dialog id="order-confirm-dialog" aria-hidden="false">
+      <div class="order-confirm__surface">
+        <p id="order-confirm-error" class="text-danger small mt-2" role="alert" aria-live="assertive"></p>
+        <div class="order-confirm__actions"></div>
+      </div>
+    </dialog>
   `;
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.body.innerHTML = '';
 });
@@ -324,5 +337,145 @@ describe('order-submit WhatsApp golden message (plan 293)', () => {
         '📝 *Nota:* Depto 302',
       ].join('\n')
     );
+  });
+});
+describe('executeOrderSendFlow — order truthfulness (plan 299)', () => {
+  function makeErrorElement() {
+    return document.getElementById('order-confirm-error');
+  }
+
+  function makeStorageEngine() {
+    const read = (key, fallback) => {
+      const raw = localStorage.getItem(key);
+      if (raw === null) return fallback;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return fallback;
+      }
+    };
+    const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+    return createPersonalizationEngine({
+      loadLastOrder: () => read('astro-poc-last-order', null),
+      saveLastOrder: (value) => save('astro-poc-last-order', value),
+      loadRecentOrders: () => read('astro-poc-recent-orders', []),
+      saveRecentOrders: (value) => save('astro-poc-recent-orders', value),
+      loadProductSignals: () => read('astro-poc-product-signals', {}),
+      saveProductSignals: (value) => save('astro-poc-product-signals', value),
+      parseNumber: (value, fallback) => {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : fallback;
+      },
+      getVisibleProductIds: () => ['p1'],
+      resolveProductById: () => ({ id: 'p1', name: 'Aceite', category: 'x', price: 1000 }),
+      maxPersonalizedItems: 4,
+    });
+  }
+
+  const PENDING = {
+    message: 'Pedido de prueba',
+    cart: [{ id: 'p1', name: 'Aceite', category: 'x', price: 1000, discount: 0, quantity: 2 }],
+    selectedPayment: 'Efectivo',
+    profile: { deliveryNote: '' },
+    substitutionPreference: 'similar',
+  };
+
+  it('blocked popup: no recordOrder/persistencia/cierre/toast, error inline visible', () => {
+    const engine = makeStorageEngine();
+    localStorage.setItem(
+      'astro-poc-product-signals',
+      JSON.stringify({ p1: { addedCount: 2, orderedCount: 0 } })
+    );
+    const recordOrder = vi.fn((...args) => engine.recordOrder(...args));
+    const afterOrderRecorded = vi.fn();
+    const trackAnalytics = vi.fn();
+    const closeDialog = vi.fn();
+    const showToast = vi.fn();
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => null)
+    );
+
+    const result = executeOrderSendFlow(PENDING, {
+      whatsappNumber: '56900000000',
+      recordOrder,
+      afterOrderRecorded,
+      trackAnalytics,
+      closeDialog,
+      showToast,
+    });
+
+    expect(result).toBe(false);
+    expect(recordOrder).not.toHaveBeenCalled();
+    expect(afterOrderRecorded).not.toHaveBeenCalled();
+    expect(trackAnalytics).not.toHaveBeenCalled();
+    expect(closeDialog).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
+    expect(localStorage.getItem('astro-poc-last-order')).toBeNull();
+    const signals = JSON.parse(localStorage.getItem('astro-poc-product-signals'));
+    expect(signals.p1.orderedCount).toBe(0);
+    const errorEl = makeErrorElement();
+    expect(errorEl.textContent).toMatch(/No se pudo abrir WhatsApp/);
+    expect(errorEl.getAttribute('role')).toBe('alert');
+  });
+
+  it('open success: records order, closes dialog, shows toast and severs opener', () => {
+    const engine = makeStorageEngine();
+    const recordOrder = vi.fn((...args) => engine.recordOrder(...args));
+    const afterOrderRecorded = vi.fn();
+    const trackAnalytics = vi.fn();
+    const closeDialog = vi.fn();
+    const showToast = vi.fn();
+    const handle = { opener: {} };
+    const openSpy = vi.fn(() => handle);
+    vi.stubGlobal('open', openSpy);
+
+    const result = executeOrderSendFlow(
+      { ...PENDING, message: 'Total $2.000' },
+      {
+        whatsappNumber: '56900000000',
+        recordOrder,
+        afterOrderRecorded,
+        trackAnalytics,
+        closeDialog,
+        showToast,
+      }
+    );
+
+    expect(result).toBe(true);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy.mock.calls[0][0]).toContain('https://wa.me/56900000000?text=');
+    expect(handle.opener).toBeNull();
+    expect(recordOrder).toHaveBeenCalledWith(PENDING.cart, PENDING.profile, 'Efectivo', 'similar');
+    expect(afterOrderRecorded).toHaveBeenCalledTimes(1);
+    expect(trackAnalytics).toHaveBeenCalledWith(PENDING.cart, 'Efectivo');
+    expect(closeDialog).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(makeErrorElement().textContent).toBe('');
+    const lastOrder = JSON.parse(localStorage.getItem('astro-poc-last-order'));
+    expect(lastOrder.items[0].id).toBe('p1');
+    const signals = JSON.parse(localStorage.getItem('astro-poc-product-signals'));
+    expect(signals.p1.orderedCount).toBe(1);
+  });
+
+  it('null pending is a no-op and never opens WhatsApp', () => {
+    const openSpy = vi.fn();
+    vi.stubGlobal('open', openSpy);
+    const result = executeOrderSendFlow(null, { whatsappNumber: '569' });
+    expect(result).toBe(false);
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('order-submit pending order restore (plan 299)', () => {
+  it('restorePendingOrder makes a blocked send retryable', () => {
+    const controller = makeController();
+    const cart = [{ id: 'p1', name: 'Pan', price: 1000, quantity: 1 }];
+    controller.submitCartOrder(cart);
+    const pending = controller.takePendingOrder();
+    expect(pending).not.toBeNull();
+    expect(controller.takePendingOrder()).toBeNull();
+    controller.restorePendingOrder(pending);
+    expect(controller.takePendingOrder()).toEqual(pending);
   });
 });

@@ -204,10 +204,101 @@ export function createOrderSubmitController({
     return pending;
   }
 
+  function restorePendingOrder(pending) {
+    if (pending) {
+      pendingOrderData = pending;
+    }
+  }
+
   return {
     submitCartOrder,
     buildOrderConfirmSummary,
     buildWhatsAppMessageText,
     takePendingOrder,
+    restorePendingOrder,
   };
+}
+
+const ORDER_HANDOFF_ERROR =
+  'No se pudo abrir WhatsApp. Permite las ventanas emergentes para este sitio y vuelve a intentarlo.';
+
+function ensureOrderConfirmErrorElement() {
+  const existing = document.getElementById('order-confirm-error');
+  if (existing) {
+    return existing;
+  }
+  const surface = document.querySelector('#order-confirm-dialog .order-confirm__surface');
+  if (!surface) {
+    return null;
+  }
+  const errorElement = document.createElement('p');
+  errorElement.id = 'order-confirm-error';
+  errorElement.className = 'text-danger small mt-2';
+  errorElement.setAttribute('role', 'alert');
+  errorElement.setAttribute('aria-live', 'assertive');
+  const actions = surface.querySelector('.order-confirm__actions');
+  if (actions && actions.parentNode === surface) {
+    surface.insertBefore(errorElement, actions);
+  } else {
+    surface.appendChild(errorElement);
+  }
+  return errorElement;
+}
+
+// Plan 299: the order is recorded, analytics fired, dialog closed and success
+// toast shown ONLY after `window.open` returns a handle (handoff confirmed).
+// The call stays synchronous inside the click handler so popup blockers keep
+// honoring the user gesture. A blocked popup leaves the dialog open with an
+// inline error so the pending order can be retried.
+export function executeOrderSendFlow(
+  pending,
+  {
+    recordOrder,
+    afterOrderRecorded,
+    trackAnalytics,
+    closeDialog,
+    showToast,
+    whatsappNumber = '',
+  } = {}
+) {
+  if (!pending) {
+    return false;
+  }
+  const errorElement = ensureOrderConfirmErrorElement();
+  if (errorElement) {
+    errorElement.textContent = '';
+  }
+
+  const { message, cart, selectedPayment, profile, substitutionPreference } = pending;
+  const encodedMessage = encodeURIComponent(message);
+  let waWindow;
+  try {
+    // Do not pass the `noopener` feature here: per spec window.open() returns
+    // null when it is used even on success, which would make every real
+    // handoff look blocked. We sever `opener` right after opening instead.
+    waWindow = globalThis.open(`https://wa.me/${whatsappNumber}?text=${encodedMessage}`, '_blank');
+    if (waWindow && typeof waWindow === 'object') {
+      try {
+        waWindow.opener = null;
+      } catch {
+        // Cross-origin or stubbed handle: noopener is best-effort here.
+      }
+    }
+  } catch {
+    waWindow = null;
+  }
+
+  if (!waWindow) {
+    if (errorElement) {
+      errorElement.textContent = ORDER_HANDOFF_ERROR;
+    }
+    return false;
+  }
+
+  recordOrder?.(cart, profile, selectedPayment, substitutionPreference);
+  afterOrderRecorded?.({ cart, profile, selectedPayment, substitutionPreference, message });
+  trackAnalytics?.(cart, selectedPayment);
+  closeDialog?.();
+  showToast?.();
+  return true;
 }

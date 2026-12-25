@@ -16,7 +16,7 @@ import {
 import { createCartController } from './storefront/cart-controller.js';
 import { createCartViewController } from './storefront/cart-view.js';
 import { createDomHandlers } from './storefront/dom-handlers.js';
-import { createOrderSubmitController } from './storefront/order-submit.js';
+import { createOrderSubmitController, executeOrderSendFlow } from './storefront/order-submit.js';
 import { createRecoveryBannerController } from './storefront/recovery-banner.js';
 import {
   getProductCardById,
@@ -1065,30 +1065,27 @@ function closeOrderConfirmationDialog() {
 }
 
 function executeSendOrder(pending) {
-  if (!pending) {
-    return;
-  }
-
-  const { message, cart, selectedPayment, profile, substitutionPreference } = pending;
-
-  personalizationEngine.recordOrder(cart, profile, selectedPayment, substitutionPreference);
-
-  syncProfileSummary(profile, loadLastOrder());
-  setRepeatButtonsState(loadLastOrder());
-  renderPersonalizedProducts();
-
-  const encodedMessage = encodeURIComponent(message);
-  trackAnalyticsEvent('whatsapp_checkout_submit', {
-    items: cart.length,
-    totalAmount: getCartState(cart).totalAmount,
-    paymentMethod: selectedPayment,
-    source: isMobileViewport() ? 'mobile' : 'desktop',
+  return executeOrderSendFlow(pending, {
+    whatsappNumber: WHATSAPP_NUMBER,
+    recordOrder: (cart, profile, selectedPayment, substitutionPreference) => {
+      personalizationEngine.recordOrder(cart, profile, selectedPayment, substitutionPreference);
+    },
+    afterOrderRecorded: ({ profile }) => {
+      syncProfileSummary(profile, loadLastOrder());
+      setRepeatButtonsState(loadLastOrder());
+      renderPersonalizedProducts();
+    },
+    trackAnalytics: (cart, selectedPayment) => {
+      trackAnalyticsEvent('whatsapp_checkout_submit', {
+        items: cart.length,
+        totalAmount: getCartState(cart).totalAmount,
+        paymentMethod: selectedPayment,
+        source: isMobileViewport() ? 'mobile' : 'desktop',
+      });
+    },
+    closeDialog: closeOrderConfirmationDialog,
+    showToast: showPostSubmitToast,
   });
-
-  globalThis.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodedMessage}`, '_blank');
-
-  closeOrderConfirmationDialog();
-  showPostSubmitToast();
 }
 
 function showPostSubmitToast() {
