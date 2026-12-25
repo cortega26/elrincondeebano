@@ -1,7 +1,9 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync, unlinkSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import type { CommandResult } from '../../shared/commands/envelope.ts';
+import { writeJsonFileAtomic } from './atomicFileWriter.ts';
+import { quarantineCorruptFile } from './corruptFileQuarantine.ts';
 
 export class PersistentIdempotencyStore {
   private readonly cache = new Map<string, CommandResult>();
@@ -51,9 +53,15 @@ export class PersistentIdempotencyStore {
   private persist(): void {
     try {
       const data = Object.fromEntries(this.cache);
-      writeFileSync(this.filePath, JSON.stringify(data), { encoding: 'utf-8', flush: true });
-    } catch {
-      // Best-effort persistence
+      // Plan 298: tmp+rename via the shared atomic writer; maxBackups 0 keeps
+      // the historical single-file layout for this journal.
+      writeJsonFileAtomic(this.filePath, data, { maxBackups: 0 });
+    } catch (err) {
+      // Best-effort persistence, but never silent: publication recovery
+      // trusts this journal as crash evidence.
+      console.warn(
+        `[persistentIdempotencyStore] failed to persist ${this.filePath}: ${(err as Error).message}`
+      );
     }
   }
 
@@ -61,17 +69,16 @@ export class PersistentIdempotencyStore {
     if (!existsSync(this.filePath)) return;
     try {
       const raw = readFileSync(this.filePath, 'utf-8');
-      const data = JSON.parse(raw) as Record<string, CommandResult>;
-      for (const [key, value] of Object.entries(data)) {
+      const data = JSON.parse(raw) as unknown;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('idempotency journal root is not an object');
+      }
+      for (const [key, value] of Object.entries(data as Record<string, CommandResult>)) {
         this.cache.set(key, value);
       }
-    } catch {
-      // Corrupt file — start fresh
-      try {
-        unlinkSync(this.filePath);
-      } catch {
-        /* ignore */
-      }
+    } catch (err) {
+      // Plan 298: quarantine instead of unlinking silently.
+      quarantineCorruptFile(this.filePath, 'persistentIdempotencyStore', err);
     }
   }
 }

@@ -1,5 +1,7 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { writeJsonFileAtomic } from '../services/atomicFileWriter.ts';
+import { quarantineCorruptFile } from '../services/corruptFileQuarantine.ts';
 
 export interface HistoryEntry {
   id: string;
@@ -41,8 +43,13 @@ export class HistoryRepository {
     if (!existsSync(this.path)) return [];
     try {
       const parsed = JSON.parse(readFileSync(this.path, 'utf-8'));
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
+      if (!Array.isArray(parsed)) {
+        throw new Error('history log root is not an array');
+      }
+      return parsed as HistoryEntry[];
+    } catch (err) {
+      // Plan 298: quarantine instead of silently starting empty.
+      quarantineCorruptFile(this.path, 'historyRepository', err);
       return [];
     }
   }
@@ -52,9 +59,7 @@ export class HistoryRepository {
     entries.push(entry);
     // Bounded: keep the newest MAX_ENTRIES.
     const trimmed = entries.slice(-MAX_ENTRIES);
-    writeFileSync(this.path, JSON.stringify(trimmed, null, 2), {
-      encoding: 'utf-8',
-      flush: true,
-    });
+    // Plan 298: tmp+rename (maxBackups 0 preserves the single-file layout).
+    writeJsonFileAtomic(this.path, trimmed, { maxBackups: 0 });
   }
 }
