@@ -50,6 +50,27 @@ function pruneStaleImageVariantWidths(products, canonicalWidths) {
   return pruned;
 }
 
+function selectMissingVariantPairs({
+  variantsRoot,
+  imagePath,
+  widths = WIDTHS,
+  extensions = VARIANT_EXTENSIONS,
+  exists,
+}) {
+  if (typeof exists !== 'function') {
+    throw new TypeError('selectMissingVariantPairs requires an exists predicate');
+  }
+  const missing = [];
+  for (const width of widths) {
+    for (const ext of extensions) {
+      if (!exists(variantsRoot, imagePath, width, ext)) {
+        missing.push({ width, ext });
+      }
+    }
+  }
+  return missing;
+}
+
 async function buildVariant(opts) {
   // Convention (plan 119): variants keep the ORIGINAL file name inside
   // w<width>/images/<category>/ — buildVariantAssetPath + publicAssetExists
@@ -102,22 +123,21 @@ async function run() {
 
     const relDir = path.dirname(imagePath.replace(/^assets\/images\//, ''));
     const base = path.basename(imagePath, path.extname(imagePath));
-    const missing = WIDTHS.filter(
-      (w) => !VARIANT_EXTENSIONS.some((ext) => sharedVariantExists(variantsRoot, imagePath, w, ext))
-    );
-    if (missing.length === 0) continue;
+    const missingPairs = selectMissingVariantPairs({
+      variantsRoot,
+      imagePath,
+      exists: sharedVariantExists,
+    });
+    if (missingPairs.length === 0) continue;
 
     const built = [];
     builtByProduct.set(imagePath, built);
-    for (const w of missing) {
-      for (const ext of VARIANT_EXTENSIONS) {
-        if (sharedVariantExists(variantsRoot, imagePath, w, ext)) continue;
-        const opts = { source, variantsRoot, relDir, base, width: w, ext };
-        tasks.push(async () => {
-          await buildVariant(opts);
-          built.push(`${w}.${ext}`);
-        });
-      }
+    for (const { width: w, ext } of missingPairs) {
+      const opts = { source, variantsRoot, relDir, base, width: w, ext };
+      tasks.push(async () => {
+        await buildVariant(opts);
+        built.push(`${w}.${ext}`);
+      });
     }
   }
 
@@ -137,7 +157,7 @@ async function run() {
   logger.info(`Variant gap-fill: ${filled} variants generated for ${updated} products.`);
 }
 
-module.exports = { pruneStaleImageVariantWidths };
+module.exports = { pruneStaleImageVariantWidths, selectMissingVariantPairs };
 
 if (require.main === module) {
   run().catch((err) => {
