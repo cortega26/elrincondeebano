@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ContentManagerClient } from '../../api/client.ts';
+import type { CategoryRecord } from '../../../shared/schemas/category.ts';
 import { Badge } from '../ui/Badge.tsx';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { Icon } from '../ui/Icon.tsx';
+import { Modal } from '../ui/Modal.tsx';
 import { TableSkeleton } from '../ui/Skeleton.tsx';
 
 interface ProductRef {
@@ -32,8 +34,49 @@ interface ProductOption {
 
 const client = new ContentManagerClient();
 
+// Plan 317: the products API clamps `limit` to 200. Page through the whole
+// catalog sequentially until `total`, with a deterministic safety cap so a
+// broken `total` can never keep the page loading forever (50 × 200 = 10k).
+const PRODUCTS_PAGE_LIMIT = 200;
+const MAX_PRODUCT_PAGES = 50;
+
 function newBundle(): Bundle {
   return { id: '', title: '', description: '', items: [] };
+}
+
+function categoryVisibleName(category: Pick<CategoryRecord, 'key' | 'display_name'>): string {
+  return category.display_name?.default?.trim() || category.key;
+}
+
+function normalizeCategoryKey(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function categoryMatches(a: string, b: string): boolean {
+  return normalizeCategoryKey(a) === normalizeCategoryKey(b);
+}
+
+function categoryLabel(categories: CategoryRecord[], rawKey: string): string {
+  const match = categories.find((c) => categoryMatches(c.key, rawKey));
+  return match ? categoryVisibleName(match) : rawKey;
+}
+
+async function fetchAllProducts(): Promise<ProductOption[]> {
+  const collected: ProductOption[] = [];
+  for (let page = 1; page <= MAX_PRODUCT_PAGES; page += 1) {
+    const data = await client.getProducts({ page, limit: PRODUCTS_PAGE_LIMIT });
+    const items = data.items ?? [];
+    items.forEach((p, index) => {
+      collected.push({
+        id: p.id ?? `page-${page}-${index}`,
+        name: p.name,
+        category: p.category,
+      });
+    });
+    const total = typeof data.total === 'number' ? data.total : collected.length;
+    if (items.length === 0 || collected.length >= total) break;
+  }
+  return collected;
 }
 
 export function BundlesPage(): React.ReactElement {
@@ -43,7 +86,7 @@ export function BundlesPage(): React.ReactElement {
     primaryCategories: [],
     secondaryCategories: [],
   });
-  const [categories, setCategories] = useState<Array<{ key: string }>>([]);
+  const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
   const [search, setSearch] = useState('');
   const [pickerCategory, setPickerCategory] = useState('');
@@ -51,26 +94,30 @@ export function BundlesPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [dirty, setDirty] = useState(false);
+  const [bundlesDirty, setBundlesDirty] = useState(false);
+  const [featuredDirty, setFeaturedDirty] = useState(false);
+  const [savingBundles, setSavingBundles] = useState(false);
+  const [savingFeatured, setSavingFeatured] = useState(false);
+  const [deleteBundleIndex, setDeleteBundleIndex] = useState<number | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
     try {
       // Plan 115: all reads go through the typed client.
-      const [bundlesData, featuredData, categoriesData, productsData] = await Promise.all([
+      // Plan 317: products are paginated inside fetchAllProducts.
+      const [bundlesData, featuredData, categoriesData, productOptions] = await Promise.all([
         client.getBundles(),
         client.getFeatured(),
         client.getCategories(),
-        client.getProducts({ limit: 200 }),
+        fetchAllProducts(),
       ]);
       setBundles(bundlesData.bundles);
       setFeatured(featuredData);
       setCategories(categoriesData.categories);
-      setProducts(
-        productsData.items.map((p) => ({ id: p.id!, name: p.name, category: p.category }))
-      );
-      setDirty(false);
+      setProducts(productOptions);
+      setBundlesDirty(false);
+      setFeaturedDirty(false);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -85,30 +132,41 @@ export function BundlesPage(): React.ReactElement {
   const saveBundles = async (): Promise<void> => {
     setError(null);
     setFeedback(null);
+    setSavingBundles(true);
     try {
       await client.updateBundles(bundles as never);
       setFeedback('Bundles guardados ✓');
-      setDirty(false);
+      setBundlesDirty(false);
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setSavingBundles(false);
     }
   };
 
   const saveFeatured = async (): Promise<void> => {
     setError(null);
     setFeedback(null);
+    setSavingFeatured(true);
     try {
       await client.updateFeatured(featured as never);
       setFeedback('Destacados guardados ✓');
-      setDirty(false);
+      setFeaturedDirty(false);
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setSavingFeatured(false);
     }
+  };
+
+  const createBundle = (): void => {
+    setBundles((prev) => [...prev, newBundle()]);
+    setBundlesDirty(true);
   };
 
   const updateBundle = (index: number, patch: Partial<Bundle>): void => {
     setBundles((prev) => prev.map((b, i) => (i === index ? { ...b, ...patch } : b)));
-    setDirty(true);
+    setBundlesDirty(true);
   };
 
   const addItem = (index: number, item: ProductRef): void => {
@@ -130,7 +188,7 @@ export function BundlesPage(): React.ReactElement {
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
-    setDirty(true);
+    setBundlesDirty(true);
   };
 
   const moveItem = (bundleIndex: number, itemIndex: number, direction: -1 | 1): void => {
@@ -156,14 +214,21 @@ export function BundlesPage(): React.ReactElement {
       },
       ...prev.slice(index + 1),
     ]);
-    setDirty(true);
+    setBundlesDirty(true);
+  };
+
+  const confirmDeleteBundle = (): void => {
+    if (deleteBundleIndex === null) return;
+    setBundles((prev) => prev.filter((_, i) => i !== deleteBundleIndex));
+    setBundlesDirty(true);
+    setDeleteBundleIndex(null);
   };
 
   const filteredProducts = products.filter(
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) &&
       !p.name.startsWith('__') &&
-      (!pickerCategory || p.category === pickerCategory)
+      (!pickerCategory || categoryMatches(p.category, pickerCategory))
   );
 
   const addFeaturedStaple = (item: ProductRef): void => {
@@ -171,8 +236,16 @@ export function BundlesPage(): React.ReactElement {
       ...prev,
       featuredStaples: [...prev.featuredStaples, item],
     }));
-    setDirty(true);
+    setFeaturedDirty(true);
     setPickerFor(null);
+  };
+
+  const removeFeaturedStaple = (index: number): void => {
+    setFeatured((prev) => ({
+      ...prev,
+      featuredStaples: prev.featuredStaples.filter((_, i) => i !== index),
+    }));
+    setFeaturedDirty(true);
   };
 
   const moveStaple = (index: number, direction: -1 | 1): void => {
@@ -185,19 +258,22 @@ export function BundlesPage(): React.ReactElement {
         i === index ? items[target] : i === target ? items[index] : item
       ),
     }));
-    setDirty(true);
+    setFeaturedDirty(true);
   };
 
   const toggleCategory = (key: string, target: 'primary' | 'secondary'): void => {
     setFeatured((prev) => {
       const list = target === 'primary' ? prev.primaryCategories : prev.secondaryCategories;
-      const next = list.includes(key) ? list.filter((c) => c !== key) : [...list, key];
+      const exists = list.some((entry) => categoryMatches(entry, key));
+      const next = exists ? list.filter((entry) => !categoryMatches(entry, key)) : [...list, key];
       return target === 'primary'
         ? { ...prev, primaryCategories: next }
         : { ...prev, secondaryCategories: next };
     });
-    setDirty(true);
+    setFeaturedDirty(true);
   };
+
+  const bundleToDelete = deleteBundleIndex !== null ? bundles[deleteBundleIndex] : undefined;
 
   return (
     <main role="main" aria-label="Vitrina">
@@ -211,7 +287,8 @@ export function BundlesPage(): React.ReactElement {
         <div className="cm-page-header__actions">
           <button
             type="button"
-            onClick={() => setBundles((prev) => [...prev, newBundle()])}
+            className="btn--sm btn--ghost"
+            onClick={createBundle}
             aria-label="+ Nuevo combo"
           >
             <Icon name="plus" size={14} />
@@ -221,7 +298,7 @@ export function BundlesPage(): React.ReactElement {
             type="button"
             className="btn--primary"
             onClick={() => void saveBundles()}
-            disabled={!dirty}
+            disabled={!bundlesDirty || savingBundles}
           >
             Guardar combos
           </button>
@@ -243,7 +320,7 @@ export function BundlesPage(): React.ReactElement {
       <section aria-label="Combos" className="cm-section">
         <div className="cm-card__header">
           <h2>Combos ({bundles.length})</h2>
-          {dirty && <Badge tone="warning">Cambios sin guardar</Badge>}
+          {bundlesDirty && <Badge tone="warning">Cambios sin guardar</Badge>}
         </div>
 
         {bundles.length === 0 && (
@@ -252,11 +329,7 @@ export function BundlesPage(): React.ReactElement {
             title="No hay combos."
             description="Crea un combo para agrupar productos complementarios con un precio especial en portada."
             action={
-              <button
-                type="button"
-                className="btn--primary"
-                onClick={() => setBundles((prev) => [...prev, newBundle()])}
-              >
+              <button type="button" className="btn--primary" onClick={createBundle}>
                 <Icon name="plus" size={14} />
                 <span>Crear primer combo</span>
               </button>
@@ -264,20 +337,11 @@ export function BundlesPage(): React.ReactElement {
           />
         )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="cm-bundle-list">
           {bundles.map((bundle, index) => (
-            <fieldset
-              key={index}
-              style={{
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)',
-                padding: '0.9rem 1rem',
-              }}
-            >
-              <legend style={{ padding: '0 0.4rem', fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                Combo {index + 1}
-              </legend>
-              <div className="cm-form-grid" style={{ marginBottom: '0.75rem' }}>
+            <fieldset key={index} className="cm-bundle-card">
+              <legend className="cm-bundle-card__legend">Combo {index + 1}</legend>
+              <div className="cm-form-grid cm-bundle-fields">
                 <label className="cm-field">
                   <span className="cm-field__label">ID</span>
                   <input
@@ -319,31 +383,12 @@ export function BundlesPage(): React.ReactElement {
                 </label>
               </div>
 
-              <ul
-                aria-label={`Items del combo ${index + 1}`}
-                style={{
-                  listStyle: 'none',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.35rem',
-                  marginBottom: '0.75rem',
-                }}
-              >
+              <ul aria-label={`Items del combo ${index + 1}`} className="cm-bundle-items">
                 {bundle.items.map((item, itemIndex) => (
-                  <li
-                    key={`${item.category}-${item.name}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      padding: '0.35rem 0.6rem',
-                      background: 'var(--color-surface-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                    }}
-                  >
-                    <span>
-                      <strong>{item.name}</strong> <Badge tone="neutral">{item.category}</Badge>
+                  <li key={`${item.category}-${item.name}`} className="cm-bundle-item">
+                    <span className="cm-bundle-item__label">
+                      <strong>{item.name}</strong>{' '}
+                      <Badge tone="neutral">{categoryLabel(categories, item.category)}</Badge>
                     </span>
                     <span className="cm-row-actions">
                       <button
@@ -375,7 +420,7 @@ export function BundlesPage(): React.ReactElement {
                 ))}
               </ul>
 
-              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <div className="cm-bundle-actions">
                 <button
                   type="button"
                   className="btn--sm"
@@ -410,11 +455,7 @@ export function BundlesPage(): React.ReactElement {
                 <button
                   type="button"
                   className="btn--sm btn--danger"
-                  onClick={() => {
-                    if (!window.confirm('¿Eliminar este combo del bundle?')) return;
-                    setBundles((prev) => prev.filter((_, i) => i !== index));
-                    setDirty(true);
-                  }}
+                  onClick={() => setDeleteBundleIndex(index)}
                   aria-label={`Eliminar combo ${index + 1}`}
                 >
                   <Icon name="trash" size={13} />
@@ -434,15 +475,14 @@ export function BundlesPage(): React.ReactElement {
               Cancelar
             </button>
           </div>
-          <div
-            style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}
-          >
+          <div className="cm-bundle-picker-controls">
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.currentTarget.value)}
               placeholder="Nombre del producto…"
-              style={{ flex: '1 1 220px' }}
+              aria-label="Buscar producto"
+              className="cm-bundle-picker-search"
               autoFocus
             />
             <select
@@ -453,28 +493,18 @@ export function BundlesPage(): React.ReactElement {
               <option value="">Todas las categorías</option>
               {categories.map((c) => (
                 <option key={c.key} value={c.key}>
-                  {c.key}
+                  {categoryVisibleName(c)}
                 </option>
               ))}
             </select>
           </div>
-          <ul
-            style={{
-              listStyle: 'none',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-              gap: '0.4rem',
-              maxHeight: '220px',
-              overflowY: 'auto',
-            }}
-          >
+          <ul className="cm-bundle-picker-list">
             {filteredProducts.slice(0, 30).map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
-                  className="btn--sm"
-                  aria-label={`${p.name} (${p.category})`}
-                  style={{ width: '100%', justifyContent: 'space-between' }}
+                  className="btn--sm cm-bundle-picker-option"
+                  aria-label={`${p.name} (${categoryLabel(categories, p.category)})`}
                   onClick={() => {
                     const item = { category: p.category, name: p.name };
                     if (pickerFor === 'featured') addFeaturedStaple(item);
@@ -482,7 +512,7 @@ export function BundlesPage(): React.ReactElement {
                   }}
                 >
                   <span>{p.name}</span>
-                  <Badge tone="neutral">{p.category}</Badge>
+                  <Badge tone="neutral">{categoryLabel(categories, p.category)}</Badge>
                 </button>
               </li>
             ))}
@@ -493,7 +523,8 @@ export function BundlesPage(): React.ReactElement {
       <section aria-label="Destacados" className="cm-section">
         <div className="cm-card__header">
           <h2>Destacados</h2>
-          <div style={{ display: 'flex', gap: '0.45rem' }}>
+          <div className="cm-section-actions">
+            {featuredDirty && <Badge tone="warning">Cambios sin guardar</Badge>}
             <button
               type="button"
               className="btn--sm"
@@ -507,39 +538,20 @@ export function BundlesPage(): React.ReactElement {
               type="button"
               className="btn--sm btn--primary"
               onClick={() => void saveFeatured()}
-              disabled={!dirty}
+              disabled={!featuredDirty || savingFeatured}
             >
               Guardar destacados
             </button>
           </div>
         </div>
 
-        <h3 style={{ marginBottom: '0.5rem' }}>Productos destacados</h3>
-        <ul
-          aria-label="Productos destacados"
-          style={{
-            listStyle: 'none',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.35rem',
-            marginBottom: '1rem',
-          }}
-        >
+        <h3 className="cm-bundle-subheading">Productos destacados</h3>
+        <ul aria-label="Productos destacados" className="cm-bundle-items cm-bundle-items--featured">
           {featured.featuredStaples.map((item, index) => (
-            <li
-              key={`${item.category}-${item.name}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.5rem',
-                padding: '0.35rem 0.65rem',
-                background: 'var(--color-surface-subtle)',
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
-              <span>
-                <strong>{item.name}</strong> <Badge tone="neutral">{item.category}</Badge>
+            <li key={`${item.category}-${item.name}`} className="cm-bundle-item">
+              <span className="cm-bundle-item__label">
+                <strong>{item.name}</strong>{' '}
+                <Badge tone="neutral">{categoryLabel(categories, item.category)}</Badge>
               </span>
               <span className="cm-row-actions">
                 <button
@@ -561,12 +573,7 @@ export function BundlesPage(): React.ReactElement {
                 <button
                   type="button"
                   className="btn--sm btn--danger"
-                  onClick={() =>
-                    setFeatured((prev) => ({
-                      ...prev,
-                      featuredStaples: prev.featuredStaples.filter((_, i) => i !== index),
-                    }))
-                  }
+                  onClick={() => removeFeaturedStaple(index)}
                   aria-label={`Quitar destacado ${item.name}`}
                 >
                   Quitar
@@ -576,84 +583,69 @@ export function BundlesPage(): React.ReactElement {
           ))}
         </ul>
 
-        <h3 style={{ marginBottom: '0.5rem' }}>Categorías destacadas</h3>
+        <h3 className="cm-bundle-subheading">Categorías destacadas</h3>
         <div className="cm-two-col">
-          <fieldset
-            style={{
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.75rem',
-            }}
-          >
-            <legend style={{ padding: '0 0.35rem', fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-              Primarias
-            </legend>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
-                gap: '0.35rem',
-              }}
-            >
+          <fieldset className="cm-category-group">
+            <legend className="cm-bundle-card__legend">Primarias</legend>
+            <div className="cm-category-checklist">
               {categories.map((c) => (
-                <label
-                  key={c.key}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    fontSize: 'var(--text-sm)',
-                  }}
-                >
+                <label key={c.key} className="cm-category-check">
                   <input
                     type="checkbox"
-                    checked={featured.primaryCategories.includes(c.key)}
+                    checked={featured.primaryCategories.some((entry) =>
+                      categoryMatches(entry, c.key)
+                    )}
                     onChange={() => toggleCategory(c.key, 'primary')}
                   />
-                  <span>{c.key}</span>
+                  <span>{categoryVisibleName(c)}</span>
                 </label>
               ))}
             </div>
           </fieldset>
-          <fieldset
-            style={{
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.75rem',
-            }}
-          >
-            <legend style={{ padding: '0 0.35rem', fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-              Secundarias
-            </legend>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
-                gap: '0.35rem',
-              }}
-            >
+          <fieldset className="cm-category-group">
+            <legend className="cm-bundle-card__legend">Secundarias</legend>
+            <div className="cm-category-checklist">
               {categories.map((c) => (
-                <label
-                  key={c.key}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    fontSize: 'var(--text-sm)',
-                  }}
-                >
+                <label key={c.key} className="cm-category-check">
                   <input
                     type="checkbox"
-                    checked={featured.secondaryCategories.includes(c.key)}
+                    checked={featured.secondaryCategories.some((entry) =>
+                      categoryMatches(entry, c.key)
+                    )}
                     onChange={() => toggleCategory(c.key, 'secondary')}
                   />
-                  <span>{c.key}</span>
+                  <span>{categoryVisibleName(c)}</span>
                 </label>
               ))}
             </div>
           </fieldset>
         </div>
       </section>
+
+      <Modal
+        open={deleteBundleIndex !== null && bundleToDelete !== undefined}
+        title="Eliminar combo"
+        onClose={() => setDeleteBundleIndex(null)}
+      >
+        <p>
+          ¿Eliminar{' '}
+          <strong>
+            {bundleToDelete?.title?.trim() || `Combo ${(deleteBundleIndex ?? 0) + 1}`}
+          </strong>
+          ?
+        </p>
+        <p className="cm-field__hint">
+          El combo se quitará de la Vitrina cuando guardes los combos.
+        </p>
+        <div className="cm-modal__footer">
+          <button type="button" className="btn--ghost" onClick={() => setDeleteBundleIndex(null)}>
+            Cancelar
+          </button>
+          <button type="button" className="btn--danger" onClick={confirmDeleteBundle}>
+            Eliminar combo
+          </button>
+        </div>
+      </Modal>
     </main>
   );
 }
