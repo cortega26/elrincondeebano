@@ -43,6 +43,7 @@ const { mockApi } = vi.hoisted(() => {
     createCategory: vi.fn(),
     updateCategory: vi.fn(),
     deleteCategory: vi.fn(),
+    reorderCategories: vi.fn(),
     batchUpdateCategories: vi.fn(),
     createNavGroup: vi.fn(),
     updateNavGroup: vi.fn(),
@@ -50,6 +51,7 @@ const { mockApi } = vi.hoisted(() => {
     createSubcategory: vi.fn(),
     updateSubcategory: vi.fn(),
     deleteSubcategory: vi.fn(),
+    reorderSubcategories: vi.fn(),
     getDiagnostics: vi.fn(),
     getHistory: vi.fn(),
     revertHistory: vi.fn(),
@@ -113,6 +115,7 @@ vi.mock('@web/api/client.ts', async (importOriginal) => {
     createCategory = mockApi.createCategory;
     updateCategory = mockApi.updateCategory;
     deleteCategory = mockApi.deleteCategory;
+    reorderCategories = mockApi.reorderCategories;
     batchUpdateCategories = mockApi.batchUpdateCategories;
     createNavGroup = mockApi.createNavGroup;
     updateNavGroup = mockApi.updateNavGroup;
@@ -120,6 +123,7 @@ vi.mock('@web/api/client.ts', async (importOriginal) => {
     createSubcategory = mockApi.createSubcategory;
     updateSubcategory = mockApi.updateSubcategory;
     deleteSubcategory = mockApi.deleteSubcategory;
+    reorderSubcategories = mockApi.reorderSubcategories;
     getDiagnostics = mockApi.getDiagnostics;
     getHistory = mockApi.getHistory;
     revertHistory = mockApi.revertHistory;

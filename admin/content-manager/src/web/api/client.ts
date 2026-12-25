@@ -184,9 +184,11 @@ export class ContentManagerClient {
       id: string;
       key: string;
       slug: string;
-      display_name?: { default?: string };
+      display_name?: { default: string };
       nav_group?: string;
+      description?: string;
       sort_order?: number;
+      active?: boolean;
     },
     baseRevision: number
   ): Promise<unknown> {
@@ -205,10 +207,17 @@ export class ContentManagerClient {
     await categoriesApi.deleteCategory(this.invoke, id, baseRevision, reassignTo);
   }
 
+  async reorderCategories(
+    orderedIds: string[],
+    baseRevision: number
+  ): Promise<categoriesApi.CategoryReorderResponse> {
+    return categoriesApi.reorderCategories(this.invoke, orderedIds, baseRevision);
+  }
+
   async updateNavGroup(
     id: string,
     baseRevision: number,
-    changes: { display_name?: { default?: string }; active?: boolean; sort_order?: number }
+    changes: { display_name?: { default: string }; active?: boolean; sort_order?: number }
   ): Promise<Record<string, unknown>> {
     return categoriesApi.updateNavGroup(this.invoke, id, baseRevision, changes);
   }
@@ -216,8 +225,10 @@ export class ContentManagerClient {
   async createNavGroup(
     data: {
       id: string;
-      display_name?: { default?: string };
+      display_name?: { default: string };
+      description?: string;
       sort_order?: number;
+      active?: boolean;
     },
     baseRevision: number
   ): Promise<unknown> {
@@ -230,7 +241,15 @@ export class ContentManagerClient {
 
   async createSubcategory(
     categoryId: string,
-    data: { id: string; title: string; product_key: string; slug: string },
+    data: {
+      id: string;
+      title: string;
+      product_key: string;
+      slug: string;
+      description?: string;
+      order?: number;
+      enabled?: boolean;
+    },
     baseRevision: number
   ): Promise<unknown> {
     return categoriesApi.createSubcategory(this.invoke, categoryId, data, baseRevision);
@@ -247,6 +266,14 @@ export class ContentManagerClient {
 
   async deleteSubcategory(categoryId: string, subId: string, baseRevision: number): Promise<void> {
     await categoriesApi.deleteSubcategory(this.invoke, categoryId, subId, baseRevision);
+  }
+
+  async reorderSubcategories(
+    categoryId: string,
+    orderedIds: string[],
+    baseRevision: number
+  ): Promise<categoriesApi.CategoryReorderResponse> {
+    return categoriesApi.reorderSubcategories(this.invoke, categoryId, orderedIds, baseRevision);
   }
 
   async updateFeatured(featured: {

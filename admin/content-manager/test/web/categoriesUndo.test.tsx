@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-// Plan 127 F2.1: category undo/redo at the component level — create a
-// category, undo it (delete op through the batch endpoint), redo it.
+// Plan 127 F2.1 + 317: category undo/redo at the component level — create a
+// category, undo it (delete op through the batch endpoint), redo it, plus the
+// explanation shown when an undo conflicts (key/slug now in use).
 
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { describe, test, expect, beforeEach } from 'vitest';
 import { renderWithRouter, mockApi } from './harness.tsx';
+import { ApiRequestError } from '@web/api/client.ts';
 import { CategoriesPage } from '@web/app/routes/CategoriesPage.tsx';
-import { CATEGORY_REDO_KEY } from '@web/app/routes/categoryUndo.ts';
+import { CATEGORY_REDO_KEY, CATEGORY_UNDO_KEY } from '@web/app/routes/categoryUndo.ts';
 
 beforeEach(() => {
   window.sessionStorage.clear();
@@ -16,6 +18,7 @@ beforeEach(() => {
   mockApi.updateCategory.mockClear();
   mockApi.createCategory.mockClear();
   mockApi.deleteCategory.mockClear();
+  mockApi.getCategories.mockReset();
   mockApi.getCategories.mockResolvedValue({
     rev: 5,
     nav_groups: [],
@@ -29,7 +32,7 @@ beforeEach(() => {
         sort_order: 0,
       },
     ],
-  });
+  } as never);
   mockApi.createCategory.mockResolvedValue({});
   mockApi.deleteCategory.mockResolvedValue({});
   mockApi.updateCategory.mockResolvedValue({});
@@ -53,16 +56,16 @@ describe('CategoriesPage undo/redo (plan 127 F2.1)', () => {
     const undoBtn = screen.getByRole('button', { name: '↩ Deshacer categoría' });
     expect(undoBtn).toBeDisabled();
 
-    // Open the create form and submit a new category.
     const categoriesSection = screen.getByRole('region', { name: 'Categorías' });
     await user.click(within(categoriesSection).getByRole('button', { name: '+ Añadir' }));
-    await user.type(within(categoriesSection).getByLabelText('id:'), 'cat-b');
-    await user.type(within(categoriesSection).getByLabelText('key:'), 'catb');
-    await user.type(within(categoriesSection).getByLabelText('slug:'), 'cat-b');
-    await user.type(within(categoriesSection).getByLabelText('display_name:'), 'Cat B');
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nueva categoría' });
+    await user.type(within(dialog).getByLabelText('Identificador'), 'cat-b');
+    await user.type(within(dialog).getByLabelText('Clave para productos'), 'catb');
+    await user.type(within(dialog).getByLabelText('Slug'), 'cat-b');
+    await user.type(within(dialog).getByLabelText('Nombre visible'), 'Cat B');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
-    expect(mockApi.createCategory).toHaveBeenCalled();
+    await waitFor(() => expect(mockApi.createCategory).toHaveBeenCalled());
     expect(undoBtn).toBeEnabled();
 
     await user.click(undoBtn);
@@ -81,12 +84,13 @@ describe('CategoriesPage undo/redo (plan 127 F2.1)', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Editar' }));
-    const displayName = screen.getByLabelText('display_name:');
+    const dialog = await screen.findByRole('dialog', { name: 'Editar categoría' });
+    const displayName = within(dialog).getByLabelText('Nombre visible');
     await user.clear(displayName);
     await user.type(displayName, 'Cat A Editada');
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
-    expect(mockApi.updateCategory).toHaveBeenCalled();
+    await waitFor(() => expect(mockApi.updateCategory).toHaveBeenCalled());
 
     await user.click(screen.getByRole('button', { name: '↩ Deshacer categoría' }));
     await waitFor(() => {
@@ -151,5 +155,43 @@ describe('CategoriesPage undo/redo (plan 127 F2.1)', () => {
         category: expect.objectContaining({ key: 'cata', slug: 'cat-a' }),
       },
     ]);
+  });
+
+  test('undo conflict (409) explains the collision and keeps the page usable', async () => {
+    window.sessionStorage.setItem(
+      CATEGORY_UNDO_KEY,
+      JSON.stringify([
+        {
+          op: 'update',
+          id: 'cat-a',
+          previous: {
+            id: 'cat-a',
+            key: 'cata',
+            slug: 'cat-a',
+            display_name: { default: 'Cat A' },
+          },
+          next: {
+            id: 'cat-a',
+            key: 'cata',
+            slug: 'cat-a',
+            display_name: { default: 'Cat A 2' },
+          },
+        },
+      ])
+    );
+    mockApi.batchUpdateCategories.mockRejectedValueOnce(new ApiRequestError('conflict', 409));
+
+    const user = userEvent.setup();
+    renderWithRouter(<CategoriesPage />);
+    await waitFor(() => expect(screen.getByText('Cat A')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: '↩ Deshacer categoría' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /No se pudo deshacer: la clave o el slug ya está en uso/
+      )
+    );
+    expect(screen.getByRole('table', { name: 'Categorías' })).toBeInTheDocument();
+    expect(mockApi.getCategories).toHaveBeenCalledTimes(2);
   });
 });

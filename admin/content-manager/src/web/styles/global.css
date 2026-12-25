@@ -1282,6 +1282,100 @@ table {
   white-space: nowrap;
 }
 
+/* ── Categories page (plan 317): expanded row, subcategory list & usage ───── */
+
+.cm-muted {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.cm-category-name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.cm-category-detail {
+  background: var(--color-surface-subtle);
+  padding: 0 !important;
+}
+
+.cm-category-detail__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+}
+
+.cm-category-detail__header {
+  margin-bottom: 0;
+}
+
+.cm-subcategory-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.cm-subcategory-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cm-subcategory-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.7rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.cm-subcategory-item__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.cm-subcategory-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.cm-readonly-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.cm-readonly-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.cm-checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--control-min-height);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
 .cm-price-stack {
   display: inline-flex;
   flex-direction: column;
@@ -1580,6 +1674,16 @@ table {
 .cm-modal__body {
   padding: 1rem 1.25rem;
   overflow-y: auto;
+}
+
+.cm-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-border);
 }
 
 /* ── Command Palette ──────────────────────────────────────────────────────── */

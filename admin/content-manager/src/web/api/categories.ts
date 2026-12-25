@@ -41,9 +41,11 @@ export async function createCategory(
     id: string;
     key: string;
     slug: string;
-    display_name?: { default?: string };
+    display_name?: { default: string };
     nav_group?: string;
+    description?: string;
     sort_order?: number;
+    active?: boolean;
   },
   baseRevision: number
 ): Promise<unknown> {
@@ -84,7 +86,7 @@ export async function updateNavGroup(
   request: ApiRequestFn,
   id: string,
   baseRevision: number,
-  changes: { display_name?: { default?: string }; active?: boolean; sort_order?: number }
+  changes: { display_name?: { default: string }; active?: boolean; sort_order?: number }
 ): Promise<Record<string, unknown>> {
   return request(`/nav-groups/${encodeURIComponent(id)}`, {
     method: 'PATCH',
@@ -96,8 +98,10 @@ export async function createNavGroup(
   request: ApiRequestFn,
   data: {
     id: string;
-    display_name?: { default?: string };
+    display_name?: { default: string };
+    description?: string;
     sort_order?: number;
+    active?: boolean;
   },
   baseRevision: number
 ): Promise<unknown> {
@@ -121,7 +125,15 @@ export async function deleteNavGroup(
 export async function createSubcategory(
   request: ApiRequestFn,
   categoryId: string,
-  data: { id: string; title: string; product_key: string; slug: string },
+  data: {
+    id: string;
+    title: string;
+    product_key: string;
+    slug: string;
+    description?: string;
+    order?: number;
+    enabled?: boolean;
+  },
   baseRevision: number
 ): Promise<unknown> {
   return request(`/categories/${encodeURIComponent(categoryId)}/subcategories`, {
@@ -152,5 +164,40 @@ export async function deleteSubcategory(
   await request(
     `/categories/${encodeURIComponent(categoryId)}/subcategories/${encodeURIComponent(subId)}`,
     { method: 'DELETE', body: JSON.stringify({ base_revision: baseRevision }) }
+  );
+}
+
+export interface CategoryReorderResponse {
+  status: string;
+  reordered: number;
+  rev?: number;
+  resulting_revision?: number;
+}
+
+// Plan 317: reorder categories/subcategories (the server already exposed
+// these routes; the client only wraps them now for the UI up/down controls).
+export async function reorderCategories(
+  request: ApiRequestFn,
+  orderedIds: string[],
+  baseRevision: number
+): Promise<CategoryReorderResponse> {
+  return request<CategoryReorderResponse>('/categories/reorder', {
+    method: 'POST',
+    body: JSON.stringify({ ordered_ids: orderedIds, base_revision: baseRevision }),
+  });
+}
+
+export async function reorderSubcategories(
+  request: ApiRequestFn,
+  categoryId: string,
+  orderedIds: string[],
+  baseRevision: number
+): Promise<CategoryReorderResponse> {
+  return request<CategoryReorderResponse>(
+    `/categories/${encodeURIComponent(categoryId)}/subcategories/reorder`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ ordered_ids: orderedIds, base_revision: baseRevision }),
+    }
   );
 }
