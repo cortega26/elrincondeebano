@@ -233,10 +233,25 @@ solo matches en comentarios históricos o código dormido del carrito
 
 ## Done criteria
 
-- [ ] Categoría Artesanales sincronizada (`validate:categories` verde) y 3 productos vendibles con precios acordados; `guardrails:assets` verde.
-- [ ] Home muestra strip Artesanales + banner Casa Bea; `/artesanal/` sirve la página de categoría; `/combos/` redirige y no está en el sitemap.
-- [ ] Sin referencias vivas a Combos en src del storefront (grep del Step 3).
-- [ ] `npm run validate` verde; fila 312 en README de planes; DEFERRALS actualizado; plan archivado al DONE.
+- [x] Categoría Artesanales sincronizada (`validate:categories` verde) y 3 productos vendibles con precios acordados; `guardrails:assets` verde.
+- [x] Home muestra strip Artesanales + banner Casa Bea; `/artesanal/` sirve la página de categoría; `/combos/` redirige y no está en el sitemap.
+- [x] Sin referencias vivas a Combos en src del storefront (grep del Step 3).
+- [x] `npm run validate` verde; fila 312 en README de planes; DEFERRALS actualizado; plan archivado al DONE.
+
+## Resultado de ejecución (2026-12-25)
+
+- Implementación ya presente en `1c332395` (categoría nativa `Artesanales`/`artesanal`,
+  productos, strip home, banner Casa Bea, redirect `/combos/` → `/artesanal/`, retiro de
+  Combos del storefront y tests) y `2a4d4b85` (imágenes de los 3 productos).
+- Ícono OG: se omitió `artesanal` de `slug_map` (el set descargado no trae un ícono lucide
+  seguro para preparaciones caseras); usa el default `shapes`, como permite el plan.
+- Verificación en worktree limpio (`9be3df1b`): `npm run validate` exit 0 (lint, typecheck,
+  build, root vitest, admin 1075, mcp 52, `check:plans`, `guardrails:assets` 0 huérfanos);
+  `ver-artesanales-nav.spec.ts`, `parity-smoke.spec.ts`, `footer-layout.spec.ts` verdes
+  (19 E2E junto a Al Mayor); `dist/combos/index.html` redirige con `noindex` y el sitemap
+  contiene `/artesanal/` sin `/combos/`.
+- El operador actualizó precios/descripciones de los 3 artesanales desde el admin en su
+  working tree local (cambio sin commitear, ajeno a este cierre; no se tocó).
 
 ## STOP conditions
 

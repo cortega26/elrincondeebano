@@ -212,9 +212,24 @@ palabra "Combos"; lint verde.
 
 ## Done criteria
 
-- [ ] `/al-mayor/` pública con días configurables desde experience, tarjetas de encargo con WhatsApp prellenado y cero botones de carrito.
-- [ ] Banda home + chip + footer presentes solo si la colección resuelve ítems.
-- [ ] `npm run validate` verde; fila 313 en README de planes; plan archivado al DONE.
+- [x] `/al-mayor/` pública con días configurables desde experience, tarjetas de encargo con WhatsApp prellenado y cero botones de carrito.
+- [x] Banda home + chip + footer presentes solo si la colección resuelve ítems.
+- [x] `npm run validate` verde; fila 313 en README de planes; plan archivado al DONE.
+
+## Resultado de ejecución (2026-12-25)
+
+- Implementación en `1c332395` (colección, página, banda home, chip, footer, schema opcional
+  y validación de refs), `e0ca84ce` (pago 50/50), `10099aad` (lista del operador, `customItems`,
+  regla 24 h) y `a58f1568` (Felix como SKU único detal + Al Mayor).
+- Desvío detectado y corregido en el cierre (`9be3df1b`): la banda `.home-layout__al-mayor`
+  no tenía `order` en el flex de la home (default 0 la habría mostrado antes del hero);
+  se asignó `order: 8` tras Ofertas (`order: 7`) y se extendió el E2E para verificar la
+  posición visual, el enlace de cada tarjeta con su producto en el mensaje y la ausencia
+  de botones de carrito.
+- Verificación en worktree limpio: `npm run validate` exit 0 (root vitest, admin 1075,
+  mcp 52, build, `check:plans`, `guardrails:assets` 0 huérfanos); `ver-al-mayor.spec.ts`
+  3/3 y el resto de specs de 312/313 verdes. Deferred de encargo unificado/packs registrado
+  en `docs/operations/DEFERRALS.md`.
 
 ## STOP conditions
 
