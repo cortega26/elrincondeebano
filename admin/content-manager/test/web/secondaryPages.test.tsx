@@ -86,7 +86,44 @@ describe('ConflictsPage (component)', () => {
         resolution: 'local',
       });
     });
-    expect(await screen.findByRole('status')).toHaveTextContent('Campo "price" resuelto');
+    expect(await screen.findByRole('status')).toHaveTextContent('Campo "Precio" resuelto');
+  });
+
+  test('a resolve error keeps the header and conflict list visible', async () => {
+    const user = userEvent.setup();
+    mockApi.resolveConflict.mockRejectedValueOnce(new Error('No se pudo guardar'));
+    renderWithRouter(<ConflictsPage />);
+    expect(await screen.findByText('Café Molido')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox'), 'local');
+    await user.click(screen.getByRole('button', { name: 'Resolver' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar');
+    expect(screen.getByText('Café Molido')).toBeInTheDocument();
+    expect(screen.getByText('Centro de Conflictos')).toBeInTheDocument();
+  });
+
+  test('manual resolution requires a value and sends it trimmed', async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<ConflictsPage />);
+    expect(await screen.findByText('Café Molido')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox'), 'manual');
+    await user.click(screen.getByRole('button', { name: 'Resolver' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Escribe un valor manual para resolver este campo.'
+    );
+    expect(mockApi.resolveConflict).not.toHaveBeenCalled();
+
+    await user.type(screen.getByPlaceholderText('Valor manual'), '  4200  ');
+    await user.click(screen.getByRole('button', { name: 'Resolver' }));
+    await waitFor(() => {
+      expect(mockApi.resolveConflict).toHaveBeenCalledWith('cf-1', {
+        field: 'price',
+        resolution: 'manual',
+        manual_value: '4200',
+      });
+    });
   });
 
   test('shows error view and recovers on Reintentar', async () => {

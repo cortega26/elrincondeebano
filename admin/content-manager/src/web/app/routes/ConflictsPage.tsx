@@ -5,6 +5,7 @@ import { Badge } from '../ui/Badge.tsx';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { TableSkeleton } from '../ui/Skeleton.tsx';
+import { Feedback } from '../components/Feedback.tsx';
 
 const client = new ContentManagerClient();
 
@@ -48,34 +49,60 @@ interface ConflictsResponse {
   summary: ConflictsSummary;
 }
 
+const FIELD_LABEL: Record<string, string> = {
+  name: 'Nombre',
+  description: 'Descripción',
+  price: 'Precio',
+  discount: 'Descuento',
+  stock: 'Stock',
+  category: 'Categoría',
+  image_path: 'Imagen',
+  image_avif_path: 'Imagen AVIF',
+  is_archived: 'Archivado',
+};
+
+function fieldLabel(field: string): string {
+  return FIELD_LABEL[field] ?? field;
+}
+
+const CONFLICT_STATUS_LABEL: Record<string, string> = {
+  unresolved: 'Sin resolver',
+  resolving: 'Resolviendo',
+  resolved: 'Resuelto',
+  retrying: 'Reintentando',
+  failed: 'Fallido',
+};
+
+const CONFLICT_STATUS_TONE: Record<string, 'warning' | 'info' | 'success' | 'brand' | 'danger'> = {
+  unresolved: 'warning',
+  resolving: 'info',
+  resolved: 'success',
+  retrying: 'brand',
+  failed: 'danger',
+};
+
+const RESOLUTION_LABEL: Record<string, string> = {
+  local: 'Local',
+  server: 'Servidor',
+  manual: 'Manual',
+  unresolved: 'Sin resolver',
+};
+
 function statusBadge(status: string): React.ReactElement {
-  const colors: Record<string, string> = {
-    unresolved: '#fff3e0',
-    resolving: '#e3f2fd',
-    resolved: '#e8f5e9',
-    retrying: '#f3e5f5',
-    failed: '#ffebee',
-  };
   return (
-    <span
-      style={{
-        background: colors[status] ?? '#eee',
-        padding: '0.1rem 0.4rem',
-        borderRadius: '3px',
-        fontSize: '0.8rem',
-        fontWeight: 'bold',
-      }}
-    >
-      {status}
-    </span>
+    <Badge tone={CONFLICT_STATUS_TONE[status] ?? 'neutral'}>
+      {CONFLICT_STATUS_LABEL[status] ?? status}
+    </Badge>
   );
 }
 
 export function ConflictsPage(): React.ReactElement {
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<ConflictsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [fieldResolutions, setFieldResolutions] = useState<
     Record<string, { resolution: string; manualValue: string }>
@@ -85,14 +112,14 @@ export function ConflictsPage(): React.ReactElement {
 
   const fetchConflicts = async (): Promise<void> => {
     setLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
       const result = (await client.getConflicts(
         activeTab ? { status: activeTab } : undefined
       )) as unknown as ConflictsResponse;
       setData(result);
     } catch (err) {
-      setError((err as Error).message);
+      setLoadError((err as Error).message);
     } finally {
       setLoading(false);
     }
@@ -129,52 +156,78 @@ export function ConflictsPage(): React.ReactElement {
 
   async function handleResolveField(conflictId: string, field: string): Promise<void> {
     const fr = getFieldResolution(conflictId, field);
+    setActionError(null);
     if (!fr.resolution) {
-      setError('Selecciona una resolución (local, server o manual)');
+      setActionError('Selecciona una resolución (local, servidor o manual).');
+      return;
+    }
+    if (fr.resolution === 'manual' && !fr.manualValue.trim()) {
+      setActionError('Escribe un valor manual para resolver este campo.');
       return;
     }
 
+    const key = `${conflictId}::${field}`;
+    setBusyKey(`resolve:${key}`);
     try {
       const body: ConflictResolveRequest = {
         field,
         resolution: fr.resolution as ConflictResolveRequest['resolution'],
       };
-      if (fr.resolution === 'manual' && fr.manualValue) {
-        body.manual_value = fr.manualValue;
+      if (fr.resolution === 'manual') {
+        body.manual_value = fr.manualValue.trim();
       }
       await client.resolveConflict(conflictId, body);
-
-      setFeedback(`Campo "${field}" resuelto`);
-      void fetchConflicts();
+      setFieldResolutions((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      setFeedback(`Campo "${fieldLabel(field)}" resuelto`);
+      await fetchConflicts();
     } catch (err) {
-      setError((err as Error).message);
+      setActionError((err as Error).message);
+    } finally {
+      setBusyKey(null);
     }
   }
 
   async function handleRetry(conflictId: string): Promise<void> {
+    setActionError(null);
+    setBusyKey(`retry:${conflictId}`);
     try {
       await client.retryConflict(conflictId);
-
       setFeedback('Conflicto reenviado para reintento');
-      void fetchConflicts();
+      await fetchConflicts();
     } catch (err) {
-      setError((err as Error).message);
+      setActionError((err as Error).message);
+    } finally {
+      setBusyKey(null);
     }
   }
 
-  if (error) {
+  if (loadError && !data) {
     return (
       <main role="main" aria-label="Conflictos">
-        <h1>Conflictos</h1>
-        <p role="alert">{error}</p>
-        <button
-          onClick={() => {
-            setError(null);
-            void fetchConflicts();
-          }}
-        >
-          Reintentar
-        </button>
+        <div className="cm-page-header">
+          <div className="cm-page-header__title">
+            <h1>Conflictos</h1>
+            <span className="cm-page-header__subtitle">No se pudieron cargar los conflictos.</span>
+          </div>
+        </div>
+        <section className="cm-section" aria-label="Error de carga">
+          <div role="alert" className="cm-feedback cm-feedback--error">
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            className="btn--primary"
+            onClick={() => {
+              void fetchConflicts();
+            }}
+          >
+            Reintentar
+          </button>
+        </section>
       </main>
     );
   }
@@ -197,6 +250,16 @@ export function ConflictsPage(): React.ReactElement {
         </div>
       </div>
 
+      {actionError && (
+        <Feedback kind="error" onDismiss={() => setActionError(null)}>
+          {actionError}
+        </Feedback>
+      )}
+      {loadError && data && (
+        <Feedback kind="error" onDismiss={() => setLoadError(null)}>
+          {`No se pudieron actualizar los conflictos: ${loadError}`}
+        </Feedback>
+      )}
       {feedback && (
         <div role="status" aria-live="polite" className="cm-feedback cm-feedback--success">
           <span>{feedback}</span>
@@ -264,7 +327,9 @@ export function ConflictsPage(): React.ReactElement {
                 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}
               >
                 <strong>{conflict.entity_name ?? conflict.entity_id}</strong>
-                <Badge tone="info">{conflict.entity_type}</Badge>
+                <Badge tone="info">
+                  {conflict.entity_type === 'product' ? 'Producto' : conflict.entity_type}
+                </Badge>
                 {statusBadge(conflict.status)}
               </div>
               <span className="cm-field__hint">
@@ -306,7 +371,7 @@ export function ConflictsPage(): React.ReactElement {
                           background: isResolved ? 'var(--color-success-bg)' : undefined,
                         }}
                       >
-                        <td style={{ fontWeight: 600 }}>{fc.field}</td>
+                        <td style={{ fontWeight: 600 }}>{fieldLabel(fc.field)}</td>
                         <td
                           style={{
                             maxWidth: '180px',
@@ -340,7 +405,7 @@ export function ConflictsPage(): React.ReactElement {
                         <td style={{ textAlign: 'center' }}>
                           {isResolved ? (
                             <Badge tone="success">
-                              {fc.resolution}
+                              {RESOLUTION_LABEL[fc.resolution] ?? fc.resolution}
                               {fc.manual_value !== undefined
                                 ? `: ${JSON.stringify(fc.manual_value)}`
                                 : ''}
@@ -356,7 +421,8 @@ export function ConflictsPage(): React.ReactElement {
                                   })
                                 }
                                 style={{ minHeight: '28px' }}
-                                aria-label={`Resolución para ${fc.field}`}
+                                aria-label={`Resolución para ${fieldLabel(fc.field)}`}
+                                disabled={busyKey !== null}
                               >
                                 <option value="">—</option>
                                 <option value="local">Usar local</option>
@@ -375,6 +441,7 @@ export function ConflictsPage(): React.ReactElement {
                                   }
                                   placeholder="Valor manual"
                                   style={{ width: '90px', minHeight: '28px' }}
+                                  disabled={busyKey !== null}
                                 />
                               )}
                               <button
@@ -383,6 +450,7 @@ export function ConflictsPage(): React.ReactElement {
                                 onClick={() => {
                                   void handleResolveField(conflict.id, fc.field);
                                 }}
+                                disabled={busyKey !== null}
                               >
                                 Resolver
                               </button>
@@ -404,6 +472,7 @@ export function ConflictsPage(): React.ReactElement {
                   onClick={() => {
                     void handleRetry(conflict.id);
                   }}
+                  disabled={busyKey !== null}
                 >
                   Reintentar sincronización
                 </button>
@@ -418,7 +487,7 @@ export function ConflictsPage(): React.ReactElement {
                 <table className="cm-table" style={{ marginTop: '0.5rem' }}>
                   <thead>
                     <tr>
-                      <th>Timestamp</th>
+                      <th>Fecha</th>
                       <th>Campo</th>
                       <th>De</th>
                       <th>A</th>
@@ -428,9 +497,9 @@ export function ConflictsPage(): React.ReactElement {
                     {conflict.resolution_audit.map((entry, i) => (
                       <tr key={i}>
                         <td>{new Date(entry.timestamp).toLocaleString('es-CL')}</td>
-                        <td>{entry.field}</td>
-                        <td>{entry.from}</td>
-                        <td>{entry.to}</td>
+                        <td>{fieldLabel(entry.field)}</td>
+                        <td>{RESOLUTION_LABEL[entry.from] ?? entry.from}</td>
+                        <td>{RESOLUTION_LABEL[entry.to] ?? entry.to}</td>
                       </tr>
                     ))}
                   </tbody>
