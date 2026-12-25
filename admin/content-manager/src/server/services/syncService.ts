@@ -345,6 +345,11 @@ export class SyncService {
       : undefined;
 
     if (existing) {
+      // Plan 298: validate on a clone, assign only on success. Mutating the
+      // live catalog object before safeParse let a poisoned snapshot stay in
+      // memory even when this change was reported failed — and the caller
+      // then wrote the whole catalog if any other change applied.
+      const candidate = structuredClone(existing) as unknown as Record<string, unknown>;
       for (const [field, value] of Object.entries(snapshot)) {
         if (
           field === 'id' ||
@@ -354,10 +359,13 @@ export class SyncService {
         ) {
           continue;
         }
-        (existing as unknown as Record<string, unknown>)[field] = value;
+        candidate[field] = value;
       }
-      existing.rev = Math.max(existing.rev, rev);
-      return productSchema.safeParse(existing).success;
+      candidate['rev'] = Math.max(existing.rev, rev);
+      if (!productSchema.safeParse(candidate).success) return false;
+      Object.assign(existing, candidate);
+      index?.set(existing.id, existing);
+      return true;
     }
 
     const id = lookupProductId ?? String(snapshot['id'] ?? '');

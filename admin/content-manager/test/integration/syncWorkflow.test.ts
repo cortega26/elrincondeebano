@@ -418,6 +418,53 @@ test('pull with an invalid snapshot is rejected: catalog intact, cursor unchange
   }
 });
 
+test('pull with an invalid update to an existing product + a valid change never mutates the existing product', async () => {
+  const dir = createTempDir();
+  setup(dir);
+  try {
+    const app = createApp({ repoRoot: dir, enableWrites: true, logger: false });
+    await app.ready();
+    const ch = credHeaders(app);
+    await enableSync(app, fakeRemoteBase);
+
+    pullPayload = {
+      changes: [
+        {
+          product_snapshot: { name: 'Existing', price: 'abc', category: 'x', stock: true },
+          rev: 2,
+          product_id: 'existing-1',
+        },
+        {
+          product_snapshot: { name: 'Remote valid', price: 1234, category: 'x', stock: true },
+          rev: 1,
+          product_id: 'remote-valid-1',
+        },
+      ],
+      to_rev: 3,
+    };
+    const now = await app.inject({ method: 'POST', url: '/api/v1/sync/now', headers: ch });
+    const body = now.json<{ pulled: number; pull_error: string | null }>();
+    expect(body.pulled).toBe(1);
+    expect(body.pull_error).not.toBeNull();
+
+    const raw = readFileSync(resolve(dir, 'data', 'product_data.json'), 'utf8');
+    const catalog = JSON.parse(raw);
+    const existing = catalog.products.find((p: { id: string }) => p.id === 'existing-1');
+    expect(existing.price).toBe(500);
+    expect(existing.rev).toBe(1);
+    expect(catalog.products.find((p: { id: string }) => p.id === 'remote-valid-1')?.price).toBe(
+      1234
+    );
+    // The file remains loadable by the canonical read path (no poisoned state).
+    const list = await app.inject({ method: 'GET', url: '/api/v1/products' });
+    expect(list.statusCode).toBe(200);
+
+    await app.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('push whose local apply fails stays errored with retry, never synced', async () => {
   const dir = createTempDir();
   setup(dir);
@@ -625,7 +672,7 @@ test('GET /api/v1/sync/events streams the sync status over SSE (plan 127 F3.4)',
             }
           });
           res.on('error', reject);
-        },
+        }
       );
       req = r;
       r.on('error', reject);
@@ -636,7 +683,7 @@ test('GET /api/v1/sync/events streams the sync status over SSE (plan 127 F3.4)',
         expect(chunks).toContain('data: {');
         expect(chunks).toContain('retry: 5000');
       },
-      { timeout: 3000, interval: 50 },
+      { timeout: 3000, interval: 50 }
     );
     (req as http.ClientRequest | null)?.destroy();
     await Promise.race([
@@ -694,7 +741,7 @@ test('plan 139: 3rd concurrent SSE connection gets 429 and cap releases on close
         });
         expect(result.status).toBe(429);
       },
-      { timeout: 3000, interval: 50 },
+      { timeout: 3000, interval: 50 }
     );
 
     // Close one connection and ensure a new one succeeds — poll for observable cap release
@@ -705,7 +752,7 @@ test('plan 139: 3rd concurrent SSE connection gets 429 and cap releases on close
         expect(c3.res.statusCode).toBe(200);
         c3.req.destroy();
       },
-      { timeout: 3000, interval: 50 },
+      { timeout: 3000, interval: 50 }
     );
     await new Promise<void>((r) => setImmediate(r as () => void));
 
@@ -729,7 +776,7 @@ test('plan 139: 3rd concurrent SSE connection gets 429 and cap releases on close
         expect(result.status).toBe(429);
         expect(result.body).toContain('SSE_CONNECTIONS_LIMITED');
       },
-      { timeout: 3000, interval: 50 },
+      { timeout: 3000, interval: 50 }
     );
     expect(raw429!.status).toBe(429);
     expect(raw429!.body).toContain('SSE_CONNECTIONS_LIMITED');
