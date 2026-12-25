@@ -46,6 +46,8 @@
 | Ocho productos aún con foto en `assets/images/web/` (p. ej. Almendras, misma categoría que Pistacho) | plan 315 (fase 2) — solo se movió Pistacho; las demás no se tocaron | El dueño pide reubicarlas, o se vuelve a subir cada foto desde el admin (el servidor ya la coloca por categoría) | 2026-12-19 / re-subida o limpieza de assets | DEFERRED |
 | `mediaRelocation.ts` (plan 097) usa la clave de categoría cruda como carpeta | plan 315 — la convención real es `imageDirForCategory` (`mediaPlacement.ts`) | Se use la relocalización de plan 097 o se unifique con `mediaPlacement.ts` | 2026-12-19 / uso de plan 097 | DEFERRED |
 | Un e2e de Playwright que suba una foto real en el navegador | plan 315 — la subida está cubierta por tests de integración del API, de componente y el e2e de media (PNG vía API) | Regresión de la subida que esos tests no detecten | 2026-12-19 / regresión | DEFERRED |
+| `window.confirm` nativos restantes en Medios (descartar intent/batch) y en HistoryPage/SyncStoreButton | plan 318 — `media-workbench.spec.ts` y `change-set.spec.ts` asertan el diálogo nativo; Productos ya migró a `Modal` | Se retome la migración a `Modal` en esas pantallas o se actualicen ambos E2E | 2026-12-25 / próximo plan UX del admin | DEFERRED |
+| Búsqueda/filtro dedicado en el selector de productos de Medios | plan 318 — el selector ya carga todos los productos paginados (tope 50×200); no se agrega búsqueda | El catálogo crece y el selector de 200+ opciones se vuelve difícil de usar | 2026-12-25 / crecimiento del catálogo | DEFERRED |
 
 ## Resolved
 

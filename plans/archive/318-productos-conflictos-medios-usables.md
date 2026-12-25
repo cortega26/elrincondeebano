@@ -1,6 +1,6 @@
 # 318 — Content Manager: Productos, Conflictos y Medios usables y correctos
 
-**Estado:** IN PROGRESS
+**Estado:** DONE — 2026-12-25 (`d78f5236`, `ad55230e`, `ead82b79`, `bab84a42`)
 **Prioridad:** P1 (pantalla diaria de Productos + integridad de estados en Conflictos y Medios)
 **Esfuerzo:** M
 **Depende de:** 317 (Categorías, Subcategorías, Grupos y Vitrina usables)
@@ -205,19 +205,41 @@ productos"` (contrato de código a11y).
 
 ## Verificación
 
-Pasos previstos al cierre (resultados se anotan aquí):
+Resultado (2026-12-25):
 
-1. Tests foco por commit:
-   `cd admin/content-manager && npx vitest run test/web/productsPage.test.tsx test/web/productListAndForm.test.tsx test/web/productsFeedback.test.tsx test/web/productsUndo.test.tsx test/web/uxOverhaul.test.tsx test/web/secondaryPages.test.tsx test/web/mediaPage.test.tsx test/contract/a11ySourceContract.test.ts`
-2. `npm run admin:test`, `npm run admin:typecheck`, `npm run admin:lint`, `npm run admin:build` desde la raíz.
-3. E2E foco con `PLAYWRIGHT_SKIP_BUILD=1`:
-   - `npx playwright test -c playwright.scope.config.ts` (incluye el flujo modal actualizado)
-   - `npx playwright test -c playwright.config.ts test/e2e/content-manager-smoke.spec.ts`
-   - `npx playwright test -c playwright.products.config.ts` (formulario lazy)
-   - `npx playwright test -c playwright.media.config.ts test/e2e/media-workbench.spec.ts`
-4. `node tools/check-plan-archive.mjs` y `npm run guardrails:assets`.
-5. Cierre: actualizar fila en `plans/README.md`, mover el plan a `plans/archive/` con `git mv`
-   y registrar los `**Deferred:**` en `docs/operations/DEFERRALS.md` en el mismo commit.
+- `npm run admin:test` — 132 archivos, 1062 tests verdes (incluye los nuevos casos de
+  Productos, Conflictos y Medios).
+- `npm run admin:typecheck`, `npm run admin:lint` (0 errores, 262 warnings) y
+  `npm run admin:build` — verdes.
+- E2E con `PLAYWRIGHT_SKIP_BUILD=1`:
+  - `playwright.scope.config.ts` — 17/17 verdes (incluye los flujos modales de purga y
+    edición masiva actualizados).
+  - `playwright.config.ts test/e2e/content-manager-smoke.spec.ts` — 15/15 verdes.
+  - `playwright.products.config.ts` — 2/2 verdes.
+  - `playwright.media.config.ts test/e2e/media-workbench.spec.ts` — 3/3 verdes.
+- `node tools/check-plan-archive.mjs` y `npm run guardrails:assets` (0 assets huérfanos,
+  1269 referencias) — verdes.
+
+Pasos ejecutados según el plan original:
+
+1. Tests foco por commit: `productsPage`, `productListAndForm`, `productsFeedback`,
+   `productsUndo`, `uxOverhaul`, `secondaryPages`, `mediaPage` y
+   `a11ySourceContract`.
+2. `npm run admin:test`, `npm run admin:typecheck`, `npm run admin:lint`, `npm run admin:build`.
+3. E2E foco smoke + scope + products + media.
+4. `node tools/check-plan-archive.mjs` + `npm run guardrails:assets`.
+
+## Deferred
+
+Registrados en [`DEFERRALS`](../docs/operations/DEFERRALS.md) en el mismo commit de cierre:
+
+- `window.confirm` nativos restantes en Medios (`Descartar` de intents y batch) y en
+  `HistoryPage` / `SyncStoreButton`: el plan los deja fuera porque
+  `media-workbench.spec.ts` y `change-set.spec.ts` asertan el diálogo nativo. Reabrir al
+  retomar la migración a `Modal` en esas pantallas (actualizando ambos E2E).
+- Búsqueda/filtro dentro del selector de productos de Medios: el selector ya incluye todos
+  los productos paginados; una búsqueda dedicada queda para una iteración posterior si el
+  catálogo sigue creciendo.
 
 ## Rollback
 
