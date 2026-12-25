@@ -174,4 +174,20 @@ describe('SyncStoreButton', () => {
       expect(setOpError).toHaveBeenCalledWith(expect.stringMatching(/push failed/i));
     });
   });
+
+  test('git status failure shows unknown state and blocks publish', async () => {
+    mockApi.getGitStatus.mockResolvedValue(
+      gitStatus({ status_error: 'fatal: not a git repository' })
+    );
+    const user = userEvent.setup();
+    const { setOpError } = renderButton();
+
+    const button = await screen.findByRole('button', { name: /sincronizar tienda/i });
+    expect(button).toHaveTextContent('Estado de Git desconocido');
+    await user.click(button);
+    expect(mockApi.publish).not.toHaveBeenCalled();
+    expect(setOpError).toHaveBeenCalledWith(
+      expect.stringMatching(/No se pudo leer el estado de Git/i)
+    );
+  });
 });

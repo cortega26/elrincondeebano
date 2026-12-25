@@ -373,9 +373,13 @@ export function PublicationPage(): React.ReactElement {
               style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}
             >
               <strong>Rama:</strong> <code>{gitStatus.branch}</code>
-              <Badge tone={gitStatus.dirty ? 'warning' : 'success'}>
-                {gitStatus.dirty ? 'Con cambios' : 'Limpio'}
-              </Badge>
+              {gitStatus.status_error ? (
+                <Badge tone="warning">Estado desconocido</Badge>
+              ) : (
+                <Badge tone={gitStatus.dirty ? 'warning' : 'success'}>
+                  {gitStatus.dirty ? 'Con cambios' : 'Limpio'}
+                </Badge>
+              )}
               {gitStatus.hasConflicts && <Badge tone="danger">Conflictos</Badge>}
               {(gitStatus.ahead > 0 || gitStatus.behind > 0) && (
                 <Badge tone="warning">

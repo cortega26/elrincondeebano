@@ -15,6 +15,7 @@ interface DirtyState {
   changedPaths: number;
   hasConflicts: boolean;
   behind: number;
+  statusError: string | null;
 }
 
 async function loadDirtyState(): Promise<DirtyState> {
@@ -26,6 +27,7 @@ async function loadDirtyState(): Promise<DirtyState> {
     changedPaths: status.catalog_changes.length,
     hasConflicts: status.hasConflicts,
     behind: status.behind,
+    statusError: status.status_error ?? null,
   };
 }
 
@@ -168,6 +170,10 @@ function useSyncStore(
       }
     }
 
+    if (state.statusError) {
+      setOpError('No se pudo leer el estado de Git. Revisa el repositorio antes de sincronizar.');
+      return;
+    }
     if (state.hasConflicts) {
       setOpError('Hay conflictos de Git sin resolver. Resuélvelos en la página Publicación.');
       return;
@@ -211,10 +217,14 @@ export function SyncStoreButton({
 
   let label = 'Sincronizar tienda';
   let buttonClass = 'btn--primary';
-  let iconName: 'send' | 'check' | 'refresh' = 'send';
+  let iconName: 'send' | 'check' | 'refresh' | 'alert-triangle' = 'send';
   if (running) {
     label = progress === null ? 'Sincronizando…' : `Sincronizando… ${progress}%`;
     iconName = 'refresh';
+  } else if (dirty !== null && dirty.statusError) {
+    label = 'Estado de Git desconocido';
+    buttonClass = 'btn--ghost';
+    iconName = 'alert-triangle';
   } else if (dirty !== null && !dirty.dirty) {
     label = 'Tienda al día';
     buttonClass = 'cm-stock-toggle--in';

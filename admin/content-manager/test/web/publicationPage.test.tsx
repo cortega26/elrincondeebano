@@ -304,4 +304,26 @@ describe('PublicationPage pull/push honesty (plan 291)', () => {
     expect(await screen.findByText('Push ✓')).toBeInTheDocument();
     expect(mockApi.pushPendingGit).toHaveBeenCalledTimes(1);
   });
+
+  test('git status failure shows Estado desconocido instead of Limpio', async () => {
+    mockApi.getGitStatus.mockResolvedValue({
+      branch: '?',
+      dirty: false,
+      staged: [],
+      unstaged: [],
+      untracked: [],
+      ahead: 0,
+      behind: 0,
+      hasConflicts: false,
+      catalog_dirty: false,
+      catalog_changes: [],
+      status_error: 'fatal: not a git repository',
+    } as unknown as Awaited<ReturnType<typeof mockApi.getGitStatus>>);
+    const user = userEvent.setup();
+    renderWithRouter(<PublicationPage />);
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Estado desconocido')).toBeInTheDocument();
+    expect(screen.queryByText('Limpio')).not.toBeInTheDocument();
+  });
 });

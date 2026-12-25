@@ -1066,3 +1066,70 @@ test('push-pending pushes only when there are ahead commits (plan 291)', async (
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('git status failure fail-closes pull and push-pending with 502 (plan 298)', async () => {
+  const dir = createTempRepo();
+  try {
+    const { default: Fastify } = await import('fastify');
+    let pullCalled = false;
+    let pushCalled = false;
+    const git = {
+      getChanges: async () => ({
+        branch: '?',
+        dirty: false,
+        staged: [],
+        unstaged: [],
+        untracked: [],
+        ahead: 2,
+        behind: 0,
+        hasConflicts: false,
+        status_error: 'fatal: not a git repository',
+      }),
+      pull: async () => {
+        pullCalled = true;
+        return { success: true };
+      },
+      push: async () => {
+        pushCalled = true;
+        return { success: true };
+      },
+    } as unknown as GitAdapter;
+
+    const app = Fastify({ logger: false });
+    await publicationRoutes(
+      app,
+      {} as never,
+      new JobRunner(),
+      git,
+      { isEnabled: true } as never,
+      dir,
+      {
+        scheduledPublications: new ScheduledPublications(dir),
+        idempotencyStore: new PersistentIdempotencyStore(dir, 200),
+        enableWrites: false,
+      }
+    );
+    await app.ready();
+
+    const pull = await app.inject({ method: 'POST', url: '/git/pull' });
+    expect(pull.statusCode).toBe(502);
+    expect(pull.json<{ error: { code: string } }>().error.code).toBe('GIT_STATUS_UNAVAILABLE');
+
+    const push = await app.inject({ method: 'POST', url: '/git/push-pending' });
+    expect(push.statusCode).toBe(502);
+    expect(push.json<{ error: { code: string } }>().error.code).toBe('GIT_STATUS_UNAVAILABLE');
+
+    const status = await app.inject({ method: 'GET', url: '/git/status' });
+    expect(status.statusCode).toBe(200);
+    expect(status.json<{ status_error: string }>().status_error).toBe(
+      'fatal: not a git repository'
+    );
+    expect(status.body).not.toContain('GIT_STATUS_UNAVAILABLE');
+
+    expect(pullCalled).toBe(false);
+    expect(pushCalled).toBe(false);
+
+    await app.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

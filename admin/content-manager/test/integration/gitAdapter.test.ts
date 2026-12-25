@@ -1,4 +1,4 @@
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -81,6 +81,26 @@ test('getChanges reports no conflicts on a clean repo', async () => {
     expect(changes.behind).toBe(0);
     expect(changes.dirty).toBe(false);
     expect(changes.staged).toHaveLength(0);
+    expect(changes.status_error).toBeNull();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('getChanges exposes a truncated status_error when git status fails (plan 298)', async () => {
+  const { root, repoDir } = makeCleanRepo();
+  try {
+    const adapter = new GitAdapter(repoDir);
+    const spy = vi.spyOn(adapter, 'status').mockResolvedValue({
+      success: false,
+      error: `fatal: ${'x'.repeat(900)}`,
+      exitCode: 128,
+    });
+    const changes = await adapter.getChanges();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(changes.status_error).not.toBeNull();
+    expect(changes.status_error!.startsWith('fatal: ')).toBe(true);
+    expect(changes.status_error!.length).toBeLessThanOrEqual(500);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

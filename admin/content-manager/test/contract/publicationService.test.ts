@@ -32,6 +32,7 @@ function makeGitChanges(
     ahead: 0,
     behind: 0,
     hasConflicts: false,
+    status_error: null,
     ...overrides,
   };
 }

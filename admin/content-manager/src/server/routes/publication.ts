@@ -29,10 +29,25 @@ export interface GitStatusResponse {
   ahead: number;
   behind: number;
   hasConflicts: boolean;
+  /** Plan 298: non-null when `git status` failed — the tree state is unknown. */
+  status_error: string | null;
   /** True when at least one manifest-owned path (catalog/storefront/assets) changed. */
   catalog_dirty: boolean;
   /** The manifest-owned changed paths — what a publication would commit. */
   catalog_changes: string[];
+}
+
+function gitStatusUnavailable(statusError: string | null): {
+  error: { code: string; message: string };
+} | null {
+  if (!statusError) return null;
+  // Do not echo raw stderr (may contain absolute paths) in the HTTP response.
+  return {
+    error: {
+      code: 'GIT_STATUS_UNAVAILABLE',
+      message: 'No se pudo leer el estado de Git; no se ejecutó la operación.',
+    },
+  };
 }
 
 export interface PublicationJobResult {
@@ -76,6 +91,9 @@ interface PublicationJobParams {
 // then reports lint-staged noise instead of the real reason.
 async function assertCatalogChanges(git: GitAdapter, manifest: PublicationManifest): Promise<void> {
   const changes = await git.getChanges();
+  if (changes.status_error) {
+    throw new Error('No se pudo leer el estado de Git; publicación cancelada.');
+  }
   if (catalogChanges(manifest, changes).length === 0) {
     throw new Error(
       'No hay cambios de catálogo para publicar (data/, assets/images/ o storefront).'
@@ -112,6 +130,9 @@ async function runPublicationJob(
 
     const gitChanges = await git.getChanges();
     checkCancel();
+    if (gitChanges.status_error) {
+      throw new Error('No se pudo leer el estado de Git; publicación cancelada.');
+    }
     const preflight = runPreflight(manifest, gitChanges);
     if (!preflight.ok) {
       throw new Error(`Preflight failed: ${preflight.errors.join('; ')}`);
@@ -290,7 +311,7 @@ async function resolveCrashedPublication(
       // Plan 291: a commit without a push is not a completed publication.
       const ahead = await deps.git
         .getChanges()
-        .then((changes) => changes.ahead)
+        .then((changes) => (changes.status_error ? null : changes.ahead))
         .catch(() => null);
       if (ahead !== 0) {
         deps.scheduledPublications.fail(
@@ -390,6 +411,7 @@ export async function publicationRoutes(
       ahead: changes.ahead,
       behind: changes.behind,
       hasConflicts: changes.hasConflicts,
+      status_error: changes.status_error,
       catalog_dirty: pendingCatalogChanges.length > 0,
       catalog_changes: pendingCatalogChanges,
     };
@@ -406,6 +428,10 @@ export async function publicationRoutes(
     }
 
     const changes = await git.getChanges();
+    const statusFailure = gitStatusUnavailable(changes.status_error);
+    if (statusFailure) {
+      return reply.status(502).send(statusFailure);
+    }
     if (changes.dirty) {
       return reply.status(409).send({
         error: {
@@ -452,6 +478,10 @@ export async function publicationRoutes(
     }
 
     const changes = await git.getChanges();
+    const statusFailure = gitStatusUnavailable(changes.status_error);
+    if (statusFailure) {
+      return reply.status(502).send(statusFailure);
+    }
     if (!(changes.ahead > 0)) {
       return reply.status(409).send({
         error: { code: 'NOTHING_TO_PUSH', message: 'No hay commits pendientes de push.' },
@@ -494,6 +524,7 @@ export async function publicationRoutes(
         ahead: changes.ahead,
         behind: changes.behind,
         hasConflicts: changes.hasConflicts,
+        status_error: changes.status_error,
       },
     };
   });

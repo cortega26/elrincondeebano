@@ -25,6 +25,8 @@ export interface GitStatusResponse {
   ahead: number;
   behind: number;
   hasConflicts: boolean;
+  /** Present when `git status` failed: the tree state is unknown. */
+  status_error?: string | null;
   /** True when at least one manifest-owned path (catalog/storefront/assets) changed. */
   catalog_dirty: boolean;
   /** The manifest-owned changed paths — what a publication would commit. */

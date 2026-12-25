@@ -166,6 +166,7 @@ export class GitAdapter {
     ahead: number;
     behind: number;
     hasConflicts: boolean;
+    status_error: string | null;
   }> {
     const statusResult = await this.status();
     const branchResult = await this.branch();
@@ -175,11 +176,18 @@ export class GitAdapter {
       statusResult.success && statusResult.output
         ? parsePorcelainStatus(statusResult.output)
         : { staged: [], unstaged: [], untracked: [], ahead: 0, behind: 0, hasConflicts: false };
+    // Plan 298: a failed `git status` must be visible, never reported as a
+    // clean tree. Callers that make decisions check status_error before the
+    // dirty/conflict/ahead gates.
+    const statusError = statusResult.success
+      ? null
+      : (statusResult.error ?? 'git status failed').trim().slice(0, 500);
 
     return {
       branch,
       dirty: parsed.staged.length > 0 || parsed.unstaged.length > 0 || parsed.untracked.length > 0,
       ...parsed,
+      status_error: statusError,
     };
   }
 }
