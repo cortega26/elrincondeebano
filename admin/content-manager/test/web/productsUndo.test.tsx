@@ -3,7 +3,7 @@
 // rendered page), purged products don't block the rest, and an empty undo
 // reports instead of hitting the batch non-empty guard.
 
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { describe, test, expect, vi, beforeEach } from 'vitest';
@@ -59,9 +59,10 @@ beforeEach(() => {
 });
 
 async function applyDiscountTen(user: ReturnType<typeof userEvent.setup>) {
-  // Defaults are already set_discount_percent + value 10; the page-scope
-  // confirm is accepted.
+  // Defaults are already set_discount_percent + value 10; confirm the modal.
   await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Confirmar aplicación masiva' });
+  await user.click(within(dialog).getByRole('button', { name: 'Aplicar cambios' }));
 }
 
 describe('ProductsPage undo from server snapshots (plan 174)', () => {

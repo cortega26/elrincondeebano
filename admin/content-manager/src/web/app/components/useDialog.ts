@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react';
 export function useDialog(
   isOpen: boolean,
   onClose: () => void,
-  opts?: { labelId?: string }
+  opts?: { labelId?: string; initialFocusRef?: React.RefObject<HTMLElement | null> }
 ): React.RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -29,6 +29,11 @@ export function useDialog(
       ).filter((el) => !el.hasAttribute('disabled') && el.offsetParent !== null);
 
     const focusFirst = (): void => {
+      const preferred = opts?.initialFocusRef?.current;
+      if (preferred && preferred.isConnected) {
+        preferred.focus();
+        return;
+      }
       const items = focusables();
       (items[0] ?? container).focus();
     };
@@ -61,7 +66,7 @@ export function useDialog(
       // may have remounted it while the dialog was open).
       if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [isOpen, opts?.labelId]);
+  }, [isOpen, opts?.labelId, opts?.initialFocusRef]);
 
   return ref;
 }

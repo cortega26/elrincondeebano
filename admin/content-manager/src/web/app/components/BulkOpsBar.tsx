@@ -3,6 +3,41 @@ import type { CategoryRecord } from '../../../shared/schemas/category.ts';
 import { Badge } from '../ui/Badge.tsx';
 import { Icon } from '../ui/Icon.tsx';
 
+export const BULK_ACTION_LABEL: Record<string, string> = {
+  set_discount_percent: 'Descuento %',
+  set_discount_fixed: 'Descuento fijo',
+  set_price_delta_percent: 'Variar precio ±%',
+  set_stock: 'Stock',
+  set_category: 'Categoría',
+};
+
+export const BULK_FIELD_LABEL: Record<string, string> = {
+  price: 'Precio',
+  discount: 'Descuento',
+  stock: 'Stock',
+  category: 'Categoría',
+};
+
+export function formatBulkValue(
+  field: string,
+  value: number | boolean | string | null | undefined,
+  categoryLabels?: ReadonlyMap<string, string>
+): string {
+  if (value === null || value === undefined) return '—';
+  if (field === 'stock') {
+    return value === true || value === 'true' ? 'Con stock' : 'Sin stock';
+  }
+  if (field === 'price' || field === 'discount') {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) ? `$${numeric.toLocaleString('es-CL')}` : String(value);
+  }
+  if (field === 'category') {
+    const key = String(value);
+    return categoryLabels?.get(key) ?? (key || 'Sin categoría');
+  }
+  return String(value);
+}
+
 export interface BulkChange {
   product_id: string;
   name: string;
@@ -52,6 +87,10 @@ export function BulkOpsBar({
   onUndo: () => void;
   onRedo: () => void;
 }): React.ReactElement {
+  const categoryLabels = new Map(
+    categories.map((c) => [c.key, c.display_name?.default ?? c.key] as const)
+  );
+
   return (
     <>
       <div
@@ -74,11 +113,13 @@ export function BulkOpsBar({
           aria-label="Acción masiva"
           style={{ minHeight: '28px' }}
         >
-          <option value="set_discount_percent">Dto. %</option>
-          <option value="set_discount_fixed">Dto. fijo</option>
-          <option value="set_price_delta_percent">Precio ±%</option>
-          <option value="set_stock">Stock ON/OFF</option>
-          <option value="set_category">Categoría</option>
+          <option value="set_discount_percent">{BULK_ACTION_LABEL.set_discount_percent}</option>
+          <option value="set_discount_fixed">{BULK_ACTION_LABEL.set_discount_fixed}</option>
+          <option value="set_price_delta_percent">
+            {BULK_ACTION_LABEL.set_price_delta_percent}
+          </option>
+          <option value="set_stock">{BULK_ACTION_LABEL.set_stock}</option>
+          <option value="set_category">{BULK_ACTION_LABEL.set_category}</option>
         </select>
 
         {bulkAction === 'set_stock' ? (
@@ -201,11 +242,11 @@ export function BulkOpsBar({
               {bulkPreview.map((c, i) => (
                 <tr key={`${c.product_id}-${i}`}>
                   <td>{c.name}</td>
-                  <td>
-                    <code>{c.field}</code>
+                  <td>{BULK_FIELD_LABEL[c.field] ?? c.field}</td>
+                  <td>{formatBulkValue(c.field, c.old_value, categoryLabels)}</td>
+                  <td style={{ fontWeight: 700 }}>
+                    {formatBulkValue(c.field, c.new_value, categoryLabels)}
                   </td>
-                  <td>{String(c.old_value)}</td>
-                  <td style={{ fontWeight: 700 }}>{String(c.new_value)}</td>
                 </tr>
               ))}
             </tbody>

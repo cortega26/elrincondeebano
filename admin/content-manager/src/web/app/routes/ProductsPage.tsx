@@ -11,7 +11,8 @@ import {
 } from './undo.ts';
 import { useProductsQuery } from '../components/useProductsQuery.ts';
 import { FilterBar } from '../components/FilterBar.tsx';
-import { BulkOpsBar } from '../components/BulkOpsBar.tsx';
+import { BulkOpsBar, BULK_ACTION_LABEL, formatBulkValue } from '../components/BulkOpsBar.tsx';
+import { ConfirmProductActionModal, DuplicateProductModal } from '../components/ProductDialogs.tsx';
 import { ProductList } from '../components/ProductList.tsx';
 import { ProductInspector } from '../components/ProductInspector.tsx';
 import { Feedback } from '../components/Feedback.tsx';
@@ -45,6 +46,21 @@ interface BulkChange {
   field: string;
   old_value: number | boolean | string;
   new_value: number | boolean | string;
+}
+
+type ProductConfirmKind = 'archive' | 'restore' | 'purge';
+
+interface PendingProductConfirm {
+  kind: ProductConfirmKind;
+  product: ProductResponse;
+}
+
+interface BulkConfirmState {
+  action: string;
+  value: number | boolean | string;
+  ids: string[];
+  scope: 'page' | 'all' | 'selection';
+  count: number;
 }
 
 // Plan 128: the reorder endpoint requires the FULL catalog id list (409
@@ -121,6 +137,11 @@ export function ProductsPage(): React.ReactElement {
   const [missingImageOnly, setMissingImageOnly] = useState(false);
   const [kpiSnapshot, setKpiSnapshot] = useState<CatalogKpiMetrics | null>(null);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const [productConfirm, setProductConfirm] = useState<PendingProductConfirm | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [duplicateTarget, setDuplicateTarget] = useState<ProductResponse | null>(null);
+  const [bulkConfirm, setBulkConfirm] = useState<BulkConfirmState | null>(null);
+  const [bulkApplying, setBulkApplying] = useState(false);
   // Remote-sync panel retired: it only ever showed "Desactivado — No
   // configurado" and its "sync" collided with Sincronizar tienda
   // (publication). Backend routes stay; nothing here reads sync status.
@@ -409,27 +430,27 @@ export function ProductsPage(): React.ReactElement {
     await reload();
   }
 
-  async function handleDuplicate(product: ProductResponse): Promise<void> {
-    const suggested = `${product.name ?? 'Producto'} (copia)`;
-    const name = window.prompt('Nombre de la copia:', suggested)?.trim();
-    if (!name) return;
-    try {
-      await client.createProduct({
-        name,
-        price: product.price,
-        description: product.description ?? '',
-        discount: product.discount ?? 0,
-        stock: Boolean(product.stock),
-        category: product.category ?? '',
-        image_path: product.image_path ?? '',
-        image_avif_path: product.image_avif_path ?? '',
-      });
-      setFeedback(`Duplicado creado: ${name} ✓`);
-      notifyCatalogChanged();
-      await reload();
-    } catch (err) {
-      setOpError((err as Error).message);
-    }
+  function handleDuplicate(product: ProductResponse): void {
+    setDuplicateTarget(product);
+  }
+
+  async function handleDuplicateConfirm(name: string): Promise<void> {
+    const product = duplicateTarget;
+    if (!product) return;
+    await client.createProduct({
+      name,
+      price: product.price,
+      description: product.description ?? '',
+      discount: product.discount ?? 0,
+      stock: Boolean(product.stock),
+      category: product.category ?? '',
+      image_path: product.image_path ?? '',
+      image_avif_path: product.image_avif_path ?? '',
+    });
+    setDuplicateTarget(null);
+    setFeedback(`Duplicado creado: ${name} ✓`);
+    notifyCatalogChanged();
+    await reload();
   }
 
   // Fix (verificación 2026-08-13): a stale revision (another edit/sync
@@ -439,9 +460,10 @@ export function ProductsPage(): React.ReactElement {
   async function withFreshRev(
     id: string,
     op: (freshRev: number) => Promise<unknown>
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await op(data?.items.find((p) => p.id === id)?.rev ?? 0);
+      return true;
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 409) {
         // The stale row's rev no longer matches — refetch the product
@@ -456,29 +478,76 @@ export function ProductsPage(): React.ReactElement {
         if (!fresh) {
           setOpError('El producto cambió; la lista se recargó.');
           await reload();
-          return;
+          return false;
         }
         await op(fresh.rev);
         await reload();
-        return;
+        return true;
       }
       throw err;
     }
   }
 
-  async function handleArchive(id: string, _rev: number): Promise<void> {
+  function handleArchive(id: string, _rev?: number): void {
     const product = data?.items.find((p) => p.id === id);
-    if (!window.confirm(`¿Archivar ${product?.name ?? 'producto'}?`)) return;
+    if (product) setProductConfirm({ kind: 'archive', product });
+  }
+
+  function handleRestore(id: string, _rev?: number): void {
+    const product = data?.items.find((p) => p.id === id);
+    if (product) setProductConfirm({ kind: 'restore', product });
+  }
+
+  function handlePurge(id: string, _rev?: number): void {
+    const product = data?.items.find((p) => p.id === id);
+    if (product) setProductConfirm({ kind: 'purge', product });
+  }
+
+  async function executeArchive(product: ProductResponse): Promise<void> {
+    const ok = await withFreshRev(product.id!, (freshRev) =>
+      client.updateProduct(product.id!, freshRev, { is_archived: true })
+    );
+    if (!ok) return;
+    setSelected(null);
+    setFeedback('Producto archivado ✓');
+    notifyCatalogChanged();
+    await reload();
+  }
+
+  async function executeRestore(product: ProductResponse): Promise<void> {
+    const ok = await withFreshRev(product.id!, (freshRev) =>
+      client.updateProduct(product.id!, freshRev, { is_archived: false })
+    );
+    if (!ok) return;
+    setSelected(null);
+    setFeedback('Producto restaurado ✓');
+    notifyCatalogChanged();
+    await reload();
+  }
+
+  async function executePurge(product: ProductResponse): Promise<void> {
+    const ok = await withFreshRev(product.id!, (freshRev) =>
+      client.deleteProduct(product.id!, freshRev)
+    );
+    if (!ok) return;
+    setSelected(null);
+    setFeedback('Producto eliminado definitivamente ✓');
+    notifyCatalogChanged();
+    await reload();
+  }
+
+  async function handleConfirmAction(): Promise<void> {
+    if (!productConfirm) return;
+    setConfirmBusy(true);
     try {
-      await withFreshRev(id, (freshRev) =>
-        client.updateProduct(id, freshRev, { is_archived: true })
-      );
-      setSelected(null);
-      setFeedback('Producto archivado ✓');
-      notifyCatalogChanged();
-      await reload();
+      if (productConfirm.kind === 'archive') await executeArchive(productConfirm.product);
+      else if (productConfirm.kind === 'restore') await executeRestore(productConfirm.product);
+      else await executePurge(productConfirm.product);
     } catch (err) {
       setOpError((err as Error).message);
+    } finally {
+      setConfirmBusy(false);
+      setProductConfirm(null);
     }
   }
 
@@ -502,42 +571,6 @@ export function ProductsPage(): React.ReactElement {
     } catch (err) {
       setOpError((err as Error).message);
       await reload();
-    }
-  }
-
-  async function handlePurge(id: string, _rev: number): Promise<void> {
-    const product = data?.items.find((p) => p.id === id);
-    if (
-      !window.confirm(
-        `¿Eliminar DEFINITIVAMENTE "${product?.name ?? 'producto'}"? No se puede deshacer.`
-      )
-    ) {
-      return;
-    }
-    try {
-      await withFreshRev(id, (freshRev) => client.deleteProduct(id, freshRev));
-      setSelected(null);
-      setFeedback('Producto eliminado definitivamente ✓');
-      notifyCatalogChanged();
-      await reload();
-    } catch (err) {
-      setOpError((err as Error).message);
-    }
-  }
-
-  async function handleRestore(id: string, _rev: number): Promise<void> {
-    const product = data?.items.find((p) => p.id === id);
-    if (!window.confirm(`¿Restaurar ${product?.name ?? 'producto'}?`)) return;
-    try {
-      await withFreshRev(id, (freshRev) =>
-        client.updateProduct(id, freshRev, { is_archived: false })
-      );
-      setSelected(null);
-      setFeedback('Producto restaurado ✓');
-      notifyCatalogChanged();
-      await reload();
-    } catch (err) {
-      setOpError((err as Error).message);
     }
   }
 
@@ -571,7 +604,7 @@ export function ProductsPage(): React.ReactElement {
     }
   }
 
-  async function handleBulkApply(): Promise<void> {
+  function handleBulkApply(): void {
     if (!data) return;
     const ids =
       bulkScope === 'selection'
@@ -586,41 +619,24 @@ export function ProductsPage(): React.ReactElement {
       setOpError(resolved.message);
       return;
     }
+    const scope = bulkScope;
+    setBulkConfirm({
+      action: bulkAction,
+      value: resolved.value,
+      ids,
+      scope,
+      count: scope === 'all' ? data.total : ids.length,
+    });
+  }
+
+  async function confirmBulkApply(): Promise<void> {
+    if (!bulkConfirm) return;
+    const { action, value, ids, scope } = bulkConfirm;
+    setBulkApplying(true);
     try {
-      const val = resolved.value;
-
-      // Plan 088/097: with filters/pagination active the visible page is a
-      // subset — ask the operator explicitly before touching anything.
-      // A checkbox selection (scope=selection) applies to exactly those ids.
-      let scope: 'page' | 'all' | 'selection' = bulkScope === 'selection' ? 'selection' : 'page';
-      if (scope === 'selection') {
-        if (!window.confirm(`Aplicar ${bulkAction} a los ${ids.length} productos seleccionados?`)) {
-          return;
-        }
-      } else if (data.total > data.items.length) {
-        const applyAll = window.confirm(
-          `Hay ${data.total} productos que coinciden y solo se muestran ${data.items.length}.\n\nAceptar = aplicar a TODOS (${data.total}).\nCancelar = aplicar solo a la página visible (${data.items.length}).`
-        );
-        scope = applyAll ? 'all' : 'page';
-        if (scope === 'page' && bulkPreview === null) {
-          // Safety: without a preview the operator never sees the blast radius.
-          if (
-            !window.confirm(
-              `Aplicar ${bulkAction} a los ${data.items.length} productos visibles de esta página?`
-            )
-          ) {
-            return;
-          }
-        }
-      } else if (bulkPreview === null) {
-        if (!window.confirm(`Aplicar ${bulkAction} a los ${data.items.length} productos?`)) {
-          return;
-        }
-      }
-
       const result = await client.bulkApply(
-        bulkAction,
-        val,
+        action,
+        value,
         ids,
         scope === 'all' ? { scope: 'all', filters } : undefined
       );
@@ -632,8 +648,8 @@ export function ProductsPage(): React.ReactElement {
       // drops cross-page selections and may already be stale.
       const affectedIds = result.changes.map((c) => c.product_id);
       const entry = buildUndoEntry({
-        action: bulkAction,
-        value: val,
+        action,
+        value,
         productIds: affectedIds,
         products: [],
         preview: result.changes,
@@ -648,9 +664,42 @@ export function ProductsPage(): React.ReactElement {
       setFeedback(`Aplicado: ${result.changed} productos modificados ✓`);
       notifyCatalogChanged();
       await reload();
+      setBulkConfirm(null);
     } catch (err) {
       setOpError((err as Error).message);
+      setBulkConfirm(null);
+    } finally {
+      setBulkApplying(false);
     }
+  }
+
+  function bulkActionDescription(state: BulkConfirmState): string {
+    const label = BULK_ACTION_LABEL[state.action] ?? state.action;
+    if (state.action === 'set_stock') {
+      return `${label}: ${formatBulkValue('stock', state.value)}`;
+    }
+    if (state.action === 'set_category') {
+      return `${label}: ${formatBulkValue('category', state.value, categoryLabels)}`;
+    }
+    if (state.action === 'set_discount_fixed') {
+      return `${label}: ${formatBulkValue('discount', state.value)}`;
+    }
+    if (state.action === 'set_discount_percent') return `${label}: ${state.value}%`;
+    if (state.action === 'set_price_delta_percent') {
+      const n = Number(state.value);
+      return `${label}: ${n >= 0 ? '+' : ''}${state.value}%`;
+    }
+    return `${label}: ${String(state.value)}`;
+  }
+
+  function bulkScopeDescription(state: BulkConfirmState): string {
+    if (state.scope === 'selection') {
+      return `Se aplicará sólo a los ${state.count} productos seleccionados.`;
+    }
+    if (state.scope === 'all') {
+      return `Se aplicará a los ${state.count} productos que coinciden con los filtros actuales (todas las páginas).`;
+    }
+    return `Se aplicará a los ${state.count} productos visibles en esta página.`;
   }
 
   async function handleRedo(): Promise<void> {
@@ -1085,6 +1134,95 @@ export function ProductsPage(): React.ReactElement {
         {/* Create form */}
         {creating && <ProductForm onSave={handleCreate} onCancel={() => setCreating(false)} />}
       </Suspense>
+
+      {duplicateTarget && (
+        <DuplicateProductModal
+          product={duplicateTarget}
+          onCancel={() => setDuplicateTarget(null)}
+          onConfirm={handleDuplicateConfirm}
+        />
+      )}
+
+      {productConfirm && (
+        <ConfirmProductActionModal
+          title={
+            productConfirm.kind === 'archive'
+              ? 'Archivar producto'
+              : productConfirm.kind === 'restore'
+                ? 'Restaurar producto'
+                : 'Eliminar definitivamente'
+          }
+          confirmLabel={
+            productConfirm.kind === 'archive'
+              ? 'Archivar producto'
+              : productConfirm.kind === 'restore'
+                ? 'Restaurar producto'
+                : 'Eliminar definitivamente'
+          }
+          tone={productConfirm.kind === 'purge' ? 'danger' : 'primary'}
+          busy={confirmBusy}
+          onCancel={() => {
+            if (!confirmBusy) setProductConfirm(null);
+          }}
+          onConfirm={() => void handleConfirmAction()}
+        >
+          {productConfirm.kind === 'archive' && (
+            <>
+              <p>
+                ¿Archivar <strong>{productConfirm.product.name}</strong>?
+              </p>
+              <p className="cm-field__hint">
+                Dejará de mostrarse en la tienda y en la lista principal. Puedes restaurarlo desde
+                el filtro de archivados.
+              </p>
+            </>
+          )}
+          {productConfirm.kind === 'restore' && (
+            <>
+              <p>
+                ¿Restaurar <strong>{productConfirm.product.name}</strong>?
+              </p>
+              <p className="cm-field__hint">
+                Volverá a mostrarse en la tienda y en la lista de productos activos.
+              </p>
+            </>
+          )}
+          {productConfirm.kind === 'purge' && (
+            <>
+              <p>
+                ¿Eliminar definitivamente <strong>{productConfirm.product.name}</strong>?
+              </p>
+              <p className="cm-field__hint">
+                Esta acción no se puede deshacer. El producto se borrará del catálogo de forma
+                permanente.
+              </p>
+            </>
+          )}
+        </ConfirmProductActionModal>
+      )}
+
+      {bulkConfirm && (
+        <ConfirmProductActionModal
+          title="Confirmar aplicación masiva"
+          confirmLabel="Aplicar cambios"
+          busy={bulkApplying}
+          onCancel={() => {
+            if (!bulkApplying) setBulkConfirm(null);
+          }}
+          onConfirm={() => void confirmBulkApply()}
+        >
+          <p>
+            Se aplicará <strong>{bulkActionDescription(bulkConfirm)}</strong>.
+          </p>
+          <p className="cm-field__hint">{bulkScopeDescription(bulkConfirm)}</p>
+          {bulkPreview && bulkPreview.length > 0 && (
+            <p className="cm-field__hint">
+              La vista previa muestra {bulkPreview.length} cambio
+              {bulkPreview.length === 1 ? '' : 's'}.
+            </p>
+          )}
+        </ConfirmProductActionModal>
+      )}
     </main>
   );
 }

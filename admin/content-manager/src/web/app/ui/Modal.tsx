@@ -7,6 +7,7 @@ export interface ModalProps {
   title: string;
   onClose: () => void;
   className?: string;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }
 
@@ -15,10 +16,11 @@ export function Modal({
   title,
   onClose,
   className,
+  initialFocusRef,
   children,
 }: ModalProps): React.ReactElement | null {
   const titleId = useId();
-  const dialogRef = useDialog(open, onClose, { labelId: titleId });
+  const dialogRef = useDialog(open, onClose, { labelId: titleId, initialFocusRef });
 
   if (!open) return null;
 

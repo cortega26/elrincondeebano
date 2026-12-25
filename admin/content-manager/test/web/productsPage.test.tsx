@@ -2,11 +2,11 @@
 // Plan 127 F1.1: component smoke tests for ProductsPage — the UI layer that
 // previously only had e2e coverage (bugs 099/101/126 lived here).
 
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { describe, test, expect, vi, beforeEach } from 'vitest';
-import { renderWithRouter, flushPromises, mockApi, productA } from './harness.tsx';
+import { renderWithRouter, mockApi, productA } from './harness.tsx';
 import { ProductsPage } from '@web/app/routes/ProductsPage.tsx';
 import { ApiRequestError } from '@web/api/client.ts';
 
@@ -92,42 +92,82 @@ describe('ProductsPage (component)', () => {
     expect(screen.getAllByRole('button', { name: '⇅ Reordenar' })[0]).toBeDisabled();
   });
 
-  test('destructive bulk apply fires a confirm dialog (plan 126 contract)', async () => {
+  test('bulk apply confirms in an accessible dialog with the exact chosen scope (page)', async () => {
     const user = userEvent.setup();
-    const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => true);
-
-    renderWithRouter(<ProductsPage />);
-    await flushPromises();
-    await waitFor(() => {
-      expect(screen.getByText('Producto A')).toBeInTheDocument();
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    mockApi.bulkApply.mockResolvedValue({
+      changed: 1,
+      skipped: 0,
+      changes: [
+        { product_id: 'p1', name: 'Producto A', field: 'stock', old_value: true, new_value: true },
+      ],
     });
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
 
-    // Page-scope bulk apply asks the operator first.
     await user.selectOptions(screen.getByLabelText('Acción masiva'), 'set_stock');
     await user.selectOptions(screen.getByLabelText('Valor de stock'), 'true');
     await user.click(screen.getByRole('button', { name: 'Aplicar' }));
 
-    expect(confirmSpy).toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmar aplicación masiva' });
+    expect(dialog).toHaveTextContent('Stock: Con stock');
+    expect(dialog).toHaveTextContent('Se aplicará a los 1 productos visibles en esta página.');
+    await user.click(within(dialog).getByRole('button', { name: 'Aplicar cambios' }));
+
+    await waitFor(() => {
+      expect(mockApi.bulkApply).toHaveBeenCalledWith('set_stock', true, ['p1'], undefined);
+    });
+    expect(await screen.findByText('Aplicado: 1 productos modificados ✓')).toBeInTheDocument();
+    expect(confirmSpy).not.toHaveBeenCalled();
     confirmSpy.mockRestore();
   });
 
-  test('dismissing the bulk confirm cancels the apply (plan 126 dismiss path)', async () => {
+  test('cancelling the bulk dialog does not call the API', async () => {
     const user = userEvent.setup();
-    const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => false);
-
     renderWithRouter(<ProductsPage />);
-    await waitFor(() => {
-      expect(screen.getByText('Producto A')).toBeInTheDocument();
-    });
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
 
     await user.selectOptions(screen.getByLabelText('Acción masiva'), 'set_stock');
     await user.selectOptions(screen.getByLabelText('Valor de stock'), 'true');
     await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmar aplicación masiva' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
 
-    expect(confirmSpy).toHaveBeenCalled();
-    // Dismissed -> no apply feedback.
+    expect(
+      screen.queryByRole('dialog', { name: 'Confirmar aplicación masiva' })
+    ).not.toBeInTheDocument();
+    expect(mockApi.bulkApply).not.toHaveBeenCalled();
     expect(screen.queryByText(/Aplicado:/)).not.toBeInTheDocument();
-    confirmSpy.mockRestore();
+  });
+
+  test('bulk apply with all scope sends the filters and reports the total count', async () => {
+    const user = userEvent.setup();
+    mockApi.getProducts.mockResolvedValue({
+      items: [productA],
+      total: 60,
+      page: 1,
+      pageSize: 50,
+      limit: 50,
+    });
+    mockApi.bulkApply.mockResolvedValue({ changed: 60, skipped: 0, changes: [] });
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.selectOptions(screen.getByLabelText('Acción masiva'), 'set_stock');
+    await user.selectOptions(screen.getByLabelText('Ámbito de la operación masiva'), 'all');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmar aplicación masiva' });
+    expect(dialog).toHaveTextContent('los 60 productos que coinciden');
+    await user.click(within(dialog).getByRole('button', { name: 'Aplicar cambios' }));
+
+    await waitFor(() => {
+      expect(mockApi.bulkApply).toHaveBeenCalledWith(
+        'set_stock',
+        true,
+        ['p1'],
+        expect.objectContaining({ scope: 'all' })
+      );
+    });
   });
 
   test('reorder appends archived ids so the payload covers the full catalog (plan 128)', async () => {
@@ -252,6 +292,8 @@ describe('ProductsPage (component)', () => {
     await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
 
     await user.click(screen.getByLabelText('Archivar Producto A'));
+    const archiveDialog = await screen.findByRole('dialog', { name: 'Archivar producto' });
+    await user.click(within(archiveDialog).getByRole('button', { name: 'Archivar producto' }));
 
     await waitFor(() => {
       expect(mockApi.updateProduct).toHaveBeenCalledTimes(2);
@@ -274,10 +316,13 @@ describe('ProductsPage (component)', () => {
     await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
 
     await user.click(screen.getByLabelText('Archivar Producto A'));
+    const archiveDialog = await screen.findByRole('dialog', { name: 'Archivar producto' });
+    await user.click(within(archiveDialog).getByRole('button', { name: 'Archivar producto' }));
 
     await waitFor(() =>
       expect(screen.getByText('El producto cambió; la lista se recargó.')).toBeInTheDocument()
     );
+    expect(screen.queryByText('Producto archivado ✓')).not.toBeInTheDocument();
     expect(mockApi.getProduct).toHaveBeenCalledWith('p1');
     // no retry after refetch failure
     expect(mockApi.updateProduct).toHaveBeenCalledTimes(1);
@@ -293,6 +338,8 @@ describe('ProductsPage (component)', () => {
     await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
 
     await user.click(screen.getByLabelText('Archivar Producto A'));
+    const archiveDialog = await screen.findByRole('dialog', { name: 'Archivar producto' });
+    await user.click(within(archiveDialog).getByRole('button', { name: 'Archivar producto' }));
 
     await waitFor(() => expect(mockApi.updateProduct).toHaveBeenCalledTimes(1));
     expect(mockApi.getProduct).not.toHaveBeenCalled();
@@ -449,5 +496,93 @@ describe('ProductsPage (component)', () => {
 
     await user.selectOptions(screen.getByLabelText('Acción masiva'), 'set_discount_percent');
     expect(screen.queryByText(/Cambios \(/)).not.toBeInTheDocument();
+  });
+
+  test('archiving can be cancelled without touching the API', async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.click(screen.getByLabelText('Archivar Producto A'));
+    const dialog = await screen.findByRole('dialog', { name: 'Archivar producto' });
+    expect(dialog).toHaveTextContent('Producto A');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog', { name: 'Archivar producto' })).not.toBeInTheDocument();
+    expect(mockApi.updateProduct).not.toHaveBeenCalled();
+  });
+
+  test('duplicating uses an accessible modal instead of window.prompt', async () => {
+    const user = userEvent.setup();
+    const promptSpy = vi.spyOn(window, 'prompt');
+    mockApi.createProduct.mockResolvedValue({ product: productA });
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.click(screen.getByLabelText('Duplicar Producto A'));
+    const dialog = await screen.findByRole('dialog', { name: 'Duplicar producto' });
+    const input = within(dialog).getByLabelText('Nombre de la copia');
+    expect(input).toHaveValue('Producto A (copia)');
+    await user.clear(input);
+    await user.type(input, 'Copia E2E');
+    await user.click(within(dialog).getByRole('button', { name: 'Duplicar producto' }));
+
+    await waitFor(() => {
+      expect(mockApi.createProduct).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Copia E2E', price: 1000 })
+      );
+    });
+    expect(await screen.findByText('Duplicado creado: Copia E2E ✓')).toBeInTheDocument();
+    expect(promptSpy).not.toHaveBeenCalled();
+    promptSpy.mockRestore();
+  });
+
+  test('purging confirms through a danger modal', async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    mockApi.deleteProduct.mockResolvedValue({ status: 'deleted' });
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.click(screen.getByLabelText('Eliminar definitivamente Producto A'));
+    const dialog = await screen.findByRole('dialog', { name: 'Eliminar definitivamente' });
+    expect(dialog).toHaveTextContent('Esta acción no se puede deshacer');
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar definitivamente' }));
+
+    await waitFor(() => expect(mockApi.deleteProduct).toHaveBeenCalledWith('p1', 1));
+    expect(await screen.findByText('Producto eliminado definitivamente ✓')).toBeInTheDocument();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+
+  test('restoring confirms through a modal and calls updateProduct', async () => {
+    const user = userEvent.setup();
+    const archived = { ...productA, is_archived: true };
+    mockApi.getProducts.mockResolvedValue({ items: [archived], total: 1, page: 1, pageSize: 50 });
+    mockApi.updateProduct.mockResolvedValue({ product: archived });
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByLabelText('Restaurar Producto A')).toBeInTheDocument());
+
+    await user.click(screen.getByLabelText('Restaurar Producto A'));
+    const dialog = await screen.findByRole('dialog', { name: 'Restaurar producto' });
+    await user.click(within(dialog).getByRole('button', { name: 'Restaurar producto' }));
+
+    await waitFor(() => {
+      expect(mockApi.updateProduct).toHaveBeenCalledWith('p1', 1, { is_archived: false });
+    });
+    expect(await screen.findByText('Producto restaurado ✓')).toBeInTheDocument();
+  });
+
+  test('duplicate errors stay visible inside the modal', async () => {
+    const user = userEvent.setup();
+    mockApi.createProduct.mockRejectedValueOnce(new Error('El nombre ya existe'));
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.click(screen.getByLabelText('Duplicar Producto A'));
+    const dialog = await screen.findByRole('dialog', { name: 'Duplicar producto' });
+    await user.click(within(dialog).getByRole('button', { name: 'Duplicar producto' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('El nombre ya existe');
+    expect(screen.getByRole('dialog', { name: 'Duplicar producto' })).toBeInTheDocument();
   });
 });

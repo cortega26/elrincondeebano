@@ -38,31 +38,7 @@ test('filter change resets to page 1 and shrinks scope', async ({ page }) => {
   await expect(page.getByText('Página 1 de 1')).not.toBeVisible();
 });
 
-// Plan 126: destructive confirms are part of the contract — assert the
-// dialog fires (type + message) instead of swallowing it silently. The
-// handler responds inline (waitForEvent + click hangs on modal dialogs).
-async function withConfirmAssertion(
-  page: import('@playwright/test').Page,
-  message: RegExp,
-  action: () => Promise<void>,
-  accept = true
-): Promise<void> {
-  let captured: { type: string; message: string } | null = null;
-  page.once('dialog', (dialog) => {
-    captured = { type: dialog.type(), message: dialog.message() };
-    if (accept) {
-      void dialog.accept();
-    } else {
-      void dialog.dismiss();
-    }
-  });
-  await action();
-  expect(captured, 'expected a confirm dialog to fire').not.toBeNull();
-  expect(captured!.type).toBe('confirm');
-  expect(captured!.message).toMatch(message);
-}
-
-test('bulk apply with a subset asks for scope; accept applies to ALL matching', async ({
+test('bulk apply with all scope declares the scope in a modal and applies to ALL matching', async ({
   page,
   request,
 }) => {
@@ -75,11 +51,14 @@ test('bulk apply with a subset asks for scope; accept applies to ALL matching', 
   await page.getByRole('button', { name: 'Vista previa' }).click();
   await expect(page.getByText(/Cambios \(/)).toBeVisible();
 
-  // 60 matching > 50 visible: the scope confirm fires — accepting applies
-  // to ALL matching (plan 126 asserts the dialog, not just swallows it).
-  await withConfirmAssertion(page, /Aceptar = aplicar a TODOS \(60\)/, async () => {
-    await page.getByRole('button', { name: 'Aplicar' }).click();
-  });
+  // The chosen "all" scope is declared in the confirmation modal and applied
+  // exactly as selected (plan 318 replaces the old window.confirm flow).
+  await page.getByRole('button', { name: 'Aplicar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Confirmar aplicación masiva' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Stock: Con stock');
+  await expect(dialog).toContainText('60 productos que coinciden');
+  await dialog.getByRole('button', { name: 'Aplicar cambios' }).click();
   await expect(page.getByText(/Aplicado: 60 productos modificados/)).toBeVisible();
 
   const res = await request.get('http://127.0.0.1:3105/api/v1/products?category=cat-a&limit=200');
@@ -105,20 +84,13 @@ test('bulk apply cancel keeps the visible page only', async ({ page, request }) 
   await page.getByRole('button', { name: 'Vista previa' }).click();
   await expect(page.getByText(/Cambios \(/)).toBeVisible();
 
-  // Cancel the scope confirm: only the visible 50 are applied. (Only this
-  // one dialog appears — the page-level confirm is skipped because a
-  // preview is already showing.)
-  // The FIRST confirm is the apply-all question (60 > 50); dismissing it
-  // falls back to the visible page. (The preview shows, so the second,
-  // page-level confirm is skipped.)
-  await withConfirmAssertion(
-    page,
-    /Aceptar = aplicar a TODOS \(60\)/,
-    async () => {
-      await page.getByRole('button', { name: 'Aplicar' }).click();
-    },
-    false
-  );
+  // The chosen "page" scope applies to exactly the 50 visible products; the
+  // confirmation modal states that scope and count before executing.
+  await page.getByRole('button', { name: 'Aplicar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Confirmar aplicación masiva' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('50 productos visibles en esta página');
+  await dialog.getByRole('button', { name: 'Aplicar cambios' }).click();
   await expect(page.getByText(/Aplicado: 50 productos modificados/)).toBeVisible();
 
   const res = await request.get('http://127.0.0.1:3105/api/v1/products?category=cat-a&limit=200');
@@ -275,11 +247,14 @@ test('purge removes a product permanently after confirm', async ({ page, request
   await page.getByLabel('Categoría:').selectOption('cat-c');
   await expect(page.getByText(`Mostrando 1–${totalBefore} de ${totalBefore}`)).toBeVisible();
 
-  await withConfirmAssertion(page, /Eliminar definitivamente|purga/i, async () => {
-    await page
-      .getByRole('button', { name: 'Eliminar definitivamente Producto C 1', exact: true })
-      .click();
-  });
+  await page
+    .getByRole('button', { name: 'Eliminar definitivamente Producto C 1', exact: true })
+    .click();
+  const purgeDialog = page.getByRole('dialog', { name: 'Eliminar definitivamente' });
+  await expect(purgeDialog).toBeVisible();
+  await expect(purgeDialog).toContainText('Producto C 1');
+  await expect(purgeDialog).toContainText('Esta acción no se puede deshacer');
+  await purgeDialog.getByRole('button', { name: 'Eliminar definitivamente' }).click();
   await expect(page.getByText('Producto eliminado definitivamente ✓')).toBeVisible();
   await expect(
     page.getByText(`Mostrando 1–${totalBefore - 1} de ${totalBefore - 1}`)
@@ -363,13 +338,11 @@ test('bulk with checkbox selection applies to exactly the selected ids', async (
   await page.getByRole('button', { name: 'Vista previa' }).click();
   await expect(page.getByText(/Cambios \(2\)/)).toBeVisible();
 
-  await withConfirmAssertion(
-    page,
-    /Aplicar set_stock a los 2 productos seleccionados\?/,
-    async () => {
-      await page.getByRole('button', { name: 'Aplicar' }).click();
-    }
-  );
+  await page.getByRole('button', { name: 'Aplicar' }).click();
+  const selectionDialog = page.getByRole('dialog', { name: 'Confirmar aplicación masiva' });
+  await expect(selectionDialog).toBeVisible();
+  await expect(selectionDialog).toContainText('2 productos seleccionados');
+  await selectionDialog.getByRole('button', { name: 'Aplicar cambios' }).click();
   await expect(page.getByText(/Aplicado: 2 productos modificados/)).toBeVisible();
 
   const res = await request.get('http://127.0.0.1:3105/api/v1/products?category=cat-c&limit=200');
