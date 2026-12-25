@@ -145,7 +145,13 @@ test('POST /api/v1/categories rejects a stale base_revision with 409', async () 
       method: 'POST',
       url: '/api/v1/categories',
       headers: credHeaders(app),
-      payload: { id: 'cat2', key: 'snacks', slug: 'snacks', base_revision: 99 },
+      payload: {
+        id: 'cat2',
+        key: 'snacks',
+        slug: 'snacks',
+        display_name: { default: 'Snacks' },
+        base_revision: 99,
+      },
     });
 
     expect(res.statusCode).toBe(409);
@@ -644,7 +650,12 @@ test('batch-update is all-or-nothing on a stale registry revision (plan 127 F2.1
         ops: [
           {
             type: 'upsert',
-            category: { id: 'never-1', key: 'never', slug: 'never' },
+            category: {
+              id: 'never-1',
+              key: 'never',
+              slug: 'never',
+              display_name: { default: 'Never' },
+            },
           },
         ],
       },
@@ -842,6 +853,7 @@ test('category mutations report resulting_revision matching rev', async () => {
           id: 'env-cat',
           key: 'env',
           slug: 'env',
+          display_name: { default: 'Env Cat' },
           base_revision: 5,
         },
       });
@@ -999,6 +1011,11 @@ test('a failed reassign can be retried with the correct base revision (plan 290)
     });
     expect(failed.statusCode).toBe(409);
 
+    // Plan 317: el preflight de revisión ocurre antes de escribir el
+    // catálogo, así que el intento fallido no movió productos.
+    const beforeRetry = JSON.parse(readFileSync(resolve(dir, 'data', 'product_data.json'), 'utf8'));
+    expect(beforeRetry.products[0].category).toBe('bebidas');
+
     // Same operation (same reassign target) must be retryable.
     const retry = await app.inject({
       method: 'DELETE',
@@ -1008,9 +1025,6 @@ test('a failed reassign can be retried with the correct base revision (plan 290)
     });
     expect(retry.statusCode).toBe(200);
 
-    // The first attempt already moved the product rows before its registry
-    // write conflicted (pre-existing two-phase behavior); the retry completes
-    // the delete and the final state is consistent.
     const catalog = JSON.parse(readFileSync(resolve(dir, 'data', 'product_data.json'), 'utf8'));
     for (const p of catalog.products) {
       expect(p.category).toBe('cat2');

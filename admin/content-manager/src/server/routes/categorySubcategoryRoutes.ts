@@ -1,8 +1,21 @@
+import { z } from 'zod';
 import type { Subcategory } from '../../shared/schemas/category.ts';
 import { subcategorySchema } from '../../shared/schemas/category.ts';
 import { requireWriteMode } from './helpers.ts';
 import { runRegistryCommand } from './catalog-command.ts';
 import { type CategoryRouteContext, readBaseRevision } from './categories-common.ts';
+
+const subcategoryPatchSchema = z
+  .object({
+    title: z.string(),
+    product_key: z.string(),
+    slug: z.string(),
+    description: z.string(),
+    order: z.number().int(),
+    enabled: z.boolean(),
+  })
+  .partial()
+  .strict();
 
 // Plan 198: subcategories slice of categoryRoutes (move-only split).
 export async function registerCategorySubcategoryRoutes({
@@ -101,7 +114,33 @@ export async function registerCategorySubcategoryRoutes({
     if (!requireWriteMode(reply, productService)) return;
 
     const { categoryId, subId } = request.params as { categoryId: string; subId: string };
-    const body = request.body as Record<string, unknown>;
+    const rawBody = { ...((request.body ?? {}) as Record<string, unknown>) };
+
+    // Plan 317: solo campos editables; el id es inmutable (mismo valor se
+    // ignora, otro valor es 400) y cualquier campo desconocido es 400.
+    if (rawBody.id !== undefined) {
+      if (typeof rawBody.id !== 'string' || rawBody.id !== subId) {
+        return reply.status(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'No se puede cambiar el id de una subcategoría',
+          },
+        });
+      }
+      delete rawBody.id;
+    }
+    delete rawBody.base_revision;
+    delete rawBody.command_id;
+    const parsedPatch = subcategoryPatchSchema.safeParse(rawBody);
+    if (!parsedPatch.success) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: parsedPatch.error.issues.map((i) => i.message).join('; '),
+        },
+      });
+    }
+    const patch = parsedPatch.data;
 
     return runRegistryCommand({
       reply,
@@ -129,7 +168,7 @@ export async function registerCategorySubcategoryRoutes({
           };
         }
 
-        const updated = { ...subcategories[idx], ...body };
+        const updated = { ...subcategories[idx], ...patch };
         const result = subcategorySchema.safeParse(updated);
         if (!result.success) {
           return {

@@ -180,6 +180,7 @@ export function buildOpenApi() {
         rev: z.number(),
         categories: z.array(categoryRecordSchema),
         nav_groups: z.array(z.record(z.string(), z.unknown())),
+        product_counts: z.record(z.string(), z.number()).optional(),
       })
     ),
   });

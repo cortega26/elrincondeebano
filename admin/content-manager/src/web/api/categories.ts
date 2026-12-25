@@ -8,6 +8,8 @@ export interface CategoryResponse {
   rev: number;
   nav_groups: CategoryRegistry['nav_groups'];
   categories: CategoryRegistry['categories'];
+  /** Plan 317: productos por id de categoría (conteo best-effort del servidor). */
+  product_counts?: Record<string, number>;
 }
 
 export async function getCategories(request: ApiRequestFn): Promise<CategoryResponse> {

@@ -705,6 +705,9 @@ export interface paths {
               nav_groups: {
                 [key: string]: unknown;
               }[];
+              product_counts?: {
+                [key: string]: number;
+              };
             };
           };
         };

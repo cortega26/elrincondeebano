@@ -212,6 +212,7 @@ registra los `**Deferred:**` de su plan en
 | [314](314-alcoholes-hub.md)                   | Hub «Alcoholes» noindex + subnavegación entre categorías de alcohol (incluye Rones)                          | P3        | S        | —             | IN PROGRESS                                |
 | [315](archive/315-upload-jpg-to-webp-avif.md) | Subida de JPG en el Content Manager → WebP (480) + AVIF normalizados de verdad; tests de los jobs            | P2        | S        | —             | DONE — 2026-12-19 (`b42f1f2d`, `643be569`) |
 | [316](archive/316-category-key-integrity.md)  | Integridad producto → categoría: no renombrar claves en uso, validar referencias al publicar y en pre-commit | P1        | S        | —             | DONE — 2026-12-19 (`b42f1f2d`)             |
+| [317](317-categorias-vitrina-ux.md)           | Content Manager: Categorías, Subcategorías, Grupos y Vitrina usables y correctos                             | P1        | M        | 316           | IN PROGRESS                                |
 
 ### Orden de ejecución recomendado (Auditoría 14)
 

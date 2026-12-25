@@ -79,7 +79,12 @@ test('CategoryService.edit reports not found', () => {
 
 test('CategoryService.edit rejects key and slug conflicts', () => {
   const registry = makeRegistry();
-  service.create(registry, { id: 'cat2', key: 'snacks', slug: 'snacks' });
+  service.create(registry, {
+    id: 'cat2',
+    key: 'snacks',
+    slug: 'snacks',
+    display_name: { default: 'Snacks' },
+  });
 
   expect(service.edit(registry, 'cat2', { key: 'bebidas' }).ok).toBe(false);
   expect(service.edit(registry, 'cat2', { slug: 'bebidas' }).ok).toBe(false);
@@ -122,7 +127,12 @@ test('CategoryService.remove deletes an unused category', () => {
 
 test('CategoryService.reorder assigns sort_order by list position', () => {
   const registry = makeRegistry();
-  service.create(registry, { id: 'cat2', key: 'snacks', slug: 'snacks' });
+  service.create(registry, {
+    id: 'cat2',
+    key: 'snacks',
+    slug: 'snacks',
+    display_name: { default: 'Snacks' },
+  });
 
   const result = service.reorder(registry, ['cat2', 'cat1']);
   expect(result.ok).toBe(true);
@@ -167,5 +177,98 @@ test('CategoryService.removeNavGroup reports not found and deletes unused groups
 
   service.addNavGroup(registry, { id: 'g2' });
   expect(service.removeNavGroup(registry, 'g2').ok).toBe(true);
+  expect(registry.nav_groups).toHaveLength(1);
+});
+
+// ── plan 317: escrituras alineadas con el validador del build ────────────────
+
+test('CategoryService.create exige nombre visible no vacío', () => {
+  const registry = makeRegistry();
+  expect(service.create(registry, { id: 'cat2', key: 'snacks', slug: 'snacks' }).ok).toBe(false);
+  expect(
+    service.create(registry, {
+      id: 'cat2',
+      key: 'snacks',
+      slug: 'snacks',
+      display_name: { default: '   ' },
+    }).ok
+  ).toBe(false);
+  expect(registry.categories).toHaveLength(1);
+});
+
+test('CategoryService.create valida nav_group existente y acepta Sin grupo', () => {
+  const registry = makeRegistry();
+  const unknown = service.create(registry, {
+    id: 'cat2',
+    key: 'snacks',
+    slug: 'snacks',
+    display_name: { default: 'Snacks' },
+    nav_group: 'nope',
+  });
+  expect(unknown.ok).toBe(false);
+  expect(unknown.code).toBe('VALIDATION_ERROR');
+
+  const sinGrupo = service.create(registry, {
+    id: 'cat2',
+    key: 'snacks',
+    slug: 'snacks',
+    display_name: { default: 'Snacks' },
+    nav_group: '',
+  });
+  expect(sinGrupo.ok).toBe(true);
+  expect(sinGrupo.category?.nav_group).toBeUndefined();
+});
+
+test('CategoryService.edit valida nombre y grupo y permite limpiar nav_group', () => {
+  const registry = makeRegistry();
+  expect(service.edit(registry, 'cat1', { display_name: { default: '' } }).ok).toBe(false);
+  expect(service.edit(registry, 'cat1', { nav_group: 'nope' }).ok).toBe(false);
+
+  const cleared = service.edit(registry, 'cat1', { nav_group: '' });
+  expect(cleared.ok).toBe(true);
+  expect(cleared.category?.nav_group).toBeUndefined();
+});
+
+test('CategoryService.upsert revisa colisiones de key/slug también al reemplazar', () => {
+  const registry = makeRegistry();
+  service.upsert(registry, {
+    id: 'cat2',
+    key: 'snacks',
+    slug: 'snacks',
+    display_name: { default: 'Snacks' },
+  });
+
+  const keyConflict = service.upsert(registry, {
+    id: 'cat2',
+    key: 'bebidas',
+    slug: 'snacks',
+    display_name: { default: 'Snacks' },
+  });
+  expect(keyConflict.ok).toBe(false);
+  expect(keyConflict.code).toBe('CONFLICT');
+
+  const slugConflict = service.upsert(registry, {
+    id: 'cat2',
+    key: 'snacks',
+    slug: 'bebidas',
+    display_name: { default: 'Snacks' },
+  });
+  expect(slugConflict.ok).toBe(false);
+
+  const sameId = service.upsert(registry, {
+    id: 'cat2',
+    key: 'snacks',
+    slug: 'snacks',
+    display_name: { default: 'Snacks Nuevos' },
+  });
+  expect(sameId.ok).toBe(true);
+  expect(sameId.category?.display_name?.default).toBe('Snacks Nuevos');
+});
+
+test('CategoryService.addNavGroup valida display_name no vacío si se entrega', () => {
+  const registry = makeRegistry();
+  const invalid = service.addNavGroup(registry, { id: 'g2', display_name: { default: '' } });
+  expect(invalid.ok).toBe(false);
+  expect(invalid.code).toBe('VALIDATION_ERROR');
   expect(registry.nav_groups).toHaveLength(1);
 });

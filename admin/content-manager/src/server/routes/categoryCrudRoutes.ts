@@ -23,10 +23,25 @@ export async function registerCategoryCrudRoutes({
 }: CategoryRouteContext): Promise<void> {
   app.get('/categories', async () => {
     const registry = repos.categories.load();
+    const categories = registry.categories ?? [];
+    // Plan 317: uso por productos para advertencias en la UI. Best-effort:
+    // un catálogo ausente/ilegible no debe romper el listado de categorías
+    // (el servidor sigue siendo la autoridad al borrar/reasignar).
+    let product_counts: Record<string, number>;
+    try {
+      const products = repos.products.loadCatalog().products;
+      product_counts = Object.fromEntries(
+        categories.map((category) => [category.id, countProductsUsingKey(products, category.key)])
+      );
+    } catch {
+      // Catálogo ausente/ilegible: el listado sigue siendo válido sin conteos.
+      product_counts = {};
+    }
     return {
       rev: registry.rev,
       nav_groups: registry.nav_groups ?? [],
-      categories: registry.categories ?? [],
+      categories,
+      product_counts,
     };
   });
 
@@ -62,8 +77,8 @@ export async function registerCategoryCrudRoutes({
         if (!result.ok) {
           return {
             ok: false,
-            statusCode: 409,
-            code: 'CONFLICT',
+            statusCode: result.code === 'VALIDATION_ERROR' ? 422 : 409,
+            code: result.code ?? 'CONFLICT',
             message: result.error ?? 'Category create failed',
           };
         }
@@ -131,49 +146,73 @@ export async function registerCategoryCrudRoutes({
     if (!requireWriteMode(reply, productService)) return;
 
     const { id } = request.params as { id: string };
-    const body = request.body as { reassign_to?: string } | undefined;
-    const registry = repos.categories.load();
-    const catalog = repos.products.loadCatalog();
+    const body = request.body as { reassign_to?: string; base_revision?: number } | undefined;
+    const pendingRegistry = repos.categories.load();
 
+    // Plan 317: preflight estricto ANTES de tocar productos.
+    // Precedencia: existencia (404) → destino de reasignación (422) →
+    // revisión stale (409) → uso/mutación. Conserva los contratos previos
+    // (404 con revisión stale y 422 de destino inválido con revisión stale).
+    const doomed = pendingRegistry.categories?.find((c) => c.id === id);
+    if (!doomed) {
+      return reply.status(404).send({
+        error: { code: 'NOT_FOUND', message: `Category "${id}" not found` },
+      });
+    }
+
+    const reassignTo = body?.reassign_to;
+    const reassignTarget =
+      reassignTo && reassignTo !== id
+        ? pendingRegistry.categories?.find((c) => c.id === reassignTo)
+        : undefined;
+    if (reassignTo && reassignTo !== id && !reassignTarget) {
+      return reply.status(422).send({
+        error: {
+          code: 'REASSIGN_TARGET_NOT_FOUND',
+          message: `Categoría destino "${reassignTo}" no existe`,
+        },
+      });
+    }
+
+    const baseRevision = readBaseRevision(request.body);
+    if (pendingRegistry.rev !== baseRevision) {
+      return reply.status(409).send({
+        error: {
+          code: 'CONFLICT',
+          message: `Stale category registry revision: expected ${baseRevision}, got ${pendingRegistry.rev}`,
+        },
+      });
+    }
+
+    const catalog = repos.products.loadCatalog();
     // Plan 096: full-catalog usage scan (no 200 cap) — products referencing
     // the category are either reassigned first or block the delete.
     // Plan 316: los productos referencian la CLAVE de la categoría, no su id
     // (p. ej. id `snacksdulces` / clave `SnacksDulces`): comparar contra el id
     // dejaba borrar categorías en uso y rompía el build.
-    const doomed = registry.categories?.find((c) => c.id === id);
-    const usage = productsUsingKey(catalog.products, doomed?.key ?? id);
-    const reassignTarget = body?.reassign_to
-      ? registry.categories?.find((c) => c.id === body.reassign_to)
-      : undefined;
+    const usage = productsUsingKey(catalog.products, doomed.key);
 
-    if (body?.reassign_to && body.reassign_to !== id) {
-      if (!reassignTarget) {
-        return reply.status(422).send({
-          error: {
-            code: 'REASSIGN_TARGET_NOT_FOUND',
-            message: `Categoría destino "${body.reassign_to}" no existe`,
-          },
-        });
-      }
-      const now = new Date().toISOString();
-      for (const product of usage) {
-        product.category = reassignTarget.key;
-        product.rev += 1;
-        product.field_last_modified.category = {
-          ts: now,
-          by: 'category-reassign',
-          rev: product.rev,
-          base_rev: product.rev - 1,
-          changeset_id: null,
-        };
-      }
+    if (reassignTarget) {
       if (usage.length > 0) {
+        const targetKey = reassignTarget.key;
+        const now = new Date().toISOString();
+        for (const product of usage) {
+          product.category = targetKey;
+          product.rev += 1;
+          product.field_last_modified.category = {
+            ts: now,
+            by: 'category-reassign',
+            rev: product.rev,
+            base_rev: product.rev - 1,
+            changeset_id: null,
+          };
+        }
         const baseRev = catalog.rev;
         catalog.rev += 1;
         catalog.last_updated = now;
         const wrote = await repos.products.writeCatalog(
           catalog,
-          `reassign-${id}-${body.reassign_to}-${randomUUID()}`,
+          `reassign-${id}-${reassignTo}-${randomUUID()}`,
           baseRev
         );
         if (!wrote.ok) {
@@ -191,6 +230,14 @@ export async function registerCategoryCrudRoutes({
       });
     }
 
+    const doomedSlug = doomed.slug || doomed.key;
+    // Atomicidad en dos fases (plan 317): el catálogo se escribe primero y
+    // solo apunta a una categoría destino ya validada; luego se borra el
+    // registro. El lock de mutaciones de taxonomía (categoryRoutes) impide
+    // que otra mutación de categorías borre/renombre el destino entre medio.
+    // Si la escritura del registro fallara (p. ej. error de disco), los
+    // productos quedan en la categoría destino existente y la misma operación
+    // es reintentable; nunca quedan apuntando a una categoría inexistente.
     return runRegistryCommand({
       reply,
       load: () => repos.categories.load(),
@@ -211,7 +258,7 @@ export async function registerCategoryCrudRoutes({
       },
       write: (freshRegistry, baseRevision) => repos.categories.write(freshRegistry, baseRevision),
       onSuccess: (_registry, _data, writeRev) => {
-        scheduleCategoryOg(repoRoot, id, 'delete');
+        scheduleCategoryOg(repoRoot, doomedSlug, 'delete');
         return { status: 'deleted', reassigned: usage.length, resulting_revision: writeRev };
       },
     });
@@ -308,7 +355,8 @@ export async function registerCategoryCrudRoutes({
           if (!result.ok) {
             return {
               ok: false,
-              statusCode: result.code === 'NOT_FOUND' ? 404 : 409,
+              statusCode:
+                result.code === 'NOT_FOUND' ? 404 : result.code === 'VALIDATION_ERROR' ? 422 : 409,
               code: result.code ?? 'CONFLICT',
               message: result.error ?? 'Category operation failed',
             };

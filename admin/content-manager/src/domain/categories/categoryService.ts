@@ -52,6 +52,42 @@ export function countProductsUsingKey(
   return productsUsingKey(products, key).length;
 }
 
+// Plan 317: las escrituras directas del admin deben cumplir lo que exige el
+// validador del build (display_name.default no vacío y nav_group existente).
+// La lectura de registros históricos sigue siendo permisiva vía schema.
+function normalizeDisplayName(
+  value: { default?: string } | undefined,
+  required: boolean
+): { ok: true; value?: { default: string } } | { ok: false; error: string } {
+  if (value === undefined) {
+    return required
+      ? { ok: false, error: 'El nombre visible de la categoría es obligatorio' }
+      : { ok: true };
+  }
+  const defaultName = value?.default;
+  if (typeof defaultName !== 'string' || !defaultName.trim()) {
+    return { ok: false, error: 'El nombre visible de la categoría es obligatorio' };
+  }
+  return { ok: true, value: { default: defaultName.trim() } };
+}
+
+function normalizeNavGroup(
+  registry: CategoryRegistry,
+  value: unknown
+): { ok: true; value?: string } | { ok: false; error: string } {
+  if (value === undefined || value === null) return { ok: true };
+  if (typeof value !== 'string') {
+    return { ok: false, error: 'El grupo de navegación debe ser texto' };
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return { ok: true }; // Vacío/omitido = «Sin grupo»
+  const exists = (registry.nav_groups ?? []).some((g) => g.id === trimmed);
+  if (!exists) {
+    return { ok: false, error: `El grupo de navegación "${trimmed}" no existe` };
+  }
+  return { ok: true, value: trimmed };
+}
+
 export class CategoryService {
   create(
     registry: CategoryRegistry,
@@ -69,12 +105,21 @@ export class CategoryService {
       return { ok: false, code: 'CONFLICT', error: `Category slug "${input.slug}" already exists` };
     }
 
+    const displayName = normalizeDisplayName(input.display_name, true);
+    if (!displayName.ok) {
+      return { ok: false, code: 'VALIDATION_ERROR', error: displayName.error };
+    }
+    const navGroup = normalizeNavGroup(registry, input.nav_group);
+    if (!navGroup.ok) {
+      return { ok: false, code: 'VALIDATION_ERROR', error: navGroup.error };
+    }
+
     const category: CategoryRecord = {
       id: input.id,
       key: input.key,
       slug: input.slug,
-      display_name: input.display_name,
-      nav_group: input.nav_group,
+      display_name: displayName.value,
+      ...(navGroup.value ? { nav_group: navGroup.value } : {}),
       description: input.description,
       sort_order: input.sort_order ?? categories.length,
       active: input.active ?? true,
@@ -107,28 +152,44 @@ export class CategoryService {
         error: parsed.error.issues.map((i) => i.message).join('; '),
       };
     }
-    const categories = registry.categories ?? [];
-    const idx = categories.findIndex((c) => c.id === parsed.data.id);
-    if (idx === -1) {
-      if (categories.some((c) => c.key === parsed.data.key)) {
-        return {
-          ok: false,
-          code: 'CONFLICT',
-          error: `Category key "${parsed.data.key}" already in use`,
-        };
-      }
-      if (categories.some((c) => c.slug === parsed.data.slug)) {
-        return {
-          ok: false,
-          code: 'CONFLICT',
-          error: `Category slug "${parsed.data.slug}" already in use`,
-        };
-      }
-      registry.categories = [...categories, parsed.data];
-    } else {
-      registry.categories = categories.map((c) => (c.id === parsed.data.id ? parsed.data : c));
+    const displayName = normalizeDisplayName(parsed.data.display_name, true);
+    if (!displayName.ok) {
+      return { ok: false, code: 'VALIDATION_ERROR', error: displayName.error };
     }
-    return { ok: true, category: parsed.data };
+    const navGroup = normalizeNavGroup(registry, parsed.data.nav_group);
+    if (!navGroup.ok) {
+      return { ok: false, code: 'VALIDATION_ERROR', error: navGroup.error };
+    }
+    const next: CategoryRecord = {
+      ...parsed.data,
+      display_name: displayName.value,
+    };
+    if (!navGroup.value) delete next.nav_group;
+
+    const categories = registry.categories ?? [];
+    const idx = categories.findIndex((c) => c.id === next.id);
+    // Plan 317: la unicidad de key/slug también aplica al reemplazar por id
+    // (antes solo se revisaba al insertar). Excluye el mismo id.
+    if (categories.some((c) => c.id !== next.id && c.key === next.key)) {
+      return {
+        ok: false,
+        code: 'CONFLICT',
+        error: `Category key "${next.key}" already in use`,
+      };
+    }
+    if (categories.some((c) => c.id !== next.id && c.slug === next.slug)) {
+      return {
+        ok: false,
+        code: 'CONFLICT',
+        error: `Category slug "${next.slug}" already in use`,
+      };
+    }
+    if (idx === -1) {
+      registry.categories = [...categories, next];
+    } else {
+      registry.categories = categories.map((c) => (c.id === next.id ? next : c));
+    }
+    return { ok: true, category: next };
   }
 
   edit(
@@ -178,16 +239,34 @@ export class CategoryService {
       };
     }
 
+    const displayName: ReturnType<typeof normalizeDisplayName> =
+      changes.display_name !== undefined
+        ? normalizeDisplayName(changes.display_name, true)
+        : { ok: true };
+    if (!displayName.ok) {
+      return { ok: false, code: 'VALIDATION_ERROR', error: displayName.error };
+    }
+    const navGroup: ReturnType<typeof normalizeNavGroup> =
+      changes.nav_group !== undefined
+        ? normalizeNavGroup(registry, changes.nav_group)
+        : { ok: true };
+    if (!navGroup.ok) {
+      return { ok: false, code: 'VALIDATION_ERROR', error: navGroup.error };
+    }
+
     const updated: CategoryRecord = {
       ...existing,
       ...(changes.key && { key: changes.key }),
       ...(changes.slug && { slug: changes.slug }),
-      ...(changes.display_name !== undefined && { display_name: changes.display_name }),
-      ...(changes.nav_group !== undefined && { nav_group: changes.nav_group }),
+      ...(displayName.value !== undefined && { display_name: displayName.value }),
       ...(changes.description !== undefined && { description: changes.description }),
       ...(changes.sort_order !== undefined && { sort_order: changes.sort_order }),
       ...(changes.active !== undefined && { active: changes.active }),
     };
+    if (changes.nav_group !== undefined) {
+      if (navGroup.value) updated.nav_group = navGroup.value;
+      else delete updated.nav_group;
+    }
 
     const result = categoryRecordSchema.safeParse(updated);
     if (!result.success) {
@@ -245,9 +324,17 @@ export class CategoryService {
       return { ok: false, code: 'CONFLICT', error: `Nav group "${input.id}" already exists` };
     }
 
+    const displayName: ReturnType<typeof normalizeDisplayName> =
+      input.display_name !== undefined
+        ? normalizeDisplayName(input.display_name, true)
+        : { ok: true };
+    if (!displayName.ok) {
+      return { ok: false, code: 'VALIDATION_ERROR', error: displayName.error };
+    }
+
     const group: NavGroupRecord = {
       id: input.id,
-      display_name: input.display_name,
+      ...(displayName.value !== undefined && { display_name: displayName.value }),
       sort_order: input.sort_order ?? groups.length,
       active: input.active ?? true,
     };
