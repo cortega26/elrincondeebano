@@ -1,6 +1,6 @@
 # 317 — Content Manager: Categorías, Subcategorías, Grupos y Vitrina usables y correctos
 
-**Estado:** IN PROGRESS
+**Estado:** DONE — 2026-12-24 (`67505b64`, `8e45ce50`, `a0741d5e`)
 **Prioridad:** P1 (UX diaria del operador + correctitud de mutaciones de taxonomía)
 **Esfuerzo:** M
 **Depende de:** 316 (integridad clave producto → categoría)
@@ -196,12 +196,23 @@ navegación"`, `role="alert"`, `role="status"` presentes literalmente en
 
 ## Verificación
 
+Resultado (2026-12-24):
+
+- `npm run admin:test` — 132 archivos, 1037 tests verdes (incluye contrato,
+  integración, web y los nuevos casos de Categorías y Vitrina).
+- `npm run admin:typecheck`, `npm run admin:lint` (0 errores) y
+  `npm run admin:build` — verdes.
+- E2E con `PLAYWRIGHT_SKIP_BUILD=1`: `content-manager-smoke.spec.ts` (15/15) y
+  `playwright.scope.config.ts` / `scope.spec.ts` (17/17) — verdes.
+- `node tools/check-plan-archive.mjs` y `npm run guardrails:assets` — verdes.
+
+Pasos ejecutados según el plan original:
+
 1. `cd admin/content-manager && npx vitest run test/contract/categoryService.test.ts test/contract/a11ySourceContract.test.ts test/contract/openapi.test.ts test/integration/categoryMutationApi.test.ts test/integration/categoryKeyIntegrity.test.ts test/integration/categoryConcurrency.test.ts test/integration/subcategoryBundles.test.ts test/web/categoriesPage.test.tsx test/web/categoriesMutations.test.tsx test/web/categoriesUndo.test.tsx test/web/bundlesPage.test.tsx`
 2. `npm run admin:typecheck`, `npm run admin:lint`, `npm run admin:build`, `npm run admin:test`.
-3. E2E foco con `PLAYWRIGHT_SKIP_BUILD=1` si el entorno lo permite: smoke + scope
+3. E2E foco con `PLAYWRIGHT_SKIP_BUILD=1`: smoke + scope
    (`content-manager-smoke.spec.ts`, `scope.spec.ts`).
-4. `node tools/check-plan-archive.mjs` + `npm run guardrails:assets` (no cambia catálogo/assets
-   pero valida el repo).
+4. `node tools/check-plan-archive.mjs` + `npm run guardrails:assets`.
 
 ## Rollback
 
