@@ -12,6 +12,7 @@ import {
 import { ValidationAdapter } from '../adapters/validationAdapter.ts';
 import { RecoveryJournal } from '../services/publicationRecovery.ts';
 import type { PersistentIdempotencyStore } from '../services/persistentIdempotencyStore.ts';
+import { scrubSensitiveText } from '../services/doctor.ts';
 import {
   FIRE_LATE_MAX_HOURS,
   ScheduledPublications,
@@ -48,6 +49,14 @@ function gitStatusUnavailable(statusError: string | null): {
       message: 'No se pudo leer el estado de Git; no se ejecutó la operación.',
     },
   };
+}
+
+// Plan 298: job errors are persisted (in-memory job + durable outbox) and
+// readable over loopback, so every publication-path error is scrubbed of the
+// absolute repo root and token-shaped values before it leaves the job.
+function scrubbedJobError(err: unknown, repoRoot: string): Error {
+  const message = err instanceof Error ? err.message : String(err);
+  return new Error(scrubSensitiveText(message, repoRoot).slice(0, 2000));
 }
 
 export interface PublicationJobResult {
@@ -220,7 +229,7 @@ async function runPublicationJob(
     // death, which never reaches this catch) may keep it for manual
     // recovery. clear() ignores errors, so this never masks the cause.
     recovery.clear();
-    throw err;
+    throw scrubbedJobError(err, repoRoot);
   }
 }
 
@@ -264,8 +273,9 @@ async function fireClaimedPublication(
     });
     return result;
   } catch (err) {
-    deps.scheduledPublications.fail(entry.job_id, (err as Error).message);
-    throw err;
+    const scrubbed = scrubbedJobError(err, deps.repoRoot);
+    deps.scheduledPublications.fail(entry.job_id, scrubbed.message);
+    throw scrubbed;
   }
 }
 
@@ -468,7 +478,10 @@ export async function publicationRoutes(
           ? ' Conflicto durante el rebase: ejecuta `git rebase --abort` para recuperar.'
           : '';
         // Plan 291: a failed pull is a failed job, not a completed one.
-        throw new Error(`${result.error ?? 'Git pull failed'}${recovery}`);
+        throw scrubbedJobError(
+          new Error(`${result.error ?? 'Git pull failed'}${recovery}`),
+          repoRoot
+        );
       }
     );
 
@@ -498,7 +511,10 @@ export async function publicationRoutes(
     const job = jobRunner.schedule<{ success: boolean; output?: string }>('git-push', async () => {
       const result = await git.push();
       if (!result.success) {
-        throw new Error(`Push failed: ${result.error ?? 'unknown error'}`);
+        throw scrubbedJobError(
+          new Error(`Push failed: ${result.error ?? 'unknown error'}`),
+          repoRoot
+        );
       }
       return { success: true, output: result.output };
     });

@@ -574,12 +574,12 @@ test('boot-recovered due entry keeps its durable job id and cancel clears the ou
     const { default: Fastify } = await import('fastify');
     const app = Fastify({ logger: false });
     const jobRunner = new JobRunner(clock);
-    let releaseBlocker: (() => void) | null = null;
+    const blockerControl: { release: (() => void) | null } = { release: null };
     const blockerStarted = new Promise<void>((resolve) => {
       jobRunner.schedule('blocker', async () => {
         resolve();
         await new Promise<void>((done) => {
-          releaseBlocker = done;
+          blockerControl.release = done;
         });
       });
     });
@@ -621,7 +621,7 @@ test('boot-recovered due entry keeps its durable job id and cancel clears the ou
     expect(cancel.json<{ status: string }>().status).toBe('cancelled');
     expect(entryOf(dir, jobId)).toBeUndefined();
 
-    releaseBlocker?.();
+    blockerControl.release?.();
     await app.close();
 
     // A second boot finds no leftover entry to classify as crash_mid_publication.

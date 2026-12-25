@@ -847,3 +847,84 @@ test('create rejects a duplicate id and never repeats an order (plan 290)', asyn
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('purge undo recreates the purged product and redo purges it again (plan 298)', async () => {
+  const dir = createTempDir();
+  setup(dir);
+  try {
+    const app = createApp({ repoRoot: dir, enableWrites: true, logger: false });
+    await app.ready();
+    const ch = credHeaders(app);
+
+    const purge = await createValidatedCs(app, [
+      {
+        action: 'purge',
+        product_id: 'existing-1',
+        data: {},
+        base_revision: 1,
+        idempotency_key: 'purge-roundtrip',
+      },
+    ]);
+    const purged = await app.inject({
+      method: 'POST',
+      url: `/api/v1/change-sets/${purge.id}/apply`,
+      headers: ch,
+    });
+    expect(purged.statusCode).toBe(200);
+    expect(readCatalog(dir).products.some((p) => p.id === 'existing-1')).toBe(false);
+
+    const undo = await app.inject({
+      method: 'POST',
+      url: `/api/v1/change-sets/${purge.id}/undo`,
+      headers: ch,
+    });
+    expect(undo.statusCode).toBe(200);
+    const undoBody = undo.json<{
+      undo_change_set_id: string;
+      change_set: {
+        product_ops: Array<{
+          action: string;
+          product_id?: string;
+          data: Record<string, unknown>;
+        }>;
+      };
+    }>();
+    const inverseOp = undoBody.change_set.product_ops[0];
+    expect(inverseOp.action).toBe('create');
+    expect(inverseOp.product_id).toBe('existing-1');
+    expect(inverseOp.data.id).toBe('existing-1');
+    expect(inverseOp.data).not.toHaveProperty('rev');
+    expect(inverseOp.data).not.toHaveProperty('order');
+    expect(inverseOp.data).not.toHaveProperty('field_last_modified');
+
+    const applyUndo = await app.inject({
+      method: 'POST',
+      url: `/api/v1/change-sets/${undoBody.undo_change_set_id}/apply`,
+      headers: ch,
+    });
+    expect(applyUndo.statusCode).toBe(200);
+    const restored = readCatalog(dir).products.find((p) => p.id === 'existing-1');
+    expect(restored).toBeDefined();
+    expect(restored?.name).toBe('Existing');
+    expect(restored?.price).toBe(500);
+    expect(restored?.rev).toBe(1);
+
+    const redo = await app.inject({
+      method: 'POST',
+      url: `/api/v1/change-sets/${undoBody.undo_change_set_id}/redo`,
+      headers: ch,
+    });
+    expect(redo.statusCode).toBe(200);
+    const redoBody = redo.json<{ redo_change_set_id: string }>();
+    const applyRedo = await app.inject({
+      method: 'POST',
+      url: `/api/v1/change-sets/${redoBody.redo_change_set_id}/apply`,
+      headers: ch,
+    });
+    expect(applyRedo.statusCode).toBe(200);
+    expect(readCatalog(dir).products.some((p) => p.id === 'existing-1')).toBe(false);
+
+    await app.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

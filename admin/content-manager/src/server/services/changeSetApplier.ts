@@ -233,12 +233,31 @@ export function buildInverseChangeSet(
   for (const op of cs.product_ops) {
     const productId = op.product_id;
     if (op.action === 'purge') {
-      // Plan 095: undo of a purge recreates the product from the recorded
-      // before-evidence (same identity, fresh rev).
+      // Plan 095 + 298: undo of a purge recreates the product from the
+      // recorded before-evidence (same identity, fresh rev). Project onto
+      // editable fields only — server-owned evidence (rev/order/
+      // field_last_modified) is rejected by the create guard — and apply the
+      // same defaults a normal create gets.
       const before = (op.before ?? {}) as Record<string, unknown>;
+      const defaults: Record<string, unknown> = {
+        description: '',
+        discount: 0,
+        stock: false,
+        category: '',
+        image_path: '',
+        image_avif_path: '',
+        is_archived: false,
+      };
+      const data: Record<string, unknown> = {};
+      for (const field of EDITABLE_PRODUCT_FIELDS) {
+        const value = before[field] ?? defaults[field];
+        if (value !== undefined) data[field] = value;
+      }
+      if (productId) data.id = productId;
       inverseOps.push({
         action: 'create',
-        data: { ...before, id: productId },
+        product_id: productId,
+        data,
         before: {},
         after: {},
         base_revision: op.resulting_revision,

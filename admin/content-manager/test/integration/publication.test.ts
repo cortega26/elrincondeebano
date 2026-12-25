@@ -1133,3 +1133,67 @@ test('git status failure fail-closes pull and push-pending with 502 (plan 298)',
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('job errors scrub the absolute repo root before persisting (plan 298)', async () => {
+  const dir = createTempRepo();
+  try {
+    const { default: Fastify } = await import('fastify');
+    const app = Fastify({ logger: false });
+    const git = {
+      getChanges: async () => ({
+        branch: 'main',
+        dirty: false,
+        staged: [],
+        unstaged: [],
+        untracked: [],
+        ahead: 0,
+        behind: 0,
+        hasConflicts: false,
+        status_error: null,
+      }),
+      pull: async () => ({
+        success: false,
+        error: `CONFLICT (content): ${dir}/data/product_data.json`,
+        exitCode: 1,
+      }),
+    } as unknown as GitAdapter;
+
+    await publicationRoutes(
+      app,
+      {} as never,
+      new JobRunner(),
+      git,
+      { isEnabled: true } as never,
+      dir,
+      {
+        scheduledPublications: new ScheduledPublications(dir),
+        idempotencyStore: new PersistentIdempotencyStore(dir, 200),
+        enableWrites: false,
+      }
+    );
+    await app.ready();
+
+    const res = await app.inject({ method: 'POST', url: '/git/pull' });
+    expect(res.statusCode).toBe(200);
+    const jobId = res.json<{ job_id: string }>().job_id;
+
+    let job: { status: string; error?: string } = { status: 'pending' };
+    for (let i = 0; i < 100; i++) {
+      const jr = await app.inject({ method: 'GET', url: `/jobs/${jobId}` });
+      job = jr.json<{ status: string; error?: string }>();
+      if (job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled') {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 20));
+    }
+
+    expect(job.status).toBe('failed');
+    expect(job.error).toContain('CONFLICT');
+    expect(job.error).toContain('git rebase --abort');
+    expect(job.error).not.toContain(dir);
+    expect(job.error).toContain('data/product_data.json');
+
+    await app.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
