@@ -104,4 +104,7 @@ El repo convive con dos majors de TypeScript: root/astro-poc en `^6.0.3` y
 alineación total está bloqueada upstream. Decisión deliberada: mantener el
 skew hasta que typescript-eslint/@astrojs/check soporten TS 7; el lint de
 admin parsea con la API de TS 6 (dedupe) mientras `admin:typecheck` usa su
-propio `tsc` 7 — re-evaluar en cada major de la toolchain.
+propio `tsc` 7 — re-evaluar en cada major de la toolchain. El workspace
+`admin/business-mcp` se suma a `admin/content-manager` como consumidor de
+TS 7; el trigger de reevaluación (peers `typescript-eslint`/`@astrojs/check`)
+no cambia.
