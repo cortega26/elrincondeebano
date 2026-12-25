@@ -1,6 +1,6 @@
 {
   "version": "20260213-145517",
-  "last_updated": "2026-12-24T00:22:24.248Z",
+  "last_updated": "2026-12-25T03:25:01.301Z",
   "nav_groups": [
     {
       "id": "alimentos",
@@ -304,7 +304,7 @@
       "title": "Rones y Whiskies",
       "product_key": "Rones",
       "slug": "rones",
-      "description": "Explora nuestra selección de rones en El Rincón de Ébano.",
+      "description": "Explora nuestra selección de rones y whiskys en El Rincón de Ébano.",
       "group_id": "alcohol",
       "order": 90,
       "enabled": true,
