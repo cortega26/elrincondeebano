@@ -17,6 +17,7 @@
 - **Depends on**: none (si el plan 298/Fase 1.5 del 296 regeneró el lockfile, este plan hereda ese lock y solo suma el subtree de wrangler)
 - **Category**: security
 - **Planned at**: commit `a347be6d`, 2026-12-12 (Auditoría 14)
+- **Estado**: DONE — 2026-12-25 (`153a7fb8`, `90bfd461`, `54996ac3`, `a57899c3`)
 
 ## Why this matters
 
@@ -114,10 +115,33 @@ Agrega la línea a ambos `actions/checkout` (`:44-47`, `:74-77`), espejando el f
 
 ## Done criteria
 
-- [ ] `npm audit --json` sin highs de la cadena wrangler/ws; conteos antes/después en el PR
-- [ ] `static.yml` con `persist-credentials: false` ×2; ningún workflow con checkout lo omite
-- [ ] `DEFERRALS.md` sin el mecanismo #539 ni "production 0" falsos; overrides aceptados con reapertura; política TS nombra al MCP sin converger
-- [ ] `anymatch` fuera del manifest directo; raíz + build verdes; fila 303 en `plans/README.md`
+- [x] `npm audit --json` sin highs de la cadena wrangler/ws; conteos antes/después en el PR
+- [x] `static.yml` con `persist-credentials: false` ×2; ningún workflow con checkout lo omite
+- [x] `DEFERRALS.md` sin el mecanismo #539 ni "production 0" falsos; overrides aceptados con reapertura; política TS nombra al MCP sin converger
+- [x] `anymatch` fuera del manifest directo; raíz + build verdes; fila 303 en `plans/README.md`
+
+## Resultado de ejecución (2026-12-25)
+
+- Step 0: PR #539 está **CLOSED** sin mergear; el landing real de los bumps de lighthouse/markdownlint
+  es PR #543 (`26479be6`, 2026-11-13). Baseline `npm ci` + suite raíz 93 archivos / 640 tests verdes.
+- Step 1 (`153a7fb8`): wrangler exacto `4.158.0 → 4.177.0`; lock con churn limitado a
+  wrangler/miniflare/workerd y sus deps hoisteadeas (ws 8.23.1; sin copia anidada de miniflare/ws);
+  `npm audit --json` antes 9 (4 moderate, 5 high) → después 6 (4 moderate, 2 high);
+  `npm audit --omit=dev` antes/después 5 (3 moderate, 2 high). Los 2 highs restantes son
+  `css-select`/`domutils` de la cadena de producción `astro→svgo→css-what` (plan 304).
+  Dry-run del worker de headers OK (`Total Upload 6.09 KiB`, sin bindings).
+- Step 2 (`90bfd461`): `persist-credentials: false` en los dos `actions/checkout` de
+  `static.yml`; barrido de todos los workflows: 0 checkouts sin la línea.
+- Step 4 (`54996ac3`): `anymatch` fuera de `astro-poc/package.json` (1 línea de lock; sigue
+  transitivo vía `astro→unstorage`) y borrado `test/vendor.anymatch.test.js`; suite raíz 92
+  archivos / 636 tests verdes; `build:fast` OK.
+- Step 3 (`a57899c3`): fila dev-audit reescrita con evidencia 2026-12-25; fila de overrides
+  aceptada (`beae94d8`, 2026-12-05) con condición de reapertura; highs de lighthouse/markdownlint
+  movidos a Resolved con `26479be6`/PR #543; `DEPENDENCY_POLICY.md` suma `admin/business-mcp`
+  como consumidor TS7. `npm run lint:md`: 0 issues.
+- Restricción de alcance: la cadena de producción `astro→svgo→css-select→{css-what,domutils}`
+  queda para el **plan 304**; `postcss-selector-parser@7.1.6` (dev, eslint-plugin-astro) queda
+  cubierto por la PR abierta de Dependabot #564.
 
 ## STOP conditions
 
