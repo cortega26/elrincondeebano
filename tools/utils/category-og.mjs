@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import sharp from 'sharp';
 import {
   REPO_ROOT,
+  OG_JPG_QUALITY,
+  OG_CHROMA_SUBSAMPLING,
   ensureDir,
   writeTextIfChanged,
   writeBufferIfChanged,
@@ -365,14 +367,19 @@ export async function renderSvgToJpg({
   jpgPath,
   width = WIDTH,
   height = HEIGHT,
-  quality = 88,
+  quality = OG_JPG_QUALITY,
 }) {
   // Mirrors the retired pre-Astro renderer but in-process
   const svgBuffer = fs.readFileSync(svgPath);
   // Use density 300 as the retired renderer did
   const buffer = await sharp(svgBuffer, { density: 300 })
     .resize(width, height, { fit: 'cover' })
-    .jpeg({ quality, mozjpeg: true, progressive: false, chromaSubsampling: '4:4:4' })
+    .jpeg({
+      quality,
+      mozjpeg: true,
+      progressive: false,
+      chromaSubsampling: OG_CHROMA_SUBSAMPLING,
+    })
     .toBuffer();
   // Write via temp then byte-compare is handled by caller; here just write buffer
   ensureDir(path.dirname(jpgPath));
@@ -386,7 +393,7 @@ export async function renderRasterToJpg({
   jpgPath,
   width = WIDTH,
   height = HEIGHT,
-  quality = 88,
+  quality = OG_JPG_QUALITY,
 }) {
   const buffer = await sharp(rasterPath)
     .resize(width, height, {
@@ -395,7 +402,12 @@ export async function renderRasterToJpg({
       withoutEnlargement: false,
     })
     .flatten({ background: { r: 255, g: 255, b: 255 } })
-    .jpeg({ quality, progressive: false, mozjpeg: true, chromaSubsampling: '4:4:4' })
+    .jpeg({
+      quality,
+      progressive: false,
+      mozjpeg: true,
+      chromaSubsampling: OG_CHROMA_SUBSAMPLING,
+    })
     .toBuffer();
   ensureDir(path.dirname(jpgPath));
   return buffer;
@@ -596,7 +608,12 @@ async function renderJpgIfChanged(repoRoot, svgFile, jpgFile) {
   const svgBuffer = fs.readFileSync(svgFile);
   const rendered = await sharp(svgBuffer, { density: 300 })
     .resize(WIDTH, HEIGHT, { fit: 'cover' })
-    .jpeg({ quality: 88, mozjpeg: true, progressive: false, chromaSubsampling: '4:4:4' })
+    .jpeg({
+      quality: OG_JPG_QUALITY,
+      mozjpeg: true,
+      progressive: false,
+      chromaSubsampling: OG_CHROMA_SUBSAMPLING,
+    })
     .toBuffer();
   return writeBufferIfChanged(jpgFile, rendered);
 }
@@ -609,7 +626,12 @@ async function renderRasterJpgIfChanged(repoRoot, rasterFile, jpgFile) {
       withoutEnlargement: false,
     })
     .flatten({ background: { r: 255, g: 255, b: 255 } })
-    .jpeg({ quality: 88, progressive: false, mozjpeg: true, chromaSubsampling: '4:4:4' })
+    .jpeg({
+      quality: OG_JPG_QUALITY,
+      progressive: false,
+      mozjpeg: true,
+      chromaSubsampling: OG_CHROMA_SUBSAMPLING,
+    })
     .toBuffer();
   return writeBufferIfChanged(jpgFile, rendered);
 }

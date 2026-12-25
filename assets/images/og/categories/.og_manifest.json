@@ -6,8 +6,8 @@
         "exists": true,
         "file": "aguas.og_v3.jpg",
         "height": 1200,
-        "sha256": "1c5f9b7b0cdaf20eb1be0771eb56ce4bb5420297ec1b4c0a4fa399c071c09a87",
-        "size": 101325,
+        "sha256": "8599bd3eca7a55ba6af80f0af6861f1a336978da3ead1262a0e72865e6f9d12e",
+        "size": 67533,
         "width": 1200
       },
       "svg": {
@@ -23,8 +23,8 @@
         "exists": true,
         "file": "artesanal.og_v3.jpg",
         "height": 1200,
-        "sha256": "32f613fab6294a68d2885b1a5567acf0edbee2d4624820ec55e6ff37ac6c18d9",
-        "size": 71532,
+        "sha256": "3e77512e51cc4b43a6584523d256da19897427b64722f7306b995f04e289a703",
+        "size": 46348,
         "width": 1200
       },
       "svg": {
@@ -40,8 +40,8 @@
         "exists": true,
         "file": "bebidas.og_v3.jpg",
         "height": 1200,
-        "sha256": "30d610122957b8b0c07fb806468434d79461ab451e440af3d63f14fb8819689e",
-        "size": 229369,
+        "sha256": "bb94a945a2f7b49db31596e3adbca128900b8ff0b6a1eaa19ab50e73915b9eab",
+        "size": 151768,
         "width": 1200
       },
       "svg": {
@@ -57,8 +57,8 @@
         "exists": true,
         "file": "carnesyembutidos.og_v3.jpg",
         "height": 1200,
-        "sha256": "62d2dfb36906ff6c735c508a6785f72d3a04664ea2ba55adbe4b0aa53f1923c5",
-        "size": 381080,
+        "sha256": "f631722b6d6cea53c5c1df16277297e829932bee3cbc83e3715a944401362e0c",
+        "size": 260768,
         "width": 1200
       },
       "svg": {
@@ -74,8 +74,8 @@
         "exists": true,
         "file": "cervezas.og_v3.jpg",
         "height": 1200,
-        "sha256": "ec3bfaaf6ef0a8ef9d0c99373999de5888cbae26d1126895e0aa84967d4d2913",
-        "size": 247105,
+        "sha256": "ec282a8141bab06d0e1258be5e7d24be09906bcb65ec5e4adf9180760ef88e7e",
+        "size": 146291,
         "width": 1200
       },
       "svg": {
@@ -91,8 +91,8 @@
         "exists": true,
         "file": "chocolates.og_v3.jpg",
         "height": 1200,
-        "sha256": "2679982f83425a864e191433cf730b1468b24205e77c0e6112ecea5543ee7cc8",
-        "size": 149370,
+        "sha256": "ed648677d833aca158b16194e010b50d4c1fdafb6b3e38e2781a83f431587611",
+        "size": 97008,
         "width": 1200
       },
       "svg": {
@@ -108,8 +108,8 @@
         "exists": true,
         "file": "despensa.og_v3.jpg",
         "height": 1200,
-        "sha256": "f9952f2b7f714c7403680d156b3ed6690188a7c147ce1221895a7bc4e2ef4fc9",
-        "size": 202893,
+        "sha256": "804c768d120de1d80aa9a7058fa9b93156144d8c37e8fbb9fc5afe56fe6323c6",
+        "size": 130719,
         "width": 1200
       },
       "svg": {
@@ -125,8 +125,8 @@
         "exists": true,
         "file": "electronicos.og_v3.jpg",
         "height": 1200,
-        "sha256": "a0200399dfe7b0eadf9a29a0fc9e4204009b522ce1f85d7a70dfea0d67e83918",
-        "size": 78796,
+        "sha256": "f533956dd4056b7a58e2c2a77721ab93665c0304fc5fcded5d1d2a5b5144470c",
+        "size": 49280,
         "width": 1200
       },
       "svg": {
@@ -142,8 +142,8 @@
         "exists": true,
         "file": "energeticaseisotonicas.og_v3.jpg",
         "height": 1200,
-        "sha256": "9ebb32fa3e1ddd2c97c15f133c3a07cc943c1b254427c5d019fbe20a40f82953",
-        "size": 82335,
+        "sha256": "93361a8d6ef93a0f55b1e790245dc0bd21dd2ed549254d0abfda08340e7a4528",
+        "size": 51733,
         "width": 1200
       },
       "svg": {
@@ -159,8 +159,8 @@
         "exists": true,
         "file": "espumantes.og_v3.jpg",
         "height": 1200,
-        "sha256": "b24340926212baef450944c92864be7b2466b827e20770a250d1da8e48742554",
-        "size": 146334,
+        "sha256": "e0c2fcff12f8eb4b5e3a232db39f90c765de5450db504f22e5e729ced56d960f",
+        "size": 97951,
         "width": 1200
       },
       "svg": {
@@ -176,8 +176,8 @@
         "exists": true,
         "file": "frutossecos.og_v3.jpg",
         "height": 1200,
-        "sha256": "b46ecbc438f901a89dad0d14c9175f8f2073b9dfdf643dfd836f875d56fcbb50",
-        "size": 78818,
+        "sha256": "46b614ad1abeadd05fe2b98c415005a68aeea4db01c00314b091ccc7d4972d15",
+        "size": 49868,
         "width": 1200
       },
       "svg": {
@@ -193,8 +193,8 @@
         "exists": true,
         "file": "juegos.og_v3.jpg",
         "height": 1200,
-        "sha256": "4f428d6585446123ae797bf5a9c54b769693f7915720cd42038e61d0e4279e9f",
-        "size": 67077,
+        "sha256": "5f479a70171d3e6180441027c057b7e4b5a942d8dbf60bf885b5746c66fc3fc6",
+        "size": 42958,
         "width": 1200
       },
       "svg": {
@@ -210,8 +210,8 @@
         "exists": true,
         "file": "jugos.og_v3.jpg",
         "height": 1200,
-        "sha256": "243595ea7c78266da442d84f7d309993af01ccc377655806866c09bdb24a6572",
-        "size": 138631,
+        "sha256": "e57e0267edaa2856ec5a9c0a50add04ca5ffa16f63f973d5828dfe61f06bd493",
+        "size": 82245,
         "width": 1200
       },
       "svg": {
@@ -227,8 +227,8 @@
         "exists": true,
         "file": "lacteos.og_v3.jpg",
         "height": 1200,
-        "sha256": "f097215593a3bbb73ee9908aff9dde20bfafc175267baed1ee58e032e0945aaa",
-        "size": 78297,
+        "sha256": "77ad1bb9a39a484bd2fced3af6a6087c2fdf9ffb33c4660217a8a3348b83338f",
+        "size": 49442,
         "width": 1200
       },
       "svg": {
@@ -244,8 +244,8 @@
         "exists": true,
         "file": "limpiezayaseo.og_v3.jpg",
         "height": 1200,
-        "sha256": "ca2b51f83e19a293f2f0f27645583d8ca830b3058e9aee43c8ca3c4985038eef",
-        "size": 95385,
+        "sha256": "50dccbeef0ab2ae21eb2a5cd91525276bed8dc7263afd9c111acd4be22191887",
+        "size": 57114,
         "width": 1200
       },
       "svg": {
@@ -261,8 +261,8 @@
         "exists": true,
         "file": "llaveros.og_v3.jpg",
         "height": 1200,
-        "sha256": "6b74f7a010dd3b302f202625ed7d45b58d8a7d6e4cac2f1cca0471d3d03d640b",
-        "size": 70720,
+        "sha256": "a7b3f23ca46ea2931527f2f22ffb6f6db4de20a293f9d7f00007567eb3f563c4",
+        "size": 44595,
         "width": 1200
       },
       "svg": {
@@ -278,8 +278,8 @@
         "exists": true,
         "file": "mascotas.og_v3.jpg",
         "height": 1200,
-        "sha256": "42ad457b0733dd25f848629894ec67eabda1c214d4b680a6bf634c19ddbf8d0c",
-        "size": 76955,
+        "sha256": "ffb2ae453d2954628d97dbbf2e618c01a4eb2cfda6c3e11ba5e24741e12e8c09",
+        "size": 47626,
         "width": 1200
       },
       "svg": {
@@ -295,8 +295,8 @@
         "exists": true,
         "file": "papeleria.og_v3.jpg",
         "height": 1200,
-        "sha256": "579a94291ca3dc53a54815f35f4421a5b2c24f48fe462f1a73144590975886a3",
-        "size": 62436,
+        "sha256": "50fb32e62dc7795b17bf8b74c62da08e1a9d933432d10e1a5f7bd28ca70f57d1",
+        "size": 41811,
         "width": 1200
       },
       "svg": {
@@ -312,8 +312,8 @@
         "exists": true,
         "file": "piscos.og_v3.jpg",
         "height": 1200,
-        "sha256": "b82b453740a5435790efac9241256969ff36cf37d3688b04c246ea17edd05199",
-        "size": 65482,
+        "sha256": "8f0e86a66e8ddbed575307654d463b8c9f99c60d85c8788761f12bd4efdd69c4",
+        "size": 45719,
         "width": 1200
       },
       "svg": {
@@ -329,8 +329,8 @@
         "exists": true,
         "file": "rones.og_v3.jpg",
         "height": 1200,
-        "sha256": "98a90973337d06b5486ef40c9bf0f59738b598576a365d13da2f512b73c63391",
-        "size": 75161,
+        "sha256": "1e04421edf52a7996e8f30639f1ac555310f1b63ad08947e7a9bb07505e9a83e",
+        "size": 48844,
         "width": 1200
       },
       "svg": {
@@ -346,8 +346,8 @@
         "exists": true,
         "file": "snacksdulces.og_v3.jpg",
         "height": 1200,
-        "sha256": "a5a06501d2b173e8108da67947ae67d0f7751c5f063873e563e26d57aba948be",
-        "size": 287490,
+        "sha256": "027a92a9f59c5e4f65d1706dec3ac55dc99dfc3965a2bb1ed9e70f86c01f5cbe",
+        "size": 170643,
         "width": 1200
       },
       "svg": {
@@ -363,8 +363,8 @@
         "exists": true,
         "file": "snackssalados.og_v3.jpg",
         "height": 1200,
-        "sha256": "ebb9ddb92eacb4f9d58bb222859de0ae6b706e324b1d7065117a7906ef342d31",
-        "size": 266200,
+        "sha256": "244fab222da544c9996e9bf5bc0c8a15ba95f335048d04631941a3187d5fd40e",
+        "size": 154057,
         "width": 1200
       },
       "svg": {
@@ -380,8 +380,8 @@
         "exists": true,
         "file": "software.og_v3.jpg",
         "height": 1200,
-        "sha256": "7e0b77dd66f1d500a2c195bf06af584990ba711eac7404ffa9958b1d272a3e82",
-        "size": 75766,
+        "sha256": "755b1cdf2e9a3134051de5b19ef14720f4a05b00a21621b257a2b4ae85fafeab",
+        "size": 47451,
         "width": 1200
       },
       "svg": {
@@ -397,8 +397,8 @@
         "exists": true,
         "file": "vinos.og_v3.jpg",
         "height": 1200,
-        "sha256": "70babc994adb993f7a92cc65bf2c0f7fec4f5544382bcd138c107dd2fde1e27c",
-        "size": 84966,
+        "sha256": "75bc14205301cbba5eede35c03cef0f38be7531ce299bdf5f2b5fd79af6feea6",
+        "size": 55121,
         "width": 1200
       },
       "svg": {

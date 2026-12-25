@@ -4,6 +4,8 @@ import sharp from 'sharp';
 import {
   REPO_ROOT as rootDir,
   HOME_OG_SIZE as IMAGE_SIZE,
+  HOME_OG_QUALITY,
+  OG_CHROMA_SUBSAMPLING,
   ensureDir,
   writeBufferIfChanged,
 } from './utils/image-pipeline.mjs';
@@ -85,10 +87,10 @@ async function main() {
     })
     .composite([{ input: captionLayer, top: 0, left: 0 }])
     .jpeg({
-      quality: 95,
+      quality: HOME_OG_QUALITY,
       progressive: false,
       mozjpeg: true,
-      chromaSubsampling: '4:4:4',
+      chromaSubsampling: OG_CHROMA_SUBSAMPLING,
     })
     .toBuffer();
 

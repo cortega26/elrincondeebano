@@ -18,6 +18,7 @@ export const OG_HEIGHT = constants.OG_HEIGHT;
 export const OG_TEMPLATE_VERSION = constants.OG_TEMPLATE_VERSION;
 export const OG_JPG_QUALITY = constants.OG_JPG_QUALITY;
 export const HOME_OG_QUALITY = constants.HOME_OG_QUALITY;
+export const OG_CHROMA_SUBSAMPLING = constants.OG_CHROMA_SUBSAMPLING;
 export const HOME_OG_SIZE = constants.HOME_OG_SIZE;
 export const SUPPORTED_RASTER_EXTENSIONS = constants.SUPPORTED_RASTER_EXTENSIONS;
 export const CRITICAL_UI_ASSETS = constants.CRITICAL_UI_ASSETS;
