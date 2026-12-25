@@ -17,6 +17,7 @@
 - **Depends on**: none — ejecutable desde `main` sin el workspace MCP (el MCP hereda estas garantías; conviene antes del commit de la Fase 1.5 del plan 296)
 - **Category**: bug
 - **Planned at**: commit `a347be6d`, 2026-12-12 (Auditoría 14)
+- **Estado**: DONE — 2026-12-25 (`96665a40`, `811ca77f`, `965f6b75`, `6474ae0f`, `9d6c79a8`)
 
 ## Why this matters
 
@@ -133,12 +134,39 @@ Test de recovery (patrón: suite de publication/recovery existente): entry due `
 
 ## Done criteria
 
-- [ ] Pull con snapshot inválido: disco sin el producto mutado (test); comentario plan 086 vuelve a ser cierto
-- [ ] Ningún `writeFileSync` directo sobre `idempotency.json`/`history.json`; corrupto ⇒ cuarentena, nunca unlink silencioso
-- [ ] `getChanges` expone `status_error`; pull/push-pending ⇒ 502 ante status fallido (tests)
-- [ ] Entry due recuperada en boot responde en `getJob(entry.job_id)` y su cancel limpia la entry durable (test)
-- [ ] `job.error` sin paths absolutos del repo (test); rama purge-undo resuelta (fix o borrado pinneado)
-- [ ] `npm run admin:test` + `admin:typecheck` + `admin:lint` verdes; fila 298 en `plans/README.md`
+- [x] Pull con snapshot inválido: disco sin el producto mutado (test); comentario plan 086 vuelve a ser cierto
+- [x] Ningún `writeFileSync` directo sobre `idempotency.json`/`history.json`; corrupto ⇒ cuarentena, nunca unlink silencioso
+- [x] `getChanges` expone `status_error`; pull/push-pending ⇒ 502 ante status fallido (tests)
+- [x] Entry due recuperada en boot responde en `getJob(entry.job_id)` y su cancel limpia la entry durable (test)
+- [x] `job.error` sin paths absolutos del repo (test); rama purge-undo resuelta (fix o borrado pinneado)
+- [x] `npm run admin:test` + `admin:typecheck` + `admin:lint` verdes; fila 298 en `plans/README.md`
+
+## Resultado de ejecución (2026-12-25)
+
+- Step 1 (`96665a40`): `mergeSnapshotIntoCatalog` valida sobre un clon y sólo asigna si pasa; test
+  mixto inválido+valid demuestra que el producto existente no se muta y el archivo sigue cargando.
+- Step 2 (`811ca77f`): `PersistentIdempotencyStore` y `HistoryRepository` escriben con
+  `writeJsonFileAtomic` (tmp+rename, `maxBackups: 0`) y cuarentenan archivos corruptos con
+  `quarantineCorruptFile` (`<archivo>.corrupt-<timestamp>`), con log; tests de cuarentena y de
+  escritura interrumpida que preserva el archivo previo.
+- Step 3 (`965f6b75`): `getChanges()` expone `status_error` (recortado a 500); `/git/pull` y
+  `/git/push-pending` responden 502 `GIT_STATUS_UNAVAILABLE` antes de los gates; `/git/status`
+  devuelve el campo y la UI muestra «Estado desconocido» / bloquea «Sincronizar tienda».
+- Step 4 (`6474ae0f`): las entries due reclamadas en boot usan `scheduleAt(..., claimed.job_id)`;
+  test con job bloqueado verifica `getJob(job_id)` y que cancelar elimina la entry durable sin
+  `crash_mid_publication` al reiniciar.
+- Step 5 (`9d6c79a8`): errores de jobs de publicación pasan por `scrubSensitiveText` antes de
+  guardarse (job y outbox); purge-undo **es alcanzable** vía `POST /change-sets` y se corrigió:
+  el create inverso proyecta sólo `EDITABLE_PRODUCT_FIELDS` + defaults y agrega `product_id`, con
+  test round-trip purge → undo → redo.
+- Verificación: `npm run admin:test` (133 archivos, 1075 tests) + `admin:typecheck` +
+  `admin:lint` (0 errores) + `admin:build` verdes.
+- STOP condition reportada: `syncAdapter` no está configurado en este checkout (no existe
+  `data/sync-config.json`); el fix de sync igual aplica y queda cubierto con el fake remote de
+  integración.
+- **Deferred (registrados en DEFERRALS):** persistir el change-set del purge de
+  `DELETE /products/:id` para habilitar undo desde la UI (decisión de producto); blindar
+  `writeCatalog` con validación de schema para todos los writers (reabrir si aparece otro caller).
 
 ## STOP conditions
 

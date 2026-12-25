@@ -48,6 +48,8 @@
 | Un e2e de Playwright que suba una foto real en el navegador | plan 315 — la subida está cubierta por tests de integración del API, de componente y el e2e de media (PNG vía API) | Regresión de la subida que esos tests no detecten | 2026-12-19 / regresión | DEFERRED |
 | `window.confirm` nativos restantes en Medios (descartar intent/batch) y en HistoryPage/SyncStoreButton | plan 318 — `media-workbench.spec.ts` y `change-set.spec.ts` asertan el diálogo nativo; Productos ya migró a `Modal` | Se retome la migración a `Modal` en esas pantallas o se actualicen ambos E2E | 2026-12-25 / próximo plan UX del admin | DEFERRED |
 | Búsqueda/filtro dedicado en el selector de productos de Medios | plan 318 — el selector ya carga todos los productos paginados (tope 50×200); no se agrega búsqueda | El catálogo crece y el selector de 200+ opciones se vuelve difícil de usar | 2026-12-25 / crecimiento del catálogo | DEFERRED |
+| Persistir el change-set del purge de `DELETE /products/:id` para habilitar undo desde la UI | plan 298 — la ruta crea y aplica el set pero no lo guarda; decisión de producto del dueño | El dueño pide deshacer un borrado definitivo desde la UI, o se decide persistir el purge | 2026-12-25 / decisión de producto | DEFERRED |
+| Blindar `writeCatalog` con validación de schema para todos los writers | plan 298 — el camino que mutaba sin validar (sync pull) quedó cerrado; no se cambia el contrato de `writeCatalog` para otros callers | Aparece otro caller que arme catálogos a mano o un test demuestra escritura inválida fuera de sync | 2026-12-25 / nuevo caller de escritura | DEFERRED |
 
 ## Resolved
 
