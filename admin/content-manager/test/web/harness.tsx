@@ -29,6 +29,7 @@ const { mockApi } = vi.hoisted(() => {
     updateProduct: vi.fn(),
     deleteProduct: vi.fn(),
     batchUpdateProducts: vi.fn(),
+    bulkPreview: vi.fn(),
     bulkApply: vi.fn(),
     reorderProducts: vi.fn(),
     getGitStatus: vi.fn(),
@@ -101,6 +102,7 @@ vi.mock('@web/api/client.ts', async (importOriginal) => {
     updateProduct = mockApi.updateProduct;
     deleteProduct = mockApi.deleteProduct;
     batchUpdateProducts = mockApi.batchUpdateProducts;
+    bulkPreview = mockApi.bulkPreview;
     bulkApply = mockApi.bulkApply;
     reorderProducts = mockApi.reorderProducts;
     getGitStatus = mockApi.getGitStatus;

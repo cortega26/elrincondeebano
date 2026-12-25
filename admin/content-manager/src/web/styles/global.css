@@ -1160,12 +1160,33 @@ table {
 }
 
 .cm-table th.is-sortable {
-  cursor: pointer;
+  padding: 0;
   user-select: none;
 }
 
 .cm-table th.is-sortable:hover {
   color: var(--color-text);
+}
+
+.cm-th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 0;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.cm-table th.is-sortable.is-num .cm-th-sort {
+  justify-content: flex-end;
 }
 
 .cm-table th.is-num,
@@ -1241,9 +1262,12 @@ table {
 
 .cm-inline-editable {
   cursor: text;
+  min-height: 0;
   padding: 0.15rem 0.35rem;
-  border-radius: 4px;
+  border: 0;
   border-bottom: 1px dashed var(--color-border-strong);
+  border-radius: 4px;
+  background: transparent;
   display: inline-block;
   font-weight: 500;
 }

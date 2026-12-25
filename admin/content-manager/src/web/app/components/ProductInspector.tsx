@@ -6,10 +6,12 @@ import { Badge } from '../ui/Badge.tsx';
 
 export function ProductInspector({
   selected,
+  categoryLabel,
   onEdit,
   onClose,
 }: {
   selected: ProductResponse | null;
+  categoryLabel?: string;
   onEdit: (p: ProductResponse) => void;
   onClose: () => void;
 }): React.ReactElement | null {
@@ -19,7 +21,9 @@ export function ProductInspector({
     <Drawer
       open={Boolean(selected)}
       title={selected.name}
-      subtitle={selected.category ? `Categoría: ${selected.category}` : 'Sin categoría'}
+      subtitle={
+        selected.category ? `Categoría: ${categoryLabel ?? selected.category}` : 'Sin categoría'
+      }
       onClose={onClose}
       width="md"
       headerActions={
@@ -108,7 +112,7 @@ export function ProductInspector({
           <dt>Stock</dt>
           <dd>{selected.stock ? 'Disponible' : 'Agotado'}</dd>
           <dt>Categoría</dt>
-          <dd>{selected.category || '—'}</dd>
+          <dd>{selected.category ? (categoryLabel ?? selected.category) : '—'}</dd>
           <dt>ID</dt>
           <dd>
             <code>{selected.id}</code>

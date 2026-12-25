@@ -8,46 +8,78 @@ function InlineNumberCell({
   value,
   onSave,
   display,
+  label,
+  min,
 }: {
   value: number;
   onSave: (value: number) => Promise<void>;
   display: string;
+  label: string;
+  min: number;
 }): React.ReactElement {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
   const cancelledRef = useRef(false);
+  const finishedRef = useRef(false);
+
+  function startEditing(): void {
+    cancelledRef.current = false;
+    finishedRef.current = false;
+    setDraft(String(value));
+    setEditing(true);
+  }
 
   function commit(): void {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
     setEditing(false);
     if (cancelledRef.current) {
       cancelledRef.current = false;
       return;
     }
-    const parsed = Number(draft);
-    if (Number.isFinite(parsed) && parsed !== value) {
+    const trimmed = draft.trim();
+    if (trimmed === '') return;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < min) return;
+    if (parsed !== value) {
       void onSave(parsed);
     }
   }
 
+  function cancel(): void {
+    cancelledRef.current = true;
+    finishedRef.current = true;
+    setEditing(false);
+  }
+
   if (!editing) {
     return (
-      <span
+      <button
+        type="button"
         className="cm-inline-editable"
+        onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => {
           e.stopPropagation();
-          cancelledRef.current = false;
-          setDraft(String(value));
-          setEditing(true);
+          startEditing();
         }}
-        title="Doble clic para editar"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === 'F2') {
+            e.preventDefault();
+            e.stopPropagation();
+            startEditing();
+          }
+        }}
+        title="Doble clic o Enter para editar"
+        aria-label={`Editar ${label.toLowerCase()}`}
       >
         {display}
-      </span>
+      </button>
     );
   }
   return (
     <input
       type="number"
+      min={min}
       value={draft}
       autoFocus
       onClick={(e) => e.stopPropagation()}
@@ -55,10 +87,11 @@ function InlineNumberCell({
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Enter') {
+          e.preventDefault();
           commit();
         } else if (e.key === 'Escape') {
-          cancelledRef.current = true;
-          setEditing(false);
+          e.preventDefault();
+          cancel();
         }
       }}
       onBlur={commit}
@@ -170,9 +203,10 @@ export function ProductList({
                   aria-sort={
                     sortField === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
                   }
-                  onClick={() => onSort('name')}
                 >
-                  Nombre{sortMark('name')}
+                  <button type="button" className="cm-th-sort" onClick={() => onSort('name')}>
+                    Nombre{sortMark('name')}
+                  </button>
                 </th>
                 <th scope="col">Descripción</th>
                 <th
@@ -185,9 +219,10 @@ export function ProductList({
                         : 'descending'
                       : 'none'
                   }
-                  onClick={() => onSort('category')}
                 >
-                  Categoría{sortMark('category')}
+                  <button type="button" className="cm-th-sort" onClick={() => onSort('category')}>
+                    Categoría{sortMark('category')}
+                  </button>
                 </th>
                 <th
                   scope="col"
@@ -199,9 +234,10 @@ export function ProductList({
                         : 'descending'
                       : 'none'
                   }
-                  onClick={() => onSort('price')}
                 >
-                  Precio{sortMark('price')}
+                  <button type="button" className="cm-th-sort" onClick={() => onSort('price')}>
+                    Precio{sortMark('price')}
+                  </button>
                 </th>
                 <th
                   scope="col"
@@ -213,9 +249,10 @@ export function ProductList({
                         : 'descending'
                       : 'none'
                   }
-                  onClick={() => onSort('discount')}
                 >
-                  Dto.{sortMark('discount')}
+                  <button type="button" className="cm-th-sort" onClick={() => onSort('discount')}>
+                    Dto.{sortMark('discount')}
+                  </button>
                 </th>
                 <th scope="col" style={{ textAlign: 'center' }}>
                   Stock
@@ -239,17 +276,17 @@ export function ProductList({
                     style={{ cursor: 'pointer' }}
                     onClick={() => {
                       onSelect(product);
-                      onEdit(null as unknown as ProductResponse);
                       onClearPreview();
                     }}
                     onDoubleClick={() => {
                       onEdit(product);
                       onSelect(null);
+                      onClearPreview();
                     }}
                     onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
                       if (e.key === 'Enter') {
                         onSelect(product);
-                        onEdit(null as unknown as ProductResponse);
                         onClearPreview();
                       }
                     }}
@@ -316,6 +353,8 @@ export function ProductList({
                         <InlineNumberCell
                           value={product.price}
                           display={`$${product.price.toLocaleString('es-CL')}`}
+                          label="Precio"
+                          min={1}
                           onSave={(v) => onInlineSave(product.id!, product.rev, 'price', v)}
                         />
                         {product.discount > 0 && (
@@ -329,6 +368,8 @@ export function ProductList({
                       <InlineNumberCell
                         value={product.discount}
                         display={product.discount > 0 ? `${product.discount_percentage}%` : '—'}
+                        label="Descuento"
+                        min={0}
                         onSave={(v) => onInlineSave(product.id!, product.rev, 'discount', v)}
                       />
                     </td>
@@ -413,13 +454,7 @@ export function ProductList({
                           style={{ color: 'var(--color-danger)' }}
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (
-                              window.confirm(
-                                `¿Eliminar DEFINITIVAMENTE "${product.name}"? No se puede deshacer.`
-                              )
-                            ) {
-                              void onPurge(product.id!, product.rev);
-                            }
+                            void onPurge(product.id!, product.rev);
                           }}
                           aria-label={`Eliminar definitivamente ${product.name}`}
                           title="Eliminar definitivamente"
@@ -447,12 +482,13 @@ export function ProductList({
                 className={`cm-gallery-card${selected?.id === product.id ? ' is-selected' : ''}`}
                 onClick={() => {
                   onSelect(product);
-                  onEdit(null as unknown as ProductResponse);
+                  onClearPreview();
                 }}
                 onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
                   if (e.key === 'Enter') {
                     onSelect(product);
-                    onEdit(null as unknown as ProductResponse);
+                    onClearPreview();
                   }
                 }}
                 tabIndex={0}

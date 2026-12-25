@@ -11,6 +11,39 @@ import { Badge } from '../ui/Badge.tsx';
 
 const client = new ContentManagerClient();
 
+const PRODUCT_FIELD_LABEL: Record<string, string> = {
+  name: 'Nombre',
+  description: 'Descripción',
+  price: 'Precio',
+  discount: 'Descuento',
+  stock: 'Stock',
+  category: 'Categoría',
+  image_path: 'Imagen',
+  image_avif_path: 'Imagen AVIF',
+  order: 'Orden',
+  form: 'Formulario',
+};
+
+function translateProductIssue(message: string): string {
+  if (message.startsWith('Discount (') && message.includes('cannot exceed price')) {
+    return 'El descuento no puede superar el precio.';
+  }
+  if (message.startsWith('Price (') && message.includes('cannot be lower than discount')) {
+    return 'El precio no puede ser menor que el descuento.';
+  }
+  if (message === 'image_avif_path is required for raster product images') {
+    return 'Esta imagen requiere también una versión AVIF.';
+  }
+  return message;
+}
+
+function translateSubmitError(message: string): string {
+  if (message.startsWith('Stale revision')) {
+    return 'Otro cambio modificó este producto. Cierra y vuelve a abrirlo para usar la versión más reciente.';
+  }
+  return translateProductIssue(message);
+}
+
 export function computeLivePricing(
   priceInput: string,
   discountInput: string
@@ -59,6 +92,8 @@ export function ProductForm({
   const [imageAvifPath, setImageAvifPath] = useState(product?.image_avif_path ?? '');
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [mediaItems, setMediaItems] = useState<
     Array<{ path: string; name: string; status: string; productName?: string }>
@@ -120,16 +155,18 @@ export function ProductForm({
   async function handleSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     setFieldErrors({});
+    setSubmitError(null);
+    setNotice(null);
     const priceNum = Number(price);
     const discountNum = Number(discount);
-    const probeBase = product ?? {
-      order: 0,
-      is_archived: false,
-      rev: 0,
-      field_last_modified: {} as Record<string, unknown>,
-    };
+    // Validate only the editable fields: legacy products can carry fields that
+    // the read schema tolerates but the strict write schema rejects (e.g. a
+    // null SKU), and those are never part of this form's payload.
     const probe = {
-      ...probeBase,
+      order: product?.order ?? 0,
+      is_archived: product?.is_archived ?? false,
+      rev: product?.rev ?? 0,
+      field_last_modified: product?.field_last_modified ?? {},
       name,
       description,
       price: priceNum,
@@ -144,40 +181,48 @@ export function ProductForm({
       const mapped: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
         const field = String(issue.path[0] ?? 'form');
-        if (!mapped[field]) mapped[field] = issue.message;
+        if (!mapped[field]) mapped[field] = translateProductIssue(issue.message);
       }
       setFieldErrors(mapped);
       return;
     }
+    const changes: Record<string, unknown> = {};
+    if (!product) {
+      changes.name = name;
+      changes.price = priceNum;
+      changes.description = description;
+      changes.stock = stock;
+      changes.category = category;
+      changes.discount = discountNum;
+      if (imagePath) changes.image_path = imagePath;
+      if (imageAvifPath) changes.image_avif_path = imageAvifPath;
+    } else {
+      if (name !== product.name) changes.name = name;
+      if (priceNum !== product.price) changes.price = priceNum;
+      if (description !== product.description) changes.description = description;
+      if (stock !== product.stock) changes.stock = stock;
+      if (category !== product.category) changes.category = category;
+      if (discountNum !== product.discount) changes.discount = discountNum;
+      if (imagePath !== (product.image_path ?? '')) changes.image_path = imagePath;
+      if (imageAvifPath !== (product.image_avif_path ?? ''))
+        changes.image_avif_path = imageAvifPath;
+      if (Object.keys(changes).length === 0) {
+        setNotice('No hay cambios para guardar.');
+        return;
+      }
+    }
     setSaving(true);
     try {
-      const changes: Record<string, unknown> = {};
-      if (!product) {
-        changes.name = name;
-        changes.price = priceNum;
-        changes.description = description;
-        changes.stock = stock;
-        changes.category = category;
-        changes.discount = discountNum;
-        if (imagePath) changes.image_path = imagePath;
-        if (imageAvifPath) changes.image_avif_path = imageAvifPath;
-      } else {
-        if (name !== product.name) changes.name = name;
-        if (priceNum !== product.price) changes.price = priceNum;
-        if (description !== product.description) changes.description = description;
-        if (stock !== product.stock) changes.stock = stock;
-        if (category !== product.category) changes.category = category;
-        if (discountNum !== product.discount) changes.discount = discountNum;
-        if (imagePath !== (product.image_path ?? '')) changes.image_path = imagePath;
-        if (imageAvifPath !== (product.image_avif_path ?? ''))
-          changes.image_avif_path = imageAvifPath;
-      }
       await onSave(changes);
+    } catch (err) {
+      const message = (err as Error).message || 'No se pudo guardar el producto.';
+      setSubmitError(translateSubmitError(message));
     } finally {
       setSaving(false);
     }
   }
 
+  const categoryKnown = categories.some((c) => c.key === category);
   const filteredImages = imageSearch
     ? mediaItems.filter((i) => i.name.toLowerCase().includes(imageSearch.toLowerCase()))
     : mediaItems;
@@ -229,6 +274,10 @@ export function ProductForm({
                     {c.display_name?.default ?? c.key}
                   </option>
                 ))}
+                {category && !categoryKnown && (
+                  <option value={category}>{category} (categoría actual)</option>
+                )}
+                {!category && <option value="">Selecciona una categoría…</option>}
               </select>
             ) : (
               <input
@@ -520,15 +569,28 @@ export function ProductForm({
                 .filter(([, msg]) => msg)
                 .map(([field, msg]) => (
                   <div key={field}>
-                    <strong>{field}:</strong> {msg}
+                    <strong>{PRODUCT_FIELD_LABEL[field] ?? field}:</strong> {msg}
                   </div>
                 ))}
             </div>
           </div>
         )}
 
+        {submitError && (
+          <div role="alert" className="cm-feedback cm-feedback--error">
+            <span className="cm-feedback__content">
+              <span>{submitError}</span>
+            </span>
+          </div>
+        )}
+        {notice && (
+          <p role="status" className="cm-field__hint">
+            {notice}
+          </p>
+        )}
+
         <div className="cm-form-footer">
-          <button type="button" onClick={onCancel}>
+          <button type="button" onClick={onCancel} disabled={saving}>
             Cancelar
           </button>
           <button type="submit" className="btn--primary" disabled={saving}>

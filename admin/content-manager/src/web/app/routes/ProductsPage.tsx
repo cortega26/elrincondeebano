@@ -248,8 +248,75 @@ export function ProductsPage(): React.ReactElement {
     ? (data?.items ?? []).filter((p) => !p.image_path)
     : undefined;
 
+  // A preview is a snapshot of one concrete bulk operation; any input change
+  // (action, value, scope, filters, page or selection) invalidates it.
+  useEffect(() => {
+    setBulkPreview(null);
+  }, [
+    q,
+    category,
+    archived,
+    outOfStock,
+    minPrice,
+    maxPrice,
+    discountedOnly,
+    minDiscount,
+    maxDiscount,
+    page,
+    limit,
+  ]);
+
+  useEffect(() => {
+    setBulkPreview(null);
+  }, [selectedIds]);
+
   function notifyCatalogChanged(): void {
     window.dispatchEvent(new CustomEvent('cm-catalog-changed'));
+  }
+
+  function changeBulkAction(value: string): void {
+    setBulkAction(value);
+    setBulkPreview(null);
+  }
+
+  function changeBulkValue(value: string): void {
+    setBulkValue(value);
+    setBulkPreview(null);
+  }
+
+  function changeBulkScope(value: 'page' | 'all' | 'selection'): void {
+    setBulkScope(value);
+    setBulkPreview(null);
+  }
+
+  function resolveBulkValue(
+    action: string
+  ): { ok: true; value: number | boolean | string } | { ok: false; message: string } {
+    if (action === 'set_stock') {
+      return { ok: true, value: bulkValue === 'true' };
+    }
+    if (action === 'set_category') {
+      const trimmed = bulkValue.trim();
+      if (!trimmed) return { ok: false, message: 'Elige una categoría de destino.' };
+      return { ok: true, value: trimmed };
+    }
+    if (bulkValue.trim() === '') {
+      return { ok: false, message: 'Ingresa un valor para la acción masiva.' };
+    }
+    const numeric = Number(bulkValue);
+    if (!Number.isFinite(numeric)) {
+      return { ok: false, message: 'Ingresa un valor numérico válido.' };
+    }
+    if (action === 'set_discount_percent' && (numeric < 0 || numeric > 100)) {
+      return { ok: false, message: 'El porcentaje de descuento debe estar entre 0 y 100.' };
+    }
+    if (action === 'set_discount_fixed' && numeric < 0) {
+      return { ok: false, message: 'El descuento fijo no puede ser negativo.' };
+    }
+    if (action === 'set_price_delta_percent' && numeric < -99) {
+      return { ok: false, message: 'La variación de precio no puede ser menor que -99%.' };
+    }
+    return { ok: true, value: numeric };
   }
 
   // Plan 091: export the current filtered view as JSON or CSV.
@@ -317,37 +384,29 @@ export function ProductsPage(): React.ReactElement {
 
   async function handleSave(changes: Record<string, unknown>): Promise<void> {
     if (!editing) return;
-    try {
-      await client.updateProduct(editing.id!, editing.rev, changes);
-      setEditing(null);
-      setSelected(null);
-      setFeedback('Producto actualizado ✓');
-      notifyCatalogChanged();
-      await reload();
-    } catch (err) {
-      setOpError((err as Error).message);
-    }
+    await client.updateProduct(editing.id!, editing.rev, changes);
+    setEditing(null);
+    setSelected(null);
+    setFeedback('Producto actualizado ✓');
+    notifyCatalogChanged();
+    await reload();
   }
 
   async function handleCreate(form: Record<string, unknown>): Promise<void> {
-    try {
-      await client.createProduct({
-        name: String(form.name ?? ''),
-        price: Number(form.price ?? 0),
-        description: String(form.description ?? ''),
-        discount: Number(form.discount ?? 0),
-        stock: Boolean(form.stock),
-        category: String(form.category ?? ''),
-        image_path: String(form.image_path ?? ''),
-        image_avif_path: String(form.image_avif_path ?? ''),
-      });
-      setCreating(false);
-      setFeedback('Producto creado ✓');
-      notifyCatalogChanged();
-      await reload();
-    } catch (err) {
-      setOpError((err as Error).message);
-    }
+    await client.createProduct({
+      name: String(form.name ?? ''),
+      price: Number(form.price ?? 0),
+      description: String(form.description ?? ''),
+      discount: Number(form.discount ?? 0),
+      stock: Boolean(form.stock),
+      category: String(form.category ?? ''),
+      image_path: String(form.image_path ?? ''),
+      image_avif_path: String(form.image_avif_path ?? ''),
+    });
+    setCreating(false);
+    setFeedback('Producto creado ✓');
+    notifyCatalogChanged();
+    await reload();
   }
 
   async function handleDuplicate(product: ProductResponse): Promise<void> {
@@ -366,6 +425,7 @@ export function ProductsPage(): React.ReactElement {
         image_avif_path: product.image_avif_path ?? '',
       });
       setFeedback(`Duplicado creado: ${name} ✓`);
+      notifyCatalogChanged();
       await reload();
     } catch (err) {
       setOpError((err as Error).message);
@@ -430,7 +490,13 @@ export function ProductsPage(): React.ReactElement {
   ): Promise<void> {
     try {
       await client.updateProduct(id, rev, { [field]: value });
-      setFeedback(field === 'stock' ? 'Stock actualizado ✓' : `${field} actualizado ✓`);
+      setFeedback(
+        field === 'stock'
+          ? 'Stock actualizado ✓'
+          : field === 'price'
+            ? 'Precio actualizado ✓'
+            : 'Descuento actualizado ✓'
+      );
       notifyCatalogChanged();
       await reload();
     } catch (err) {
@@ -440,10 +506,19 @@ export function ProductsPage(): React.ReactElement {
   }
 
   async function handlePurge(id: string, _rev: number): Promise<void> {
+    const product = data?.items.find((p) => p.id === id);
+    if (
+      !window.confirm(
+        `¿Eliminar DEFINITIVAMENTE "${product?.name ?? 'producto'}"? No se puede deshacer.`
+      )
+    ) {
+      return;
+    }
     try {
       await withFreshRev(id, (freshRev) => client.deleteProduct(id, freshRev));
       setSelected(null);
       setFeedback('Producto eliminado definitivamente ✓');
+      notifyCatalogChanged();
       await reload();
     } catch (err) {
       setOpError((err as Error).message);
@@ -459,6 +534,7 @@ export function ProductsPage(): React.ReactElement {
       );
       setSelected(null);
       setFeedback('Producto restaurado ✓');
+      notifyCatalogChanged();
       await reload();
     } catch (err) {
       setOpError((err as Error).message);
@@ -471,14 +547,17 @@ export function ProductsPage(): React.ReactElement {
       bulkScope === 'selection'
         ? [...selectedIds]
         : data.items.filter((p) => p.id).map((p) => p.id!);
-    if (ids.length === 0) return;
+    if (ids.length === 0) {
+      setOpError('No hay productos en el ámbito seleccionado.');
+      return;
+    }
+    const resolved = resolveBulkValue(bulkAction);
+    if (!resolved.ok) {
+      setOpError(resolved.message);
+      return;
+    }
     try {
-      const val =
-        bulkAction === 'set_stock'
-          ? bulkValue === 'true'
-          : bulkAction === 'set_category'
-            ? bulkValue
-            : Number(bulkValue);
+      const val = resolved.value;
       const result = await client.bulkPreview(
         bulkAction,
         val,
@@ -498,14 +577,17 @@ export function ProductsPage(): React.ReactElement {
       bulkScope === 'selection'
         ? [...selectedIds]
         : data.items.filter((p) => p.id).map((p) => p.id!);
-    if (ids.length === 0) return;
+    if (ids.length === 0) {
+      setOpError('No hay productos en el ámbito seleccionado.');
+      return;
+    }
+    const resolved = resolveBulkValue(bulkAction);
+    if (!resolved.ok) {
+      setOpError(resolved.message);
+      return;
+    }
     try {
-      const val =
-        bulkAction === 'set_stock'
-          ? bulkValue === 'true'
-          : bulkAction === 'set_category'
-            ? bulkValue
-            : Number(bulkValue);
+      const val = resolved.value;
 
       // Plan 088/097: with filters/pagination active the visible page is a
       // subset — ask the operator explicitly before touching anything.
@@ -695,12 +777,27 @@ export function ProductsPage(): React.ReactElement {
       });
   }
 
-  if (loadError) {
+  if (loadError && !data) {
     return (
       <main role="main" aria-label="Productos">
-        <h1>Productos</h1>
-        <p role="alert">{loadError}</p>
-        <button onClick={reload}>Reintentar</button>
+        <div className="cm-page-header">
+          <div className="cm-page-header__title">
+            <h1>Productos</h1>
+            <span className="cm-page-header__subtitle">
+              No se pudo cargar el catálogo desde el servidor.
+            </span>
+          </div>
+        </div>
+        <section className="cm-section" aria-label="Error de carga">
+          <div role="alert" className="cm-feedback cm-feedback--error">
+            <span className="cm-feedback__content">
+              <span>{loadError}</span>
+            </span>
+          </div>
+          <button type="button" className="btn--primary" onClick={() => reload()}>
+            Reintentar
+          </button>
+        </section>
       </main>
     );
   }
@@ -766,6 +863,16 @@ export function ProductsPage(): React.ReactElement {
           {feedback}
         </Feedback>
       )}
+      {loadError && data && (
+        <div role="alert" className="cm-feedback cm-feedback--error">
+          <span className="cm-feedback__content">
+            <span>No se pudo actualizar la lista: {loadError}</span>
+          </span>
+          <button type="button" className="btn--sm" onClick={() => reload()}>
+            Reintentar
+          </button>
+        </div>
+      )}
 
       <FilterBar
         q={q}
@@ -796,11 +903,11 @@ export function ProductsPage(): React.ReactElement {
         data={data}
         categories={categories}
         bulkAction={bulkAction}
-        setBulkAction={setBulkAction}
+        setBulkAction={changeBulkAction}
         bulkValue={bulkValue}
-        setBulkValue={setBulkValue}
+        setBulkValue={changeBulkValue}
         bulkScope={bulkScope}
-        setBulkScope={setBulkScope}
+        setBulkScope={changeBulkScope}
         bulkPreview={bulkPreview}
         canReorder={canReorder}
         undoCount={undoStack.current.length}
@@ -958,6 +1065,11 @@ export function ProductsPage(): React.ReactElement {
 
       <ProductInspector
         selected={selected}
+        categoryLabel={
+          selected?.category
+            ? (categoryLabels.get(selected.category) ?? selected.category)
+            : undefined
+        }
         onEdit={(p) => {
           setSelected(null);
           setEditing(p);

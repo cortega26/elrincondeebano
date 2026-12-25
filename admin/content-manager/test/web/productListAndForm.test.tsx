@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { describe, test, expect, vi, beforeEach } from 'vitest';
@@ -102,6 +102,58 @@ describe('ProductList (component)', () => {
     expect(props.onInlineSave).toHaveBeenCalledWith('p1', 1, 'stock', false);
   });
 
+  test('single click selects without editing; double click edits; purge delegates without native confirm', async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const props = baseProps();
+    renderWithRouter(<ProductList {...props} />);
+
+    await user.click(screen.getByText('Producto A'));
+    expect(props.onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }));
+    expect(props.onEdit).not.toHaveBeenCalled();
+
+    await user.dblClick(screen.getByText('Producto A'));
+    expect(props.onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }));
+
+    await user.click(screen.getByLabelText('Eliminar definitivamente Producto A'));
+    expect(props.onPurge).toHaveBeenCalledWith('p1', 1);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+
+  test('inline editing works with keyboard, rejects invalid values, and commits once', async () => {
+    const user = userEvent.setup();
+    const props = baseProps();
+    renderWithRouter(<ProductList {...props} />);
+
+    const priceButton = screen.getAllByRole('button', { name: 'Editar precio' })[0];
+    priceButton.focus();
+    await user.keyboard('{Enter}');
+    const input = screen.getByLabelText('Editar valor');
+    await user.clear(input);
+    await user.type(input, '1250{Enter}');
+    expect(props.onInlineSave).toHaveBeenCalledTimes(1);
+    expect(props.onInlineSave).toHaveBeenCalledWith('p1', 1, 'price', 1250);
+
+    props.onInlineSave.mockClear();
+    await user.dblClick(screen.getByText('$1.000'));
+    const input2 = screen.getByLabelText('Editar valor');
+    await user.clear(input2);
+    await user.type(input2, '-5{Enter}');
+    expect(props.onInlineSave).not.toHaveBeenCalled();
+  });
+
+  test('sortable headers are real buttons', async () => {
+    const user = userEvent.setup();
+    const props = baseProps();
+    renderWithRouter(<ProductList {...props} />);
+
+    await user.click(screen.getByRole('button', { name: /^Nombre/ }));
+    expect(props.onSort).toHaveBeenCalledWith('name');
+    await user.click(screen.getByRole('button', { name: /^Precio/ }));
+    expect(props.onSort).toHaveBeenCalledWith('price');
+  });
+
   test('supports gallery view, selection, edit, duplicate, archive, restore, and purge', async () => {
     const user = userEvent.setup();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -146,13 +198,69 @@ describe('ProductForm edit mode + validation + library picker + ProductInspector
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  test('shows server save errors inside the drawer and keeps the form open', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockRejectedValue(new Error('Stale revision: expected 1, got 0'));
+    renderWithRouter(<ProductForm product={productB} onSave={onSave} onCancel={vi.fn()} />);
+
+    const price = screen.getByLabelText(/Precio \*/);
+    await user.clear(price);
+    await user.type(price, '7000');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Otro cambio modificó este producto\. Cierra y vuelve a abrirlo/
+    );
+    expect(screen.getByRole('heading', { name: 'Editar: Aceite de Oliva' })).toBeInTheDocument();
+  });
+
+  test('shows Spanish labels in the validation summary and keeps a legacy category option', async () => {
+    const user = userEvent.setup();
+    const legacy = { ...productB, category: 'categoria-legacy' };
+    renderWithRouter(<ProductForm product={legacy} onSave={vi.fn()} onCancel={vi.fn()} />);
+
+    const categorySelect = await screen.findByLabelText(/Categoría \*/);
+    await waitFor(() => expect(categorySelect).toHaveValue('categoria-legacy'));
+    expect(
+      screen.getByRole('option', { name: /categoria-legacy \(categoría actual\)/ })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByText(/Rutas de imagen manuales/i));
+    const avifInput = screen.getByLabelText('Imagen AVIF');
+    await user.clear(avifInput);
+    await user.type(avifInput, '/home/user/foto.avif');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Imagen AVIF:');
+    expect(alert).toHaveTextContent(/image_avif_path debe estar bajo assets\/images\//);
+  });
+
+  test('an unchanged edit reports no changes and does not call onSave', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    renderWithRouter(<ProductForm product={productB} onSave={onSave} onCancel={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    expect(screen.getByText('No hay cambios para guardar.')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   test('ProductInspector displays product details and invokes onEdit/onClose', async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
     const onClose = vi.fn();
-    renderWithRouter(<ProductInspector selected={productB} onEdit={onEdit} onClose={onClose} />);
+    renderWithRouter(
+      <ProductInspector
+        selected={productB}
+        categoryLabel="Despensa"
+        onEdit={onEdit}
+        onClose={onClose}
+      />
+    );
 
     expect(screen.getByText('Aceite de Oliva')).toBeInTheDocument();
+    expect(screen.getByText('Categoría: Despensa')).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
     expect(onEdit).toHaveBeenCalledWith(productB);
   });

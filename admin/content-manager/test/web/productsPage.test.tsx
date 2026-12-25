@@ -345,4 +345,109 @@ describe('ProductsPage (component)', () => {
       expect(mockApi.reorderProducts).toHaveBeenCalledWith(['p1', 'p2', 'p3']);
     });
   });
+
+  test('single click selects the row and opens the inspector (not the edit form)', async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.click(screen.getByText('Producto A'));
+    expect(screen.getByRole('dialog', { name: 'Producto A' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Editar: Producto A/ })).not.toBeInTheDocument();
+  });
+
+  test('save errors stay visible inside the edit drawer with Spanish copy', async () => {
+    const user = userEvent.setup();
+    mockApi.updateProduct.mockRejectedValueOnce(
+      new Error('Discount (1500) cannot exceed price (1000)')
+    );
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Editar Producto A' }));
+    expect(await screen.findByRole('heading', { name: 'Editar: Producto A' })).toBeInTheDocument();
+    const price = screen.getByLabelText(/Precio \*/);
+    await user.clear(price);
+    await user.type(price, '2000');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'El descuento no puede superar el precio.'
+    );
+    expect(screen.getByRole('heading', { name: 'Editar: Producto A' })).toBeInTheDocument();
+  });
+
+  test('create errors stay visible inside the create drawer', async () => {
+    const user = userEvent.setup();
+    mockApi.createProduct.mockRejectedValueOnce(new Error('La categoría es obligatoria'));
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: '+ Nuevo' }));
+    expect(await screen.findByRole('heading', { name: 'Nuevo producto' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Nombre \*/), 'Nuevo producto E2E');
+    await user.type(screen.getByLabelText(/Precio \*/), '2500');
+    await user.type(screen.getByLabelText(/Categoría \*/), 'cat-a');
+    await user.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La categoría es obligatoria');
+    expect(screen.getByRole('heading', { name: 'Nuevo producto' })).toBeInTheDocument();
+  });
+
+  test('initial load error renders the Products header with retry', async () => {
+    const user = userEvent.setup();
+    mockApi.getProducts.mockRejectedValueOnce(new Error('Servidor caído'));
+    renderWithRouter(<ProductsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Productos' })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Servidor caído');
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+  });
+
+  test('a reload error keeps the loaded table and shows an inline alert', async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    mockApi.getProducts.mockRejectedValueOnce(new Error('Red caída'));
+    await user.click(screen.getByRole('checkbox', { name: 'Solo descuento' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo actualizar la lista: Red caída'
+    );
+    expect(screen.getByText('Producto A')).toBeInTheDocument();
+  });
+
+  test('inline price save reports Spanish feedback', async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.dblClick(screen.getByText('$1.000'));
+    const input = screen.getByLabelText('Editar valor');
+    await user.clear(input);
+    await user.type(input, '1234{Enter}');
+
+    expect(await screen.findByText('Precio actualizado ✓')).toBeInTheDocument();
+  });
+
+  test('changing the bulk action invalidates a stale preview', async () => {
+    const user = userEvent.setup();
+    mockApi.bulkPreview.mockResolvedValue({
+      changes: [
+        { product_id: 'p1', name: 'Producto A', field: 'stock', old_value: true, new_value: true },
+      ],
+      total_changes: 1,
+    });
+    renderWithRouter(<ProductsPage />);
+    await waitFor(() => expect(screen.getByText('Producto A')).toBeInTheDocument());
+
+    await user.selectOptions(screen.getByLabelText('Acción masiva'), 'set_stock');
+    await user.click(screen.getByRole('button', { name: 'Vista previa' }));
+    expect(await screen.findByText(/Cambios \(1\)/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Acción masiva'), 'set_discount_percent');
+    expect(screen.queryByText(/Cambios \(/)).not.toBeInTheDocument();
+  });
 });
