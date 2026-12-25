@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ContentManagerClient,
   type MediaIntentType,
@@ -12,6 +12,44 @@ import { StatCard } from '../ui/StatCard.tsx';
 import { Icon } from '../ui/Icon.tsx';
 
 const client = new ContentManagerClient();
+
+const PRODUCTS_PAGE_LIMIT = 200;
+const MAX_PRODUCT_PAGES = 50;
+const MAX_POLL_ATTEMPTS = 120;
+const TERMINAL_INTENT_STATUSES = ['succeeded', 'failed', 'cancelled', 'applied'];
+
+const STATUS_COUNT_LABEL: Record<string, string> = {
+  active: 'Activos',
+  orphan: 'Huérfanos',
+  generated: 'Generados',
+  staged: 'En staging',
+  missing: 'Faltantes',
+  pending: 'Pendientes',
+  running: 'En ejecución',
+  succeeded: 'Completados',
+  failed: 'Fallidos',
+  cancelled: 'Cancelados',
+  applied: 'Aplicados',
+};
+
+const INTENT_TYPE_LABEL: Record<string, string> = {
+  avif: 'AVIF',
+  variant: 'Variante 480',
+  og: 'OG',
+  'og-delete': 'Eliminar OG',
+};
+
+async function fetchAllProductOptions(): Promise<ProductOption[]> {
+  const products: ProductOption[] = [];
+  for (let page = 1; page <= MAX_PRODUCT_PAGES; page += 1) {
+    const result = await client.getProducts({ page, limit: PRODUCTS_PAGE_LIMIT });
+    const items = (result.items ?? []) as unknown as ProductOption[];
+    products.push(...items);
+    const total = typeof result.total === 'number' ? result.total : products.length;
+    if (items.length < PRODUCTS_PAGE_LIMIT || products.length >= total) break;
+  }
+  return products;
+}
 
 interface MediaEntry {
   path: string;
@@ -36,6 +74,7 @@ interface MediaIntent {
 interface CategoryEntry {
   key: string;
   slug: string;
+  display_name?: { default?: string };
 }
 
 interface ProductOption {
@@ -59,11 +98,11 @@ export function MediaPage(): React.ReactElement {
   }>(async () => {
     const [categoriesData, productsData] = await Promise.all([
       client.getCategories(),
-      client.getProducts(),
+      fetchAllProductOptions(),
     ]);
     return {
       categories: categoriesData.categories as unknown as CategoryEntry[],
-      products: productsData.items as unknown as ProductOption[],
+      products: productsData,
     };
   }, []);
   const { feedback, notify, clear } = useFeedback();
@@ -90,53 +129,99 @@ export function MediaPage(): React.ReactElement {
   const [intentType, setIntentType] = useState<'avif' | 'variant'>('avif');
   const [ogCategory, setOgCategory] = useState('');
   const [dragOver, setDragOver] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const pollTimers = useRef<Map<string, number>>(new Map());
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      for (const timer of pollTimers.current.values()) window.clearTimeout(timer);
+      pollTimers.current.clear();
+    };
+  }, []);
+
+  // Poll one intent until it reaches a terminal state (or disappears / the
+  // deterministic attempt cap is reached). Timers are tracked and cleared on
+  // unmount so navigating away never leaves a runaway polling loop.
+  const pollIntent = async (id: string, attempt = 0): Promise<void> => {
+    if (!mountedRef.current || pollTimers.current.has(id)) return;
+    try {
+      const d = (await client.getMedia()) as unknown as { intents: MediaIntent[] };
+      if (!mountedRef.current) return;
+      const current = d.intents.find((intent) => intent.id === id);
+      const done =
+        !current ||
+        TERMINAL_INTENT_STATUSES.includes(current.status) ||
+        attempt >= MAX_POLL_ATTEMPTS;
+      if (done) {
+        media.reload();
+        return;
+      }
+      const timer = window.setTimeout(() => {
+        pollTimers.current.delete(id);
+        void pollIntent(id, attempt + 1);
+      }, 600);
+      pollTimers.current.set(id, timer);
+    } catch {
+      pollTimers.current.delete(id);
+      if (mountedRef.current) media.reload();
+    }
+  };
 
   const handleFile = async (file: File | undefined): Promise<void> => {
     clear();
     setUploadState(null);
     if (!file) return;
+    setUploading(true);
+    try {
+      const base64 = await new Promise<string>((resolvePromise, reject) => {
+        const reader = new FileReader();
+        reader.onload = (): void => {
+          const result = String(reader.result ?? '');
+          resolvePromise(result.split(',')[1] ?? '');
+        };
+        reader.onerror = (): void => reject(new Error('No se pudo leer el archivo'));
+        reader.readAsDataURL(file);
+      });
 
-    const base64 = await new Promise<string>((resolvePromise, reject) => {
-      const reader = new FileReader();
-      reader.onload = (): void => {
-        const result = String(reader.result ?? '');
-        resolvePromise(result.split(',')[1] ?? '');
+      const contentType =
+        file.type ||
+        (file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'application/octet-stream');
+      const target = `assets/images/${file.name}`;
+      setTargetPath(target);
+      setFileName(file.name);
+
+      const res = await client.uploadMedia({
+        data: base64,
+        targetPath: target,
+        content_type: contentType as MediaUploadRequest['content_type'],
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        notify(
+          'error',
+          (body as { error?: { message?: string } }).error?.message ?? `Error ${res.status}`
+        );
+        return;
+      }
+      const body = (await res.json()) as {
+        staged_file: string;
+        sha256: string;
+        size: number;
+        content_type: string;
       };
-      reader.onerror = (): void => reject(new Error('No se pudo leer el archivo'));
-      reader.readAsDataURL(file);
-    });
-
-    const contentType =
-      file.type ||
-      (file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'application/octet-stream');
-    const target = `assets/images/${file.name}`;
-    setTargetPath(target);
-    setFileName(file.name);
-
-    const res = await client.uploadMedia({
-      data: base64,
-      targetPath: target,
-      content_type: contentType as MediaUploadRequest['content_type'],
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
+      setUploadState(body);
       notify(
-        'error',
-        (body as { error?: { message?: string } }).error?.message ?? `Error ${res.status}`
+        'success',
+        `Archivo ${file.name} inspeccionado y en staging (${Math.round(body.size / 1024)} KB)`
       );
-      return;
+    } catch (err) {
+      notify('error', (err as Error).message || 'No se pudo subir el archivo.');
+    } finally {
+      setUploading(false);
     }
-    const body = (await res.json()) as {
-      staged_file: string;
-      sha256: string;
-      size: number;
-      content_type: string;
-    };
-    setUploadState(body);
-    notify(
-      'success',
-      `Archivo ${file.name} inspeccionado y en staging (${Math.round(body.size / 1024)} KB)`
-    );
   };
 
   const createIntent = async (
@@ -192,17 +277,7 @@ export function MediaPage(): React.ReactElement {
       `Intent ${action === 'apply' ? 'aplicado' : action === 'run' ? 'en ejecución' : action === 'discard' ? 'descartado' : 'cancelado'}`
     );
     if (action === 'run') {
-      // Poll until terminal.
-      const poll = async (): Promise<void> => {
-        const d = (await client.getMedia()) as unknown as { intents: MediaIntent[] };
-        const current = d.intents.find((i) => i.id === id);
-        if (current && ['succeeded', 'failed', 'cancelled'].includes(current.status)) {
-          media.reload();
-          return;
-        }
-        window.setTimeout(() => void poll(), 600);
-      };
-      void poll();
+      void pollIntent(id);
     } else {
       media.reload();
     }
@@ -226,7 +301,14 @@ export function MediaPage(): React.ReactElement {
         ' ✓'
     );
     setSelectedIntents(new Set());
-    media.reload();
+    if (action === 'run') {
+      const skippedIds = new Set(body.skipped.map((item) => item.id));
+      for (const id of ids) {
+        if (!skippedIds.has(id)) void pollIntent(id);
+      }
+    } else {
+      media.reload();
+    }
   };
 
   const toggleIntent = (id: string, checked: boolean): void => {
@@ -352,7 +434,9 @@ export function MediaPage(): React.ReactElement {
                   Archivo de imagen (PNG, JPG, WebP, AVIF o GIF)
                 </div>
                 <div className="cm-dropzone__sub">
-                  {fileName ? (
+                  {uploading ? (
+                    'Subiendo archivo…'
+                  ) : fileName ? (
                     <span>
                       Seleccionado: <strong>{fileName}</strong>
                     </span>
@@ -414,7 +498,7 @@ export function MediaPage(): React.ReactElement {
               aria-label="Tipo de derivado"
             >
               <option value="avif">AVIF</option>
-              <option value="variant">Variant 480</option>
+              <option value="variant">Variante 480</option>
             </select>
           </label>
 
@@ -426,7 +510,7 @@ export function MediaPage(): React.ReactElement {
               type="button"
               className="btn--primary"
               onClick={() => void createIntent(intentType)}
-              disabled={loading}
+              disabled={loading || uploading}
             >
               <Icon name="plus" size={14} />
               <span>Crear intent</span>
@@ -455,7 +539,7 @@ export function MediaPage(): React.ReactElement {
               <option value="">Elegir…</option>
               {categories.map((c) => (
                 <option key={c.key} value={c.slug ?? c.key}>
-                  {c.key}
+                  {c.display_name?.default ?? c.key}
                 </option>
               ))}
             </select>
@@ -464,7 +548,7 @@ export function MediaPage(): React.ReactElement {
             type="button"
             className="btn--sm"
             onClick={() => void createIntent('og', { category_slug: ogCategory })}
-            disabled={!ogCategory || loading}
+            disabled={!ogCategory || loading || uploading}
           >
             Generar OG
           </button>
@@ -472,7 +556,7 @@ export function MediaPage(): React.ReactElement {
             type="button"
             className="btn--sm btn--danger"
             onClick={() => void createIntent('og-delete', { category_slug: ogCategory })}
-            disabled={!ogCategory || loading}
+            disabled={!ogCategory || loading || uploading}
           >
             Eliminar OG
           </button>
@@ -486,7 +570,7 @@ export function MediaPage(): React.ReactElement {
             {intents.length > 0 && (
               <p className="cm-field__hint">
                 {Object.entries(statusCounts())
-                  .map(([status, count]) => `${status}: ${count}`)
+                  .map(([status, count]) => `${STATUS_COUNT_LABEL[status] ?? status}: ${count}`)
                   .join(' · ')}
               </p>
             )}
@@ -574,7 +658,7 @@ export function MediaPage(): React.ReactElement {
                       )}
                     </td>
                     <td>
-                      <Badge tone="neutral">{intent.type}</Badge>
+                      <Badge tone="neutral">{INTENT_TYPE_LABEL[intent.type] ?? intent.type}</Badge>
                     </td>
                     <td>
                       <Badge tone={statusTone(intent.status)}>

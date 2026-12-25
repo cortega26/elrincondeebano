@@ -97,6 +97,11 @@ describe('MediaPage (component)', () => {
     // Clicking active filter again resets to all
     await user.click(screen.getByRole('button', { name: /Huérfanos/i }));
     expect(screen.getByText('Inventario (4)')).toBeInTheDocument();
+
+    // Intent statuses and types use Spanish labels.
+    expect(screen.getByText(/Pendientes: 1/)).toBeInTheDocument();
+    expect(screen.getAllByText('Variante 480').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('option', { name: 'Variante 480' })).toBeInTheDocument();
   });
 
   test('validates missing fields before creating raster intent, then uploads and creates intent', async () => {
@@ -209,5 +214,111 @@ describe('MediaPage (component)', () => {
     fireEvent.change(fileInput, { target: { files: [badFile] } });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Formato inválido');
+  });
+
+  test('loads every product page (limit 200) for the destination selector', async () => {
+    const firstPage = Array.from({ length: 200 }, (_, i) => ({
+      id: `p-${i + 1}`,
+      name: `Producto ${i + 1}`,
+    }));
+    mockApi.getProducts.mockImplementation((params?: { page?: number; limit?: number }) => {
+      if (params?.page === 2) {
+        return Promise.resolve({
+          items: [{ id: 'p-201', name: 'Producto 201' }],
+          total: 201,
+          page: 2,
+          limit: 200,
+        });
+      }
+      return Promise.resolve({
+        items: firstPage,
+        total: 201,
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 50,
+      });
+    });
+    renderWithRouter(<MediaPage />);
+    await screen.findByText('Inventario (4)');
+
+    await waitFor(() => {
+      expect(mockApi.getProducts).toHaveBeenCalledWith({ page: 1, limit: 200 });
+      expect(mockApi.getProducts).toHaveBeenCalledWith({ page: 2, limit: 200 });
+    });
+    expect(await screen.findByRole('option', { name: 'Producto 201' })).toBeInTheDocument();
+  });
+
+  test('OG category options use the visible display name and keep the slug value', async () => {
+    const user = userEvent.setup();
+    mockApi.getCategories.mockResolvedValue({
+      categories: [
+        {
+          key: 'Bebidas',
+          slug: 'bebidas',
+          display_name: { default: 'Bebidas y licores' },
+        },
+      ],
+    });
+    renderWithRouter(<MediaPage />);
+    await screen.findByText('Inventario (4)');
+
+    const option = screen.getByRole('option', { name: 'Bebidas y licores' });
+    expect(option).toHaveAttribute('value', 'bebidas');
+    await user.selectOptions(screen.getByLabelText('Categoría OG'), 'bebidas');
+    await user.click(screen.getByRole('button', { name: 'Generar OG' }));
+    await waitFor(() => {
+      expect(mockApi.createIntent).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'og', category_slug: 'bebidas' })
+      );
+    });
+  });
+
+  test('network upload failures surface as an alert and clear the uploading state', async () => {
+    mockApi.uploadMedia.mockRejectedValueOnce(new Error('Sin conexión'));
+    const { container } = renderWithRouter(<MediaPage />);
+    await screen.findByText('Inventario (4)');
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const pngFile = new File([new Uint8Array([137, 80, 78, 71])], 'foto.png', {
+      type: 'image/png',
+    });
+    fireEvent.change(fileInput, { target: { files: [pngFile] } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Crear intent/i })).toBeEnabled();
+    });
+  });
+
+  test('a running intent is polled and polling stops after unmount', async () => {
+    const user = userEvent.setup();
+    const runningMedia = {
+      ...sampleMedia,
+      intents: sampleMedia.intents.map((intent) =>
+        intent.id === 'int-1' ? { ...intent, status: 'running', progress: 20 } : intent
+      ),
+    };
+    mockApi.getMedia.mockResolvedValueOnce(sampleMedia).mockResolvedValue(runningMedia);
+    const { unmount } = renderWithRouter(<MediaPage />);
+    await screen.findByText('Inventario (4)');
+    const callsBefore = mockApi.getMedia.mock.calls.length;
+
+    await user.click(screen.getByRole('button', { name: 'Ejecutar' }));
+    await waitFor(() => expect(mockApi.runIntent).toHaveBeenCalledWith('int-1'));
+
+    // The immediate poll runs right after runIntent.
+    await waitFor(() => expect(mockApi.getMedia.mock.calls.length).toBeGreaterThan(callsBefore), {
+      timeout: 1500,
+    });
+    const callsAfterFirstPoll = mockApi.getMedia.mock.calls.length;
+    // The scheduled 600ms poll fires while the page is still mounted.
+    await waitFor(
+      () => expect(mockApi.getMedia.mock.calls.length).toBeGreaterThan(callsAfterFirstPoll),
+      { timeout: 1500 }
+    );
+
+    const callsBeforeUnmount = mockApi.getMedia.mock.calls.length;
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    expect(mockApi.getMedia.mock.calls.length).toBe(callsBeforeUnmount);
   });
 });
