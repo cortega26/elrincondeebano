@@ -365,7 +365,14 @@ async function recoverScheduledPublications(deps: PublicationDeps): Promise<void
     // Plan 291: never block Fastify plugin registration on a full publication.
     // The FIFO job runner keeps the same one-at-a-time isolation; failures are
     // visible through GET /jobs and the outbox.
-    deps.jobRunner.schedule('publication', () => fireClaimedPublication(deps, claimed));
+    // Plan 298: a recovered due entry must keep its durable job id so
+    // GET /jobs/:id and /jobs/:id/cancel stay bound to the outbox entry.
+    deps.jobRunner.scheduleAt(
+      'publication',
+      () => fireClaimedPublication(deps, claimed),
+      new Date(deps.jobRunner.now()),
+      claimed.job_id
+    );
   }
 }
 

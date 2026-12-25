@@ -558,3 +558,80 @@ test('a committed-and-pushed crash is completed (plan 291)', async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('boot-recovered due entry keeps its durable job id and cancel clears the outbox entry (plan 298)', async () => {
+  const dir = createTempRepo();
+  try {
+    const { clock } = manualClock(Date.now());
+    const outbox = new ScheduledPublications(dir);
+    const jobId = newScheduledPublicationJobId();
+    outbox.upsertPending({
+      job_id: jobId,
+      commit_message: 'recovered-cancel',
+      push: false,
+      publish_at: new Date(clock.now() - 60_000),
+    });
+
+    const { default: Fastify } = await import('fastify');
+    const app = Fastify({ logger: false });
+    const jobRunner = new JobRunner(clock);
+    let releaseBlocker: (() => void) | null = null;
+    const blockerStarted = new Promise<void>((resolve) => {
+      jobRunner.schedule('blocker', async () => {
+        resolve();
+        await new Promise<void>((done) => {
+          releaseBlocker = done;
+        });
+      });
+    });
+    await blockerStarted;
+
+    const git = {
+      getChanges: async () => ({
+        branch: 'main',
+        dirty: false,
+        staged: [],
+        unstaged: [],
+        untracked: [],
+        ahead: 0,
+        behind: 0,
+        hasConflicts: false,
+        status_error: null,
+      }),
+      log: async () => ({ success: true, output: '' }),
+    } as unknown as GitAdapter;
+
+    await publicationRoutes(app, {} as never, jobRunner, git, { isEnabled: true } as never, dir, {
+      scheduledPublications: outbox,
+      idempotencyStore: new PersistentIdempotencyStore(dir, 200),
+      enableWrites: true,
+    });
+    await app.ready();
+
+    // Boot recovery registered the job under the durable outbox id (it is
+    // pending behind the blocker, not under a freshly minted id).
+    expect(jobRunner.getJob(jobId)?.status).toBe('pending');
+    expect(jobRunner.listJobs().filter((job) => job.type === 'publication')).toHaveLength(1);
+
+    const cancel = await app.inject({
+      method: 'POST',
+      url: `/jobs/${jobId}/cancel`,
+      headers: credHeaders(app),
+    });
+    expect(cancel.statusCode).toBe(200);
+    expect(cancel.json<{ status: string }>().status).toBe('cancelled');
+    expect(entryOf(dir, jobId)).toBeUndefined();
+
+    releaseBlocker?.();
+    await app.close();
+
+    // A second boot finds no leftover entry to classify as crash_mid_publication.
+    expect(readEntries(dir)).toEqual([]);
+    const app2 = createApp({ repoRoot: dir, enableWrites: true, logger: false, clock });
+    await app2.ready();
+    const jobs = await app2.inject({ method: 'GET', url: '/api/v1/jobs' });
+    expect(jobs.json<{ jobs: unknown[]; missed: unknown[] }>().missed).toEqual([]);
+    await app2.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 20_000);
