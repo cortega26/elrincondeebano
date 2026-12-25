@@ -329,15 +329,15 @@
         "exists": true,
         "file": "rones.og_v3.jpg",
         "height": 1200,
-        "sha256": "2a3a4572eeaad994b644983d6d8df37a7444ab7732b82a37f0cda0ae9cbeab66",
-        "size": 66461,
+        "sha256": "98a90973337d06b5486ef40c9bf0f59738b598576a365d13da2f512b73c63391",
+        "size": 75161,
         "width": 1200
       },
       "svg": {
         "exists": true,
         "height": 1200,
-        "sha256": "24a9bfff70e48c36cff86a223fabbbaeba798e349ad7f52f5ee1cd263010b82f",
-        "size": 1928,
+        "sha256": "3190eea4a954f6e78d318c7730b5f94a9391d49671bcddcb3ad75a36902340ab",
+        "size": 1950,
         "width": 1200
       }
     },
