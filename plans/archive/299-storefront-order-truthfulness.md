@@ -17,6 +17,7 @@
 - **Depends on**: none
 - **Category**: bug
 - **Planned at**: commit `a347be6d`, 2026-12-12 (Auditoría 14)
+- **Estado**: DONE — 2026-12-25 (`e37abbc7`, `bb109391`)
 
 ## Why this matters
 
@@ -102,10 +103,42 @@ Con `jsdom` (ya es devDependency raíz, v31 en el lock): construye el HTML míni
 
 ## Done criteria
 
-- [ ] Con `open` devolviendo null: sin `recordOrder`, sin cierre, error inline visible (test)
-- [ ] Con `open` exitoso: conducta idéntica a la actual (test del camino feliz existente sigue verde)
-- [ ] Fixture de parser permanente; rama tomada (fix o investigado) declarada con evidencia en el PR
-- [ ] Suites raíz + `typecheck:astro` verdes; fila 299 en `plans/README.md`
+- [x] Con `open` devolviendo null: sin `recordOrder`, sin cierre, error inline visible (test)
+- [x] Con `open` exitoso: conducta idéntica a la actual (test del camino feliz existente sigue verde)
+- [x] Fixture de parser permanente; rama tomada (fix o investigado) declarada con evidencia en el PR
+- [x] Suites raíz + `typecheck:astro` verdes; fila 299 en `plans/README.md`
+
+## Resultado de ejecución (2026-12-25)
+
+- Step 1 (`e37abbc7`): `executeOrderSendFlow` en `order-submit.js` abre WhatsApp de forma
+  síncrona antes de cualquier efecto; si el handle es nulo muestra error inline
+  (`#order-confirm-error`, `role="alert"`) y no registra pedido, no persiste señales, no cierra
+  el diálogo ni muestra toast. `dom-handlers.js` restaura el pending order cuando el handoff
+  falla, por lo que el botón «Enviar por WhatsApp» se puede reintentar. `Navbar.astro` agrega el
+  elemento de error dentro del diálogo con el mismo patrón que `#payment-error`.
+  - Desvío deliberado del snippet del plan: no se pasa la feature `noopener` a
+    `window.open(url, '_blank', 'noopener')` porque por especificación devuelve `null` incluso
+    cuando la ventana abre, lo que haría fallar todos los handoffs reales; se abre con
+    `('_blank')` y se corta `waWindow.opener = null` inmediatamente después.
+  - Tests: `order-submit.spec.js` (popup bloqueado ⇒ sin `recordOrder`/localStorage/cierre/toast
+    y error inline; popup abierto ⇒ pedido persistido, cierre, toast y `opener` cortado; pending
+    restore reintentable), `storefront.dom-handlers.spec.js` (restaura pending ante fallo), y
+    stubs E2E de éxito actualizados para devolver un handle en lugar de `null`.
+- Step 2 (`bb109391`): fixture JSDOM de parseo en `test/serialization.spec.ts` con strings
+  hostiles (`</script>`, mayúsculas, `<!--`, `-->`, `<script`, combinaciones y escapes legacy)
+  embebidos en `<script type="application/json">` y `application/ld+json`; verifica
+  `JSON.parse` idéntico al objeto original, un único `<script>` y marcadores antes/después.
+  El fixture **pasa tal cual con el escaper actual**: rama «investigado-no-reproducible en
+  JSDOM», no se modifica `serialization.ts`; las aserciones por substring existentes se
+  convirtieron a aserciones de parseo.
+- Verificación: suites foco (`serialization`, `storefront.personalization`, `order-submit`,
+  `storefront.dom-handlers`, `storefront-record-order.guardrail`) 5 archivos / 107 tests verdes;
+  `typecheck:astro` 0 errores; `typecheck:e2e` verde; `lint:astro` 0 errores (53 warnings).
+  `npx vitest run` raíz: 92/93 archivos verdes (638 tests); el único fallo es
+  `test/category-registry.contract.test.js` por el cambio sin commitear del dueño en
+  `data/category_registry.json` (descripción de Rones), ajeno a este plan.
+- **Deferred (registrado en DEFERRALS):** endurecer el schema de textos del catálogo
+  (caracteres permitidos en nombre/descripción); con el fixture de parseo no hace falta.
 
 ## STOP conditions
 
