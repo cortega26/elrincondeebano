@@ -11,7 +11,7 @@ async function waitForReady(page: Page) {
 
 async function seedCartAndOpen(page: Page, itemCount: number, viewport = MOBILE) {
   await page.setViewportSize(viewport);
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   // Add `itemCount` distinct products (or same product repeatedly up to stock cap)
@@ -38,7 +38,7 @@ test('cart stays accessible through its badge without recovery popups on storefr
   page,
 }) => {
   await page.setViewportSize(MOBILE);
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const addButton = page.locator('.category-strip .add-to-cart-btn').first();
@@ -50,7 +50,7 @@ test('cart stays accessible through its badge without recovery popups on storefr
 
   // All customer-facing pages share Navbar, including printing and search.
   for (const url of ['/impresiones/', '/buscar/']) {
-    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expect(page.locator('#cart-recovery')).toHaveCount(0);
     await expect(page.locator('#cart-count')).toHaveText('1');
@@ -200,7 +200,7 @@ test('T5: payment options are visible without scrolling on 390×844 with one ite
 // Here we simply verify the offcanvas mounts and cart state is sane.
 test('T6: cart state is consistent after adding and removing an item', async ({ page }) => {
   await page.setViewportSize(MOBILE);
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const addBtn = page.locator('.category-strip .add-to-cart-btn').first();
@@ -273,7 +273,7 @@ test('T8: cart does not overflow horizontally on 320×568', async ({ page }) => 
 
 test('T9: empty cart cannot submit — button disabled, no WhatsApp opened', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   await page.evaluate(() => {
@@ -306,7 +306,7 @@ test('T9: empty cart cannot submit — button disabled, no WhatsApp opened', asy
 
 test('T10: missing payment blocks submit — button disabled, error text shown', async ({ page }) => {
   await page.setViewportSize(MOBILE);
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   await page.evaluate(() => {
@@ -346,7 +346,7 @@ test('T10: missing payment blocks submit — button disabled, error text shown',
 
 test('T11: forged legacy shared-cart link rehydrates from catalog only', async ({ page }) => {
   await page.setViewportSize(MOBILE);
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const firstCard = page.locator('.category-strip .add-to-cart-btn').first();
@@ -374,7 +374,7 @@ test('T11: forged legacy shared-cart link rehydrates from catalog only', async (
   await page.evaluate((enc) => {
     window.location.hash = `#cart=${enc}`;
   }, encoded);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const shortcut = page.locator('#mobile-cart-shortcut');
@@ -426,10 +426,10 @@ test('T11b: share button copies a producer-built link that rehydrates the cart',
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize(MOBILE);
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.evaluate(() => localStorage.clear());
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   // Seed two real cart lines through the add buttons (state-based settle).
@@ -473,7 +473,7 @@ test('T11b: share button copies a producer-built link that rehydrates the cart',
   // for loadCartFromUrl() to run on a real boot.
   await page.evaluate(() => localStorage.clear());
   await page.goto(copied);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await expect(page.locator('#cart-count')).toHaveText('2', { timeout: 10_000 });
   expect(page.url()).not.toContain('#cart=');
@@ -491,7 +491,7 @@ test('T12: cart subtotal uses the discounted price when adjusting quantity', asy
   // PAN Harina de Maiz: price 2500, discount 100 -> effective 2400 (Despensa).
   // (Re-pinned 2026-09-15: Pepita de Oro p-a8b114216534 went stock:false via
   // operator catalog edit rev 16 — respected, not reverted.)
-  await page.goto('/despensa/', { waitUntil: 'networkidle' });
+  await page.goto('/despensa/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const addBtn = page.locator(`.add-to-cart-btn[data-id="p-e7bec89f0c9c"]`);

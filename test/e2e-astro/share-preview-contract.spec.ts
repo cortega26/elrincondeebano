@@ -3,11 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { getProductSku } from '../../astro-poc/src/lib/product-identity.ts';
 import productCatalogHelpers from '../helpers/product-catalog.js';
 
-async function expectSharePreviewContract(
-  page: Page,
-  expectedCanonical: string,
-  label: string
-) {
+async function expectSharePreviewContract(page: Page, expectedCanonical: string, label: string) {
   const description = page.locator('meta[name="description"]');
   const ogDescription = page.locator('meta[property="og:description"]');
   const twitterDescription = page.locator('meta[name="twitter:description"]');
@@ -77,7 +73,7 @@ test('supported public routes keep the browser-visible share-preview contract al
   ];
 
   for (const testCase of cases) {
-    await page.goto(testCase.path, { waitUntil: 'networkidle' });
+    await page.goto(testCase.path, { waitUntil: 'domcontentloaded' });
     if (testCase.path === '/') {
       await page.waitForFunction(() => window.__APP_READY__ === true);
     }

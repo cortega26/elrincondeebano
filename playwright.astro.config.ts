@@ -12,6 +12,11 @@ export default defineConfig({
   fullyParallel: false,
   timeout: 60_000,
   retries: 1,
+  // Plan 309: CI-only JSON report so a test that only passes on retry leaves
+  // an inspectable trace; local runs keep the default reporter.
+  reporter: process.env.CI
+    ? [['list'], ['json', { outputFile: 'test-results/e2e-report.json' }]]
+    : undefined,
   use: {
     baseURL,
   },

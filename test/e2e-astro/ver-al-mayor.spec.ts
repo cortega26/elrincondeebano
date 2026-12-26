@@ -10,7 +10,7 @@ test.describe('Al Mayor (plan 313)', () => {
   test('/al-mayor/ renders encargo cards with WhatsApp CTAs and no cart buttons', async ({
     page,
   }) => {
-    await page.goto('/al-mayor/', { waitUntil: 'networkidle' });
+    await page.goto('/al-mayor/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     await expect(page.locator('#al-mayor-heading')).toBeVisible();
@@ -58,7 +58,7 @@ test.describe('Al Mayor (plan 313)', () => {
   });
 
   test('searching «gato» shows Felix first and no Gatorade at all', async ({ page }) => {
-    await page.goto('/buscar/?q=gato', { waitUntil: 'networkidle' });
+    await page.goto('/buscar/?q=gato', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     const titles = await page
@@ -73,7 +73,7 @@ test.describe('Al Mayor (plan 313)', () => {
   test('home Al Mayor band appears after featured deals and navigates to /al-mayor/', async ({
     page,
   }) => {
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     const band = page.locator('#home-section-al-mayor');

@@ -16,7 +16,7 @@ test('deploy canary boots the shipped storefront bundle without browser errors',
     pageErrors.push(error.message);
   });
 
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__APP_READY__ === true);
   await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) return;

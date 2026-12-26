@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('home renders with navbar, catalog, and SEO tags', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__APP_READY__ === true);
 
   await expect(page.locator('.navbar-brand')).toBeVisible();
@@ -26,7 +26,7 @@ test('desktop home keeps the compact hero and the Artesanales strip navigates to
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__APP_READY__ === true);
 
   await expect(page.locator('.trust-strip__card')).toHaveCount(0);
@@ -39,7 +39,7 @@ test('desktop home keeps the compact hero and the Artesanales strip navigates to
 });
 
 test('legacy category route /pages/*.html stays available', async ({ page }) => {
-  await page.goto('/pages/bebidas.html', { waitUntil: 'networkidle' });
+  await page.goto('/pages/bebidas.html', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__APP_READY__ === true);
   await expect(page.locator('#category-heading')).toHaveText(/Bebidas/i);
   await expect(page.locator('#product-container .producto').first()).toBeVisible();
@@ -59,7 +59,7 @@ test('category route variants share catalog output while keeping route-specific 
   const snapshots = [];
 
   for (const variant of variants) {
-    await page.goto(variant.path, { waitUntil: 'networkidle' });
+    await page.goto(variant.path, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__APP_READY__ === true);
 
     const products = await page
@@ -91,7 +91,7 @@ test('category route variants share catalog output while keeping route-specific 
 });
 
 test('Juegos is active under Varios and UNO is available to order', async ({ page }) => {
-  await page.goto('/juegos/', { waitUntil: 'networkidle' });
+  await page.goto('/juegos/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__APP_READY__ === true);
 
   await expect(page.locator('#category-heading')).toHaveText(/Juegos/i);
@@ -104,7 +104,7 @@ test('Juegos is active under Varios and UNO is available to order', async ({ pag
 
 test('disabled category route is not generated', async ({ page }) => {
   // Juegos and Electrónicos are now active; Software remains disabled.
-  const response = await page.goto('/pages/software.html', { waitUntil: 'networkidle' });
+  const response = await page.goto('/pages/software.html', { waitUntil: 'domcontentloaded' });
   expect(response, 'disabled legacy category route should return a response').not.toBeNull();
   expect(response?.status()).toBe(404);
   await expect(page.locator('#category-heading')).toHaveCount(0);

@@ -11,7 +11,7 @@ const expectedCategorySlug = String(webpBackedProduct.category || '')
   .toLowerCase();
 
 test('product detail page serves a compatible social-preview asset', async ({ page, request }) => {
-  await page.goto(`/p/${webpBackedSku}/`, { waitUntil: 'networkidle' });
+  await page.goto(`/p/${webpBackedSku}/`, { waitUntil: 'domcontentloaded' });
 
   await expect(page.locator('h1')).toHaveText(webpBackedProduct.name);
   const ogImage = page.locator('meta[property="og:image"]');

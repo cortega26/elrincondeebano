@@ -61,14 +61,14 @@ test.describe('skip link visibility', () => {
       { width: 320, height: 568 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.goto('/', { waitUntil: 'networkidle' });
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
       await waitForReady(page);
       await expectSkipLinkHidden(page);
     }
   });
 
   test('only appears for keyboard users and hides again after activation', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expectSkipLinkHidden(page);
 
@@ -100,7 +100,7 @@ test.describe('skip link visibility', () => {
   });
 
   test('stays hidden after mouse interactions, blur, and reload', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     await page.locator('.navbar-brand').click();
@@ -109,22 +109,22 @@ test.describe('skip link visibility', () => {
     await page.locator('body').click({ position: { x: 200, y: 200 } });
     await expectSkipLinkHidden(page);
 
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expectSkipLinkHidden(page);
   });
 
   test('stays hidden during direct hash navigation and history traversal', async ({ page }) => {
-    await page.goto('/#main-content', { waitUntil: 'networkidle' });
+    await page.goto('/#main-content', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expect(page).toHaveURL(/#main-content$/);
     await expectSkipLinkHidden(page);
 
-    await page.goto('/bebidas/', { waitUntil: 'networkidle' });
+    await page.goto('/bebidas/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expectSkipLinkHidden(page);
 
-    await page.goBack({ waitUntil: 'networkidle' });
+    await page.goBack({ waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expect(page).toHaveURL(/#main-content$/);
     await expectSkipLinkHidden(page);

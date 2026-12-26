@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function openFreshHome(page: Page) {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__APP_READY__ === true);
   await page.evaluate(() => localStorage.clear());
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__APP_READY__ === true);
 }
 

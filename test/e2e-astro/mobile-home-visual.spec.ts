@@ -17,7 +17,7 @@ test('mobile home top section stays compact', async ({ page }) => {
     );
   });
 
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   await expect(page.locator('.trust-strip__card')).toHaveCount(0);

@@ -29,7 +29,7 @@ test.describe('Artesanales navigation (plan 312)', () => {
       page.locator('#product-container .producto:not(.is-hidden)').first()
     ).toBeVisible();
 
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     const countAfter = await visibleCatalogCount(page);
@@ -39,7 +39,7 @@ test.describe('Artesanales navigation (plan 312)', () => {
   test('home Artesanales strip shows the 3 preparations, Casa Bea banner, and navigates to /artesanal/', async ({
     page,
   }) => {
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     const strip = page.locator('#home-section-artesanal');
@@ -58,7 +58,7 @@ test.describe('Artesanales navigation (plan 312)', () => {
   });
 
   test('/artesanal/ renders the preparations and adds one to the cart', async ({ page }) => {
-    await page.goto('/artesanal/', { waitUntil: 'networkidle' });
+    await page.goto('/artesanal/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expect(page.locator('#category-heading')).toBeVisible();
 
@@ -80,7 +80,7 @@ test.describe('Artesanales navigation (plan 312)', () => {
   });
 
   test('/combos/ redirects to /artesanal/ and stays out of the sitemap', async ({ page }) => {
-    await page.goto('/combos/', { waitUntil: 'networkidle' });
+    await page.goto('/combos/', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/artesanal\/$/);
     await waitForReady(page);
     await expect(page.locator('#category-heading')).toBeVisible();

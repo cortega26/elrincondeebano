@@ -21,7 +21,7 @@ test('product page presents readable detail and retains a working order action',
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/p/${primarySku}/`, { waitUntil: 'networkidle' });
+  await page.goto(`/p/${primarySku}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__APP_READY__ === true);
 
   await expect(page.locator('.product-detail__eyebrow')).toHaveText(/\S/);
@@ -39,7 +39,8 @@ test('product page presents readable detail and retains a working order action',
 
 test('product detail remains accessible on desktop', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/p/${primarySku}/`, { waitUntil: 'networkidle' });
+  await page.goto(`/p/${primarySku}/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__APP_READY__ === true);
 
   await expect(page.getByRole('heading', { level: 1, name: primary.name })).toBeVisible();
   await expect(page.locator('.product-detail__media img')).toBeVisible();
@@ -62,7 +63,8 @@ for (const item of [primary, secondary].map((product) => ({
       page,
     }) => {
       await page.setViewportSize(viewport);
-      await page.goto(`/p/${item.sku}/`, { waitUntil: 'networkidle' });
+      await page.goto(`/p/${item.sku}/`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => window.__APP_READY__ === true);
 
       const media = page.locator('.product-detail__media');
       await expect(media.locator('img')).toBeVisible();

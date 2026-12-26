@@ -17,10 +17,10 @@ function formatClp(value: number) {
 test('canonical cart storage survives a refresh on the shipped Astro storefront', async ({
   page,
 }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.evaluate(() => localStorage.clear());
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const productId = await page
@@ -37,7 +37,7 @@ test('canonical cart storage survives a refresh on the shipped Astro storefront'
     );
   }, productId);
 
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   await expect(
@@ -46,7 +46,7 @@ test('canonical cart storage survives a refresh on the shipped Astro storefront'
 });
 
 test('repeat-order flow keeps canonical last-order state usable after reload', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const productId = await page
@@ -107,7 +107,7 @@ test('repeat-order flow keeps canonical last-order state usable after reload', a
   const whatsappMessage = decodeURIComponent(openUrl.split('?text=')[1] ?? '');
   expect(whatsappMessage).toContain(`*Total:* $${formattedTotal}`);
 
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   await expect(page.locator('[data-repeat-last-order]').first()).toBeEnabled();
@@ -170,10 +170,10 @@ function restoreStorageWrites(page: Page) {
 }
 
 test('repeat-order write failure keeps cart, badge and storage unchanged', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.evaluate(() => localStorage.clear());
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const productId = await page
@@ -186,7 +186,7 @@ test('repeat-order write failure keeps cart, badge and storage unchanged', async
     window.open = (() => ({ opener: {} })) as unknown as typeof window.open;
   });
   await completeOrderFlow(page, productId!);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const badgeBefore = await page.locator('#cart-count').textContent();
@@ -206,10 +206,10 @@ test('repeat-order write failure keeps cart, badge and storage unchanged', async
 });
 
 test('empty-cart write failure keeps cart, badge and storage unchanged', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.evaluate(() => localStorage.clear());
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const productId = await page
@@ -247,10 +247,10 @@ test('empty-cart write failure keeps cart, badge and storage unchanged', async (
 });
 
 test('mark-sent write failure keeps cart, badge and sent marker unchanged', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.evaluate(() => localStorage.clear());
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const productId = await page
@@ -291,7 +291,7 @@ test('plan 117: shared-cart link with a non-empty cart shows feedback and keeps 
 }) => {
   // The mobile shortcut only renders in the mobile breakpoint.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => (window as any).__APP_READY__ === true, { timeout: 15_000 });
 
   // Seed a real cart item (badge text proves the add committed — plan 193).
@@ -309,7 +309,7 @@ test('plan 117: shared-cart link with a non-empty cart shows feedback and keeps 
   await page.evaluate((enc) => {
     window.location.hash = `#cart=${enc}`;
   }, encoded);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => (window as any).__APP_READY__ === true, { timeout: 15_000 });
 
   // The refusal is visible and the existing cart is untouched (qty stays 1):
@@ -331,10 +331,10 @@ test('removed products do not return after cross-tab edits, additions and reload
   page,
   context,
 }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.evaluate(() => localStorage.clear());
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const ids = await page
@@ -346,7 +346,7 @@ test('removed products do not return after cross-tab edits, additions and reload
   const [removedId, addedId] = ids as string[];
 
   const otherTab = await context.newPage();
-  await otherTab.goto('/', { waitUntil: 'networkidle' });
+  await otherTab.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(otherTab);
 
   await page.locator(`.category-strip .add-to-cart-btn[data-id="${removedId}"]`).first().click();
@@ -359,7 +359,7 @@ test('removed products do not return after cross-tab edits, additions and reload
   await page.locator(`.category-strip .add-to-cart-btn[data-id="${addedId}"]`).first().click();
   await expect(otherTab.locator('#cart-count')).toHaveText('1');
   for (const tab of [page, otherTab]) {
-    await tab.reload({ waitUntil: 'networkidle' });
+    await tab.reload({ waitUntil: 'domcontentloaded' });
     await waitForReady(tab);
     const storedIds = await tab.evaluate(() => {
       const stored = JSON.parse(localStorage.getItem('astro-poc-cart') || '[]');
@@ -374,7 +374,7 @@ test('removed products do not return after cross-tab edits, additions and reload
 test('an empty canonical cart defeats a stale legacy alias on reload and next add', async ({
   page,
 }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.evaluate(() => localStorage.clear());
   const ids = await page
@@ -394,7 +394,7 @@ test('an empty canonical cart defeats a stale legacy alias on reload and next ad
       ])
     );
   }, ghostId);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await expect(page.locator('#cart-count')).toHaveText('0');
 
@@ -410,10 +410,10 @@ test('an empty canonical cart defeats a stale legacy alias on reload and next ad
 test('an edit rebases a stale in-memory cart instead of bringing back deleted items', async ({
   page,
 }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.evaluate(() => localStorage.clear());
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const ids = await page
@@ -461,7 +461,7 @@ test('an edit rebases a stale in-memory cart instead of bringing back deleted it
 test('duplicate persisted SKU rows disappear after a single removal and never return', async ({
   page,
 }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   const ids = await page
     .locator('.category-strip .add-to-cart-btn')
@@ -480,7 +480,7 @@ test('duplicate persisted SKU rows disappear after a single removal and never re
       ])
     );
   }, removedId);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   await expect(page.locator('#cart-count')).toHaveText('3');
@@ -500,7 +500,7 @@ test('duplicate persisted SKU rows disappear after a single removal and never re
   await expect(page.locator('#cartOffcanvas')).toBeHidden();
 
   await page.locator(`.category-strip .add-to-cart-btn[data-id="${addedId}"]`).first().click();
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await expect(page.locator('#cart-count')).toHaveText('1');
   const persisted = await page.evaluate(() =>
@@ -514,7 +514,7 @@ test('duplicate persisted SKU rows disappear after a single removal and never re
 test('different IDs for the same physical product cannot recreate a removed cart row', async ({
   page,
 }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const products = await page.locator('.category-strip .add-to-cart-btn').evaluateAll((buttons) => [
@@ -549,7 +549,7 @@ test('different IDs for the same physical product cannot recreate a removed cart
     );
   }, item);
 
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await expect(page.locator('#cart-count')).toHaveText('3');
   await page.locator('#cart-icon').click();
@@ -560,7 +560,7 @@ test('different IDs for the same physical product cannot recreate a removed cart
   await expect(page.locator('#cartOffcanvas')).toBeHidden();
 
   await page.locator(`.category-strip .add-to-cart-btn[data-id="${next.id}"]`).first().click();
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   const result = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('astro-poc-cart') || '[]')
@@ -573,7 +573,7 @@ test('different IDs for the same physical product cannot recreate a removed cart
 test('adding a current SKU upgrades its historical ID without creating another cart line', async ({
   page,
 }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   const button = page.locator('.category-strip .add-to-cart-btn').first();
   const product = await button.evaluate((element) => {
@@ -593,7 +593,7 @@ test('adding a current SKU upgrades its historical ID without creating another c
       JSON.stringify([{ ...item, id: 'historical-id-for-same-product', quantity: 3 }])
     );
   }, product);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await expect(page.locator('#cart-count')).toHaveText('3');
 
@@ -610,7 +610,7 @@ test('adding a current SKU upgrades its historical ID without creating another c
 
   await page.locator('#cart-items .cart-item .cart-item__remove').click();
   await expect(page.locator('#cart-count')).toHaveText('0');
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('astro-poc-cart') || '[]'))
@@ -620,7 +620,7 @@ test('adding a current SKU upgrades its historical ID without creating another c
 test('stale persisted prices refresh from the live catalog without rewriting storage', async ({
   page,
 }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const button = page.locator('.category-strip .add-to-cart-btn').first();
@@ -645,7 +645,7 @@ test('stale persisted prices refresh from the live catalog without rewriting sto
     { item: product, price: stalePrice }
   );
 
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   // Quantity survives, and the cart view is priced from the current catalog.
@@ -694,7 +694,7 @@ test('checkout from a page without product cards prices stale lines from the cat
   const liveEffective = Math.max(0, product.price - (product.discount || 0));
   expect(liveEffective).not.toBe(stalePrice);
 
-  await page.goto('/impresiones/', { waitUntil: 'networkidle' });
+  await page.goto('/impresiones/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.evaluate(
     ({ item, price }) => {
@@ -715,7 +715,7 @@ test('checkout from a page without product cards prices stale lines from the cat
     },
     { item: product, price: stalePrice }
   );
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   await expect(page.locator('#cart-count')).toHaveText('2');
@@ -755,7 +755,7 @@ test('checkout from a page without product cards prices stale lines from the cat
 });
 
 test('shared cart link reports items it could not add', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const liveId = await page
@@ -775,7 +775,7 @@ test('shared cart link reports items it could not add', async ({ page }) => {
     'base64'
   );
 
-  await page.goto(`/?shared=282#cart=${encoded}`, { waitUntil: 'networkidle' });
+  await page.goto(`/?shared=282#cart=${encoded}`, { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const notice = page.locator('#shared-cart-partial');

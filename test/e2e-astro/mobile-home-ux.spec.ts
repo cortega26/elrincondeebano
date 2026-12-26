@@ -15,7 +15,7 @@ async function waitForReady(page: Page) {
 
 async function openCartFromHome(page: Page, viewport: (typeof MOBILE_VIEWPORTS)[number]) {
   await page.setViewportSize({ width: viewport.width, height: viewport.height });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const firstAddButton = page.locator('.category-strip .add-to-cart-btn').first();
@@ -107,7 +107,7 @@ async function readCartHierarchyState(page: Page) {
 
 test('home renders featured deals only once', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   await expect(page.locator('.home-layout__deals')).toHaveCount(1);
@@ -117,7 +117,7 @@ test('home renders featured deals only once', async ({ page }) => {
 for (const viewport of MOBILE_VIEWPORTS) {
   test(`home keeps catalog within reach on mobile ${viewport.name}`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     const layoutState = await page.evaluate(() => {
@@ -159,7 +159,7 @@ for (const viewport of MOBILE_VIEWPORTS) {
 
   test(`primary category stays compact on mobile ${viewport.name}`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto('/bebidas/', { waitUntil: 'networkidle' });
+    await page.goto('/bebidas/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     const categoryState = await page.evaluate(() => {

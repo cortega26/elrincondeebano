@@ -11,7 +11,7 @@ test.skip('out-of-stock cards render WhatsApp notify link with correct wa.me hre
   page,
 }) => {
   // Aguas has 6 out-of-stock products (including Benedictino p-af2232a65745)
-  await page.goto('/aguas/', { waitUntil: 'networkidle' });
+  await page.goto('/aguas/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   // Find the first out-of-stock card — it must exist post plan-166 (catalog no longer filters stock:false)
@@ -60,7 +60,7 @@ test.skip('out-of-stock cards render WhatsApp notify link with correct wa.me hre
 test.skip('notify link is keyboard-focusable and fires analytics emitter on click', async ({
   page,
 }) => {
-  await page.goto('/aguas/', { waitUntil: 'networkidle' });
+  await page.goto('/aguas/', { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
 
   const card = page.locator('.producto[data-product-stock="false"]').first();

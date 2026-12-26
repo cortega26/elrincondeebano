@@ -1,9 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { isSolidColor, resolveCssColorToken } from './design-tokens.ts';
+
+async function waitForReady(page: Page) {
+  await page.waitForFunction(() => window.__APP_READY__ === true);
+}
 
 test('desktop search keeps field and action aligned, with clear hierarchy', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await waitForReady(page);
 
   const search = page.locator('#home-product-search');
   const submit = page.locator('[data-home-primary-search] button[type="submit"]');
@@ -33,7 +38,8 @@ for (const width of [320, 390]) {
     'mobile refinement preserves navigable width and input controls at ' + width,
     async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto('/', { waitUntil: 'networkidle' });
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
       const search = page.locator('#home-product-search');
       const action = page.locator('[data-home-primary-search] button[type="submit"]');
       await expect(search).toBeVisible();
@@ -59,8 +65,8 @@ test('category search and product action remain usable after visual refinement',
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/limpiezayaseo/', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => window.__APP_READY__ === true);
+  await page.goto('/limpiezayaseo/', { waitUntil: 'domcontentloaded' });
+  await waitForReady(page);
   await page.locator('#filter-keyword').fill('Comfort');
   await expect(page.locator('#product-container .producto:visible')).toHaveCount(1);
   const add = page.locator('#product-container .producto:visible .add-to-cart-btn');
@@ -71,7 +77,8 @@ test('category search and product action remain usable after visual refinement',
 
 test('mobile menu expands below the header without displacing brand or cart', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await waitForReady(page);
   await page.locator('.storefront-navbar__toggle').click();
   await expect(page.locator('#navbarNav')).toBeVisible();
 
@@ -107,7 +114,8 @@ test('mobile menu expands below the header without displacing brand or cart', as
 
 test('mobile catalog sort and offer filter retain succinct labels', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/limpiezayaseo/', { waitUntil: 'networkidle' });
+  await page.goto('/limpiezayaseo/', { waitUntil: 'domcontentloaded' });
+  await waitForReady(page);
   await expect(page.locator('#sort-options option:checked')).toHaveText('Por defecto');
   await expect(page.locator('.catalog-controls__switch-title')).toHaveText('Ofertas');
   await expect(page.locator('#filter-keyword')).toBeVisible();

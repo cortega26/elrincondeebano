@@ -11,7 +11,7 @@ test.describe('Alcoholes hub (plan 314)', () => {
   test('/alcoholes/ lists every alcohol category, is noindex, and stays out of the sitemap', async ({
     page,
   }) => {
-    await page.goto('/alcoholes/', { waitUntil: 'networkidle' });
+    await page.goto('/alcoholes/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     await expect(page.locator('#alcoholes-heading')).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('Alcoholes hub (plan 314)', () => {
   });
 
   test('category pages cross-link via chips: Cervezas -> Vinos -> hub', async ({ page }) => {
-    await page.goto('/cervezas/', { waitUntil: 'networkidle' });
+    await page.goto('/cervezas/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
 
     const subnav = page.locator('.alcohol-subnav');
@@ -57,7 +57,7 @@ test.describe('Alcoholes hub (plan 314)', () => {
   test('non-alcohol category pages do not render the alcohol subnav or nav dropdown', async ({
     page,
   }) => {
-    await page.goto('/despensa/', { waitUntil: 'networkidle' });
+    await page.goto('/despensa/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expect(page.locator('.alcohol-subnav')).toHaveCount(0);
     // Plan 314 rev: solo las páginas de alcohol enlazan alcohol.
@@ -69,7 +69,7 @@ test.describe('Alcoholes hub (plan 314)', () => {
   });
 
   test('alcohol category pages do show the Alcohol nav dropdown', async ({ page }) => {
-    await page.goto('/cervezas/', { waitUntil: 'networkidle' });
+    await page.goto('/cervezas/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expect(
       page.locator('.storefront-navbar__group-toggle', { hasText: 'Alcohol' })
@@ -78,7 +78,7 @@ test.describe('Alcoholes hub (plan 314)', () => {
 
   test('the 404 page does not show Alcohol anywhere in the nav', async ({ page }) => {
     const response = await page.goto('/esta-pagina-no-existe-314/', {
-      waitUntil: 'networkidle',
+      waitUntil: 'domcontentloaded',
     });
     expect(response?.status()).toBe(404);
     // Sin waitForReady: la 404 no levanta __APP_READY__.
@@ -90,7 +90,7 @@ test.describe('Alcoholes hub (plan 314)', () => {
   });
 
   test('home stays alcohol-free: no hub link anywhere on /', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await waitForReady(page);
     await expect(page.locator('a[href="/alcoholes/"]')).toHaveCount(0);
     await expect(page.locator('a[href="/cervezas/"]')).toHaveCount(0);
