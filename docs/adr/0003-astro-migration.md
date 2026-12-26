@@ -28,3 +28,7 @@ Migrate the production storefront to Astro, building into `astro-poc/dist/` as a
 - **Shared inputs:** `data/` and `assets/` at the repo root are shared between the Astro build and root tooling. The preflight pipeline bridges them into the Astro build; skipping preflight produces a stale `dist/`.
 - **Do not restore the legacy path:** EJS templates in `_archive/` must never be imported or rebuilt. They are reference material only.
 - **`astro-poc/` prefix is intentional legacy naming:** the directory name reflects its origin as a proof-of-concept migration; it is now the production codebase and its name should not be interpreted as experimental.
+
+## Enmienda 2026-12 (plan 305)
+
+La instalación es un único `npm ci` en la raíz del monorepo de tres workspaces (`astro-poc/`, `admin/content-manager/`, `admin/business-mcp/`); `npm run bootstrap` lo envuelve. Está prohibido ejecutar instalaciones separadas en subpaquetes (ver `docs/onboarding/BOOTSTRAP.md`).

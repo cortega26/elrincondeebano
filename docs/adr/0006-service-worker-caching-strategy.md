@@ -122,3 +122,16 @@ caches.keys().then((keys) => keys.forEach((key) => caches.delete(key)));
 - `docs/operations/RUNBOOK.md` — operational procedures, DevTools clear-cache steps, cache bump rules
 - ADR-0003 — Astro migration (static deployment context)
 - ADR-0004 — GitHub Pages / Cloudflare deployment (no server-side cache control)
+
+## Enmienda 2026-12 (plan 305)
+
+La tabla de versiones vivas del cuerpo quedó desactualizada (decía `2026-10-18-sw-hardening`); al 2026-12-26 la verdad en `CACHE_CONFIG.prefixes` de `service-worker.js` es:
+
+| Cache    | Active version                               |
+| -------- | -------------------------------------------- |
+| static   | `ebano-static-2026-12-25-sw-precache-trim`   |
+| dynamic  | `ebano-dynamic-2026-12-25-sw-precache-trim`  |
+| products | `ebano-products-2026-12-25-sw-precache-trim` |
+| html     | `ebano-html-2026-12-25-sw-precache-trim`     |
+
+Actualizado por el plan 301 (precache-trim). La fuente editable es la raíz `service-worker.js`; `astro-poc/public/service-worker.js` es la copia sincronizada en build (como ya indicaba la sección de verificación), no la fuente de edición.

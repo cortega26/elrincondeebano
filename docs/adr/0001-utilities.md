@@ -15,3 +15,7 @@ Se implementaron `cfimg` para componer transformaciones de Cloudflare y `log` ju
 ## Consecuencias
 
 Centralizar estas funciones facilita su documentación y evita duplicar lógica al agregar nuevas características de imagen o logging.
+
+## Enmienda 2026-12 (plan 305)
+
+`cfimg` fue retirado en el plan 292 (código, workflows, variables de entorno y documentación de API); la mención de la Decisión es histórica. El logger estructurado (`log`) y `createCorrelationId` siguen vigentes. Fuente actual: `astro-poc/src/lib/logger.ts` y las utilidades de logging del admin/MCP.
