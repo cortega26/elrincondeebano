@@ -122,11 +122,41 @@ Sin tocar el resto del contenido (es registro histórico; el banner basta).
 
 ## Done criteria
 
-- [ ] Ningún entry doc afirma 2 suites/2 workspaces sin MCP; `AGENTS.md` fecha actualizada y 296 visible
-- [ ] ADR 0001/0003/0006 con enmienda append-only fechada; tabla 0006 con la versión vigente leída del SW
-- [ ] `spec.md`/`todo.md` bannerizados, diff = solo agregado
-- [ ] `GEMINI.md` con comando Vitest, checks de `impeccable.md` verdes contra el disco, README del MCP sin paths de máquina
-- [ ] `npm run lint:md` + `check-plan-archive` exit 0; fila 305 en `plans/README.md`
+- [x] Ningún entry doc afirma 2 suites/2 workspaces sin MCP; `AGENTS.md` fecha actualizada y 296 visible
+- [x] ADR 0001/0003/0006 con enmienda append-only fechada; tabla 0006 con la versión vigente leída del SW
+- [x] `spec.md`/`todo.md` bannerizados, diff = solo agregado
+- [x] `GEMINI.md` con comando Vitest, checks de `impeccable.md` verdes contra el disco, README del MCP sin paths de máquina
+- [x] `npm run lint:md` + `check-plan-archive` exit 0; fila 305 en `plans/README.md`
+
+## Resultado de ejecución (2026-12-26)
+
+- **Entry docs** (`6a2ff965`): `AGENTS.md`, `README.md`, `CONTRIBUTING.md`,
+  `BOOTSTRAP.md`, `LOCAL_DEV.md`, `VALIDATION_MATRIX.md`, `STRUCTURE.md`,
+  `CODEBASE_MAP.md`, `ACTIVE_SURFACES.json` y `START_HERE.md` indexan
+  `admin/business-mcp/` como tercer workspace, documentan los comandos
+  `mcp:*`/`mcp:validate`, las tres suites Vitest, el job `unit-tests-mcp` en
+  CI y `test-business-mcp` en `admin.yml`; `AGENTS.md` actualizado a
+  2026-12-26 con los planes activos 296/305–311.
+- **ADR** (`33b7b29a`, solo agregados al final): enmiendas 2026-12 en 0001
+  (`cfimg` retirado en plan 292), 0003 (instalación única `npm ci` en monorepo
+  de 3 workspaces) y 0006 (tabla de versiones vigente leída de
+  `service-worker.js`: `2026-12-25-sw-precache-trim`; raíz editable,
+  `astro-poc/public/` copia sincronizada).
+- **Banner/protocolos** (`991f9ed7`): banner histórico en `spec.md` y `todo.md`
+  (diff = solo agregado); `docs/GEMINI.md` usa `npx vitest run <path>` y quedó
+  listado en `ACTIVE_SURFACES.json` (nota: ningún loader de este repo consume
+  `GEMINI.md`; no se borra por decisión fuera de scope); `docs/impeccable.md`
+  corrige los checks de stubs/symlinks (`test -f .opencode|.agents|.claude|.hermes/skills/impeccable`
+  + `vendor/impeccable/.opencode/skills/impeccable/SKILL.md`) y aclara que el
+  contrato de resolución de cada loader no está documentado en el repo (solo
+  se verifica presencia y destino); `admin/business-mcp/README.md` reemplaza
+  las 5 rutas `/home/carlos/...` por `<repo>/...`.
+- **Verificación**: `npm run lint:md` exit 0 (79 files, 0 issues),
+  `node tools/check-plan-archive.mjs` OK, `test/active-surfaces.contract.test.js`
+  22/22, grep de conteos viejos/paths de máquina vacío, snippet corregido de
+  `impeccable.md` exit 0 con submódulo inicializado.
+- **Deferred** (registrado en `DEFERRALS.md`): mover `spec.md`/`todo.md` a
+  `plans/archive/` requiere auditoría de enlaces; el banner es la mitigación.
 
 ## STOP conditions
 

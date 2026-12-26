@@ -55,6 +55,7 @@
 | Blindar `writeCatalog` con validación de schema para todos los writers | plan 298 — el camino que mutaba sin validar (sync pull) quedó cerrado; no se cambia el contrato de `writeCatalog` para otros callers | Aparece otro caller que arme catálogos a mano o un test demuestra escritura inválida fuera de sync | 2026-12-25 / nuevo caller de escritura | DEFERRED |
 | Endurecer el schema de textos del catálogo (caracteres permitidos en nombre/descripción) | plan 299 — el fixture JSDOM de `safeScriptJSON` pasó sin cambios del escaper; texto libre seguro por construcción | El fixture de parseo falla o aparece un consumidor que interprete los textos sin escapar | 2026-12-25 / evidencia de corrupción | DEFERRED |
 | Fundir `storefront-refinement.css` en `global.css` (43 selectores en ambos) | plan 302 (maintenance note) — requiere auditoría visual componente por componente; fuera del valor del plan | Un revamp toque ambas hojas a la vez o el CSS duplicado cause una regresión de cascada | 2026-12-25 / próximo revamp visual | DEFERRED |
+| Mover `spec.md`/`todo.md` a `plans/archive/` | plan 305 (maintenance note) — el banner histórico es la mitigación; moverlos exige auditar enlaces | Se auditan enlaces entrantes y se decide archivar el registro histórico | 2026-12-26 / próxima limpieza de docs | DEFERRED |
 
 ## Resolved
 
