@@ -91,10 +91,38 @@ Test nuevo/actualizado en el suite del SW: hit fresco con timestamp reciente ⇒
 
 ## Done criteria
 
-- [ ] `icon-512.png` fuera de `staticAssets`; precache medido baja ~469 KB (anota el total antes/después en el PR)
-- [ ] Hit fresco < ~1 h: cero fetches de revalidación (test); hit viejo: revalida (test)
-- [ ] `CACHE_CONFIG.version` nuevo en ambos archivos; copias byte-idénticas tras build
-- [ ] Tests SW + guardrails verdes; fila 301 en `plans/README.md`
+- [x] `icon-512.png` fuera de `staticAssets`; precache medido baja ~469 KB (anota el total antes/después en el PR)
+- [x] Hit fresco < ~1 h: cero fetches de revalidación (test); hit viejo: revalida (test)
+- [x] `CACHE_CONFIG.version` nuevo en ambos archivos; copias byte-idénticas tras build
+- [x] Tests SW + guardrails verdes; fila 301 en `plans/README.md`
+
+## Resultado de ejecución (2026-12-25)
+
+- **Step 0**: `service-worker.js` ya estampa `sw-timestamp` al cachear vía
+  `addTimestamp`, así que el gate se apoya en ese header sin rediseñar el
+  formato de caché. Baseline de tests SW: 40/40 verde.
+- **Step 1 (`ecee664a`)**: fuera `/assets/images/web/icon-512.png` de
+  `CACHE_CONFIG.staticAssets`; bump de `version` y los 4 prefijos a
+  `2026-12-25-sw-precache-trim`. Precache medido sobre `astro-poc/dist`
+  sumando `staticAssets`: **1.270.114 → 800.981 B** (**−469.133 B**,
+  −36,9%). `icon-512.png` sigue en `app.webmanifest`,
+  `astro-poc/public/app.webmanifest` y en disco; `service-worker.js` sin
+  referencias a `icon-512`. Test de install actualizado (icon-512 no
+  precacheado; icon-192 sí).
+- **Step 2 (`e9c18e92`)**: `CACHE_CONFIG.revalidation.interval = 1 h` y
+  `isRevalidationDue(response)` sobre `sw-timestamp`; `handleAssetRequest`
+  solo llama `revalidateAssetInBackground` si la entrada fresca supera la
+  ventana. Navegación HTML (plan 294) y frescura (`CACHE_CONFIG.duration`)
+  sin cambios. Tests: hit reciente ⇒ 0 fetch; hit >1 h ⇒ revalida en
+  background y actualiza caché; test de cobertura actualizado al timestamp
+  viejo dentro de frescura; unit test del helper. Suite SW focalizada:
+  **41/41** verde.
+- **Verificación final**: `npm run validate` exit 0 (root **94/644**,
+  admin **133/1075**, MCP **5/52**, build, `check:plans`,
+  `guardrails:assets` 0 huérfanos / 1606 refs) y `npm run guardrails` OK
+  (incluido `sw-cache-bump`); `service-worker.js` y
+  `astro-poc/public/service-worker.js` byte-idénticos tras `build`/`npm run
+  validate`.
 
 ## STOP conditions
 
