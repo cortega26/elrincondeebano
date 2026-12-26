@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AdminApiError } from '../errors.js';
 import { EbanoError } from '../errors.js';
 import { productSummary } from '../format.js';
-import type { ProductMutation, ProductResponse } from '../types.js';
+import type { Product, ProductPatch } from '../types.js';
 import {
   guarded,
   jsonResult,
@@ -17,22 +17,79 @@ const AVIF_PATH = /^assets\/images\/.+\.avif$/i;
 
 // Plan 296 Fase 1.5: reject traversal/Windows separators in image paths,
 // matching the admin schema and product-contract validators.
-const hasUnsafeImagePath = (value: string): boolean =>
-  value.includes('..') || value.includes('\\');
+// Canonical validation rules copied verbatim from
+// admin/content-manager/src/shared/schemas/product.ts (plan 306).
+const RASTER_IMAGE_EXTENSIONS = new Set(['.webp', '.png', '.jpg', '.jpeg']); // product.ts:19
+const CATEGORY_PATTERN = /^[A-Za-z0-9À-ÿ ._'&()-]*$/; // product.ts:53
+const DISCOUNT_EXCEEDS_PRICE_MESSAGE = (discount: number, price: number): string =>
+  `Discount (${discount}) cannot exceed price (${price})`; // product.ts:118
+const AVIF_COMPANION_MESSAGE = 'image_avif_path is required for raster product images'; // product.ts:132
+
+const hasUnsafeImagePath = (value: string): boolean => value.includes('..') || value.includes('\\');
 
 const imagePathInput = z
   .string()
-  .regex(IMAGE_PATH, 'image_path debe estar bajo assets/images/ con extensión webp/jpg/png/avif/gif')
+  .regex(
+    IMAGE_PATH,
+    'image_path debe estar bajo assets/images/ con extensión webp/jpg/png/avif/gif'
+  )
   .refine((value) => !hasUnsafeImagePath(value), 'image_path no puede contener ".." ni "\\".');
 
 const avifPathInput = z
   .string()
   .regex(AVIF_PATH, 'image_avif_path debe estar bajo assets/images/ con extensión .avif')
-  .refine(
-    (value) => !hasUnsafeImagePath(value),
-    'image_avif_path no puede contener ".." ni "\\".'
-  );
+  .refine((value) => !hasUnsafeImagePath(value), 'image_avif_path no puede contener ".." ni "\\".');
 
+const categoryInput = z
+  .string()
+  .max(50)
+  .regex(CATEGORY_PATTERN, "La categoría solo puede contener letras, números, espacios, y ._'-&()")
+  .refine((value) => value.trim().length > 0, 'La categoría es obligatoria');
+
+function isSafeLocalAssetPath(value: string): boolean {
+  const normalized = value.trim();
+  if (/^https?:\/\//i.test(normalized)) return false;
+  if (normalized.includes('..') || normalized.includes('\\')) return false;
+  return true;
+}
+
+// Copied from product.ts:28-34 (plan 154/306).
+function requiresAvifCompanion(value: string): boolean {
+  if (!value || !isSafeLocalAssetPath(value)) return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  const ext = trimmed.slice(trimmed.lastIndexOf('.')).toLowerCase();
+  return RASTER_IMAGE_EXTENSIONS.has(ext);
+}
+
+// Evaluates the canonical productSchema superRefine (product.ts:113-134)
+// against the fresh product merged with a partial update. product_update
+// already reads before writing, so no extra read is introduced.
+function assertCanonicalMergedProduct(base: Product, changes: ProductPatch): void {
+  const merged = { ...base, ...changes } as Product;
+  if (merged.discount > merged.price) {
+    throw new EbanoError(
+      'VALIDATION_ERROR',
+      DISCOUNT_EXCEEDS_PRICE_MESSAGE(merged.discount, merged.price)
+    );
+  }
+  if (merged.category.trim().length === 0) {
+    throw new EbanoError('VALIDATION_ERROR', 'La categoría es obligatoria'); // product.ts:125
+  }
+  if (!CATEGORY_PATTERN.test(merged.category)) {
+    throw new EbanoError(
+      'VALIDATION_ERROR',
+      "La categoría solo puede contener letras, números, espacios, y ._'-&()"
+    );
+  }
+  if (requiresAvifCompanion(merged.image_path) && !merged.image_avif_path?.trim()) {
+    throw new EbanoError('VALIDATION_ERROR', AVIF_COMPANION_MESSAGE);
+  }
+}
+
+// Schemas zod propios de los tools MCP; los campos de producto espejan
+// admin/content-manager/src/shared/schemas/product.ts (productReadSchema) y
+// los tipos de respuesta viven en types.ts derivados del OpenAPI generado.
 const productSearchInput = z.object({
   q: z
     .string()
@@ -58,30 +115,57 @@ const productHistoryInput = z.object({
   limit: z.number().int().min(1).max(100).default(20),
 });
 
-const productCreateInput = z.object({
-  command_id: z.string().uuid().optional().describe('Reutilízalo para reintentar sin duplicar.'),
-  name: z.string().trim().min(1).max(200),
-  price: z.number().int().positive().max(1_000_000),
-  category: z.string().trim().min(1).max(50),
-  description: z.string().max(1000).optional(),
-  discount: z.number().int().nonnegative().optional(),
-  stock: z.boolean().optional(),
-  image_path: imagePathInput.optional(),
-  image_avif_path: avifPathInput.optional(),
-});
+const productCreateInput = z
+  .object({
+    command_id: z.string().uuid().optional().describe('Reutilízalo para reintentar sin duplicar.'),
+    name: z.string().trim().min(1).max(200),
+    price: z.number().int().positive().max(1_000_000),
+    category: categoryInput,
+    description: z.string().max(1000).optional(),
+    discount: z.number().int().nonnegative().optional(),
+    stock: z.boolean().optional(),
+    image_path: imagePathInput.optional(),
+    image_avif_path: avifPathInput.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.discount !== undefined && data.discount > data.price) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['discount'],
+        message: DISCOUNT_EXCEEDS_PRICE_MESSAGE(data.discount, data.price),
+      });
+    }
+    if (requiresAvifCompanion(data.image_path ?? '') && !data.image_avif_path?.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['image_avif_path'],
+        message: AVIF_COMPANION_MESSAGE,
+      });
+    }
+  });
 
-const productUpdateInput = z.object({
-  id: z.string().min(1).max(100),
-  command_id: z.string().uuid().optional().describe('Reutilízalo para reintentar sin duplicar.'),
-  name: z.string().trim().min(1).max(200).optional(),
-  description: z.string().max(1000).optional(),
-  price: z.number().int().positive().max(1_000_000).optional(),
-  discount: z.number().int().nonnegative().optional(),
-  stock: z.boolean().optional(),
-  category: z.string().trim().min(1).max(50).optional(),
-  image_path: imagePathInput.optional(),
-  image_avif_path: avifPathInput.optional(),
-});
+const productUpdateInput = z
+  .object({
+    id: z.string().min(1).max(100),
+    command_id: z.string().uuid().optional().describe('Reutilízalo para reintentar sin duplicar.'),
+    name: z.string().trim().min(1).max(200).optional(),
+    description: z.string().max(1000).optional(),
+    price: z.number().int().positive().max(1_000_000).optional(),
+    discount: z.number().int().nonnegative().optional(),
+    stock: z.boolean().optional(),
+    category: categoryInput.optional(),
+    image_path: imagePathInput.optional(),
+    image_avif_path: avifPathInput.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.price !== undefined && data.discount !== undefined && data.discount > data.price) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['discount'],
+        message: DISCOUNT_EXCEEDS_PRICE_MESSAGE(data.discount, data.price),
+      });
+    }
+  });
 
 const BULK_ACTIONS = [
   'set_discount_percent',
@@ -129,14 +213,15 @@ function validateBulkValue(
 async function updateWithRetry(
   ctx: ToolContext,
   id: string,
-  changes: ProductMutation,
+  changes: ProductPatch,
   commandId?: string
 ): Promise<{
-  product: ProductResponse;
+  product: Product;
   response: Awaited<ReturnType<ToolContext['admin']['updateProduct']>>;
   retried: boolean;
 }> {
   const first = await ctx.admin.getProduct(id);
+  assertCanonicalMergedProduct(first, changes);
 
   try {
     const response = await ctx.admin.updateProduct(id, first.rev, changes, commandId);
@@ -146,6 +231,7 @@ async function updateWithRetry(
     if (!(error instanceof AdminApiError) || error.status !== 409) throw error;
 
     const fresh = await ctx.admin.getProduct(id);
+    assertCanonicalMergedProduct(fresh, changes);
     try {
       const response = await ctx.admin.updateProduct(id, fresh.rev, changes, commandId);
       const product = response.product ?? (await ctx.admin.getProduct(id));

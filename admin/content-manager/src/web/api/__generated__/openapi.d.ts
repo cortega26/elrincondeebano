@@ -19,7 +19,19 @@ export interface paths {
     /** List products (paginated + filters) */
     get: {
       parameters: {
-        query?: never;
+        query?: {
+          q?: string;
+          category?: string;
+          archived?: boolean;
+          out_of_stock?: boolean;
+          min_price?: number;
+          max_price?: number;
+          discounted_only?: boolean;
+          min_discount?: number;
+          max_discount?: number;
+          page?: number;
+          limit?: number;
+        };
         header?: never;
         path?: never;
         cookie?: never;
@@ -33,7 +45,10 @@ export interface paths {
           };
           content: {
             'application/json': {
-              products: {
+              page: number;
+              limit: number;
+              total: number;
+              items: {
                 name: string;
                 /** @default  */
                 description: string;
@@ -79,10 +94,9 @@ export interface paths {
                   url?: string;
                   width?: number;
                 }[];
+                discounted_price: number;
+                discount_percentage: number;
               }[];
-              total: number;
-              page: number;
-              pageSize: number;
             };
           };
         };
@@ -284,6 +298,8 @@ export interface paths {
                 url?: string;
                 width?: number;
               }[];
+              discounted_price: number;
+              discount_percentage: number;
             };
           };
         };
@@ -309,6 +325,8 @@ export interface paths {
           content: {
             'application/json': {
               status: string;
+              command_id?: string;
+              resulting_revision: number;
             };
           };
         };
@@ -476,10 +494,13 @@ export interface paths {
           };
           content: {
             'application/json': {
-              ok: boolean;
+              command_id: string;
+              status: string;
+              action: string;
               changes: {
                 [key: string]: unknown;
               }[];
+              total_changes: number;
             };
           };
         };
@@ -517,11 +538,15 @@ export interface paths {
           };
           content: {
             'application/json': {
-              ok: boolean;
-              changed: number;
-              changes: {
+              command_id: string;
+              status: string;
+              resulting_revision: number;
+              changed?: number;
+              skipped?: number;
+              changes?: {
                 [key: string]: unknown;
               }[];
+              deduplicated?: boolean;
             };
           };
         };
@@ -599,7 +624,10 @@ export interface paths {
             'application/json': {
               command_id: string;
               status: string;
-              applied: number;
+              resulting_revision: number;
+              applied?: number;
+              changed_fields?: string[];
+              deduplicated?: boolean;
             };
           };
         };
@@ -2401,7 +2429,15 @@ export interface paths {
           };
           content: {
             'application/json': {
-              [key: string]: unknown;
+              id: string;
+              type: string;
+              status: string;
+              progress: number;
+              started_at?: string;
+              completed_at?: string;
+              scheduled_at?: string;
+              result?: unknown;
+              error?: string;
             };
           };
         };
@@ -2631,7 +2667,22 @@ export interface paths {
           };
           content: {
             'application/json': {
-              [key: string]: unknown;
+              total_products: number;
+              products_with_history: number;
+              entries: {
+                product_name?: string;
+                product_id?: string;
+                field?: string;
+                timestamp?: string;
+                by?: string;
+                rev?: number;
+                before?: unknown;
+                after?: unknown;
+                change_set_id?: string;
+                source_change_set_id?: string;
+              }[];
+              catalog_version?: string;
+              catalog_last_updated?: string;
             };
           };
         };

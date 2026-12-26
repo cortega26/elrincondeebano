@@ -44,6 +44,14 @@ const errorResponse = () => ({
   '4XX': { description: 'Error' },
 });
 
+// Plan 306: runtime product reads add server-derived pricing fields
+// (productRoutes.ts:106-110,124-128). Declaring them here keeps the generated
+// MCP contract truthful instead of mirroring those fields by hand.
+const productResponseSchema = productReadSchema.extend({
+  discounted_price: z.number(),
+  discount_percentage: z.number(),
+});
+
 export function buildOpenApi() {
   const registry = new OpenAPIRegistry();
 
@@ -64,10 +72,28 @@ export function buildOpenApi() {
     method: 'get' as const,
     path: PRODUCT,
     summary: 'List products (paginated + filters)',
+    request: {
+      query: z.object({
+        q: z.string().optional(),
+        category: z.string().optional(),
+        archived: z.boolean().optional(),
+        out_of_stock: z.boolean().optional(),
+        min_price: z.number().optional(),
+        max_price: z.number().optional(),
+        discounted_only: z.boolean().optional(),
+        min_discount: z.number().optional(),
+        max_discount: z.number().optional(),
+        page: z.number().int().optional(),
+        limit: z.number().int().optional(),
+      }),
+    },
     responses: jsonResponse(
-      productCatalogSchema
-        .pick({ products: true })
-        .extend({ total: z.number(), page: z.number(), pageSize: z.number() })
+      z.object({
+        page: z.number(),
+        limit: z.number(),
+        total: z.number(),
+        items: z.array(productResponseSchema),
+      })
     ),
   };
   registry.registerPath(listProducts);
@@ -96,7 +122,7 @@ export function buildOpenApi() {
     method: 'get',
     path: PRODUCT_ID,
     summary: 'Get a product by id',
-    responses: jsonResponse(productReadSchema),
+    responses: jsonResponse(productResponseSchema),
   });
   registry.registerPath({
     method: 'patch',
@@ -126,25 +152,48 @@ export function buildOpenApi() {
     method: 'delete',
     path: PRODUCT_ID,
     summary: 'Delete a product',
-    responses: jsonResponse(z.object({ status: z.string() }), 'Deleted'),
+    // historyRoutes.ts:90 returns the purge change-set id/revision alongside
+    // the status; declaring them keeps the MCP response typed from the doc.
+    responses: jsonResponse(
+      z.object({
+        status: z.string(),
+        command_id: z.string().optional(),
+        resulting_revision: z.number(),
+      }),
+      'Deleted'
+    ),
   });
   registry.registerPath({
     method: 'post',
     path: '/api/v1/products/bulk/preview',
     summary: 'Preview a bulk operation',
+    // Response matches productRoutes.ts:537-543 (bulk preview runtime shape).
     responses: jsonResponse(
-      z.object({ ok: z.boolean(), changes: z.array(z.record(z.string(), z.unknown())) })
+      z.object({
+        command_id: z.string(),
+        status: z.string(),
+        action: z.string(),
+        changes: z.array(z.record(z.string(), z.unknown())),
+        total_changes: z.number(),
+      })
     ),
   });
   registry.registerPath({
     method: 'post',
     path: '/api/v1/products/bulk/apply',
     summary: 'Apply a bulk operation',
+    // Response matches runCatalogCommand (catalog-command.ts) + the bulk
+    // onSuccess payload; replay omits changed/skipped/changes and adds
+    // deduplicated.
     responses: jsonResponse(
       z.object({
-        ok: z.boolean(),
-        changed: z.number(),
-        changes: z.array(z.record(z.string(), z.unknown())),
+        command_id: z.string(),
+        status: z.string(),
+        resulting_revision: z.number(),
+        changed: z.number().optional(),
+        skipped: z.number().optional(),
+        changes: z.array(z.record(z.string(), z.unknown())).optional(),
+        deduplicated: z.boolean().optional(),
       })
     ),
   });
@@ -158,8 +207,17 @@ export function buildOpenApi() {
     method: 'post',
     path: '/api/v1/products/batch-update',
     summary: 'Batch update products in one write',
+    // runCatalogCommand envelope + batch onSuccess (productRoutes.ts:396-409);
+    // replay omits applied/changed_fields and adds deduplicated.
     responses: jsonResponse(
-      z.object({ command_id: z.string(), status: z.string(), applied: z.number() })
+      z.object({
+        command_id: z.string(),
+        status: z.string(),
+        resulting_revision: z.number(),
+        applied: z.number().optional(),
+        changed_fields: z.array(z.string()).optional(),
+        deduplicated: z.boolean().optional(),
+      })
     ),
   });
   // Plan 252: catalog revision probe (productRoutes.ts:131 →
@@ -635,7 +693,20 @@ export function buildOpenApi() {
     method: 'get',
     path: '/api/v1/jobs/{id}',
     summary: 'Get a job status',
-    responses: jsonResponse(z.record(z.string(), z.unknown())),
+    // publication.ts:654-674 runtime job envelope (plan 306).
+    responses: jsonResponse(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        status: z.string(),
+        progress: z.number(),
+        started_at: z.string().optional(),
+        completed_at: z.string().optional(),
+        scheduled_at: z.string().optional(),
+        result: z.unknown().optional(),
+        error: z.string().optional(),
+      })
+    ),
   });
   registry.registerPath({
     method: 'post',
@@ -695,7 +766,29 @@ export function buildOpenApi() {
     method: 'get',
     path: '/api/v1/history',
     summary: 'History entries',
-    responses: jsonResponse(z.record(z.string(), z.unknown())),
+    // historyRoutes.ts:247-309 runtime history envelope (plan 306).
+    responses: jsonResponse(
+      z.object({
+        total_products: z.number(),
+        products_with_history: z.number(),
+        entries: z.array(
+          z.object({
+            product_name: z.string().optional(),
+            product_id: z.string().optional(),
+            field: z.string().optional(),
+            timestamp: z.string().optional(),
+            by: z.string().optional(),
+            rev: z.number().optional(),
+            before: z.unknown().optional(),
+            after: z.unknown().optional(),
+            change_set_id: z.string().optional(),
+            source_change_set_id: z.string().optional(),
+          })
+        ),
+        catalog_version: z.string().optional(),
+        catalog_last_updated: z.string().optional(),
+      })
+    ),
   });
   // Plan 252: history revert — applies the recorded before-values as a
   // rev-guarded edit change set (historyRoutes.ts:154).

@@ -17,7 +17,8 @@ import type {
   JobResponse,
   JobsListResponse,
   ProductCreatePayload,
-  ProductMutation,
+  ProductListQuery,
+  ProductPatch,
   ProductResponse,
   ProductWriteResponse,
   ProductsPage,
@@ -25,20 +26,9 @@ import type {
   RevisionResponse,
 } from './types.js';
 
-export interface ProductQuery {
-  page?: number;
-  limit?: number;
-  q?: string;
-  category?: string;
-  archived?: boolean;
-  out_of_stock?: boolean;
-  min_price?: number;
-  max_price?: number;
-  discounted_only?: boolean;
-  min_discount?: number;
-  max_discount?: number;
-}
-
+// Inputs propios de los tools MCP (schemas zod en src/tools/catalog.ts y
+// src/tools/publication.ts); espejan los request bodies de
+// POST /api/v1/products/bulk/* y POST /api/v1/publications.
 export interface BulkCommandInput {
   command_id: string;
   action: string;
@@ -56,7 +46,7 @@ export interface AdminApi {
   health(): Promise<HealthResponse>;
   bootstrap(): Promise<BootstrapResponse>;
   getRevision(): Promise<RevisionResponse>;
-  listProducts(query?: ProductQuery): Promise<ProductsPage>;
+  listProducts(query?: ProductListQuery): Promise<ProductsPage>;
   getProduct(id: string): Promise<ProductResponse>;
   getCategories(): Promise<CategoryRegistryResponse>;
   getHistory(): Promise<HistoryResponse>;
@@ -64,11 +54,11 @@ export interface AdminApi {
   updateProduct(
     id: string,
     baseRevision: number,
-    changes: ProductMutation,
+    changes: ProductPatch,
     commandId?: string
   ): Promise<ProductWriteResponse>;
   batchUpdate(
-    updates: Array<{ id: string; rev: number; patch: ProductMutation }>,
+    updates: Array<{ id: string; rev: number; patch: ProductPatch }>,
     commandId?: string
   ): Promise<BatchUpdateResponse>;
   bulkPreview(input: BulkCommandInput): Promise<BulkChangesResponse>;
@@ -153,7 +143,7 @@ export class AdminClient implements AdminApi {
     return this.request('/products/revision');
   }
 
-  listProducts(query: ProductQuery = {}): Promise<ProductsPage> {
+  listProducts(query: ProductListQuery = {}): Promise<ProductsPage> {
     return this.request('/products', { query: query as Record<string, unknown> });
   }
 
@@ -186,7 +176,7 @@ export class AdminClient implements AdminApi {
   updateProduct(
     id: string,
     baseRevision: number,
-    changes: ProductMutation,
+    changes: ProductPatch,
     commandId: string = randomUUID()
   ): Promise<ProductWriteResponse> {
     return this.request(`/products/${encodeURIComponent(id)}`, {
@@ -201,7 +191,7 @@ export class AdminClient implements AdminApi {
   }
 
   batchUpdate(
-    updates: Array<{ id: string; rev: number; patch: ProductMutation }>,
+    updates: Array<{ id: string; rev: number; patch: ProductPatch }>,
     commandId: string = randomUUID()
   ): Promise<BatchUpdateResponse> {
     return this.request('/products/batch-update', {

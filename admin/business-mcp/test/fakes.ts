@@ -1,5 +1,5 @@
 import { AdminApiError } from '../src/errors.js';
-import type { AdminApi, BulkCommandInput, ProductQuery, PublishInput } from '../src/adminClient.js';
+import type { AdminApi, BulkCommandInput, PublishInput } from '../src/adminClient.js';
 import type {
   BatchUpdateResponse,
   BootstrapResponse,
@@ -16,7 +16,8 @@ import type {
   JobResponse,
   JobsListResponse,
   ProductCreatePayload,
-  ProductMutation,
+  ProductListQuery,
+  ProductPatch,
   ProductResponse,
   ProductWriteResponse,
   ProductsPage,
@@ -45,9 +46,11 @@ export function makeProduct(overrides: Partial<ProductResponse> = {}): ProductRe
     stock: true,
     category: 'aseo',
     image_path: 'assets/images/toalla-nova.webp',
+    image_avif_path: 'assets/images/toalla-nova.avif',
     order: 0,
     is_archived: false,
     rev: 3,
+    field_last_modified: {},
     discounted_price: 1800,
     discount_percentage: 10,
   };
@@ -75,7 +78,10 @@ export class FakeAdmin implements AdminApi {
   categories: CategoryRegistryResponse = {
     rev: 1,
     nav_groups: [{ key: 'hogar' }],
-    categories: [{ key: 'aseo' }, { key: 'cocina' }],
+    categories: [
+      { id: 'c1', key: 'aseo', slug: 'aseo' },
+      { id: 'c2', key: 'cocina', slug: 'cocina' },
+    ],
   };
   history: HistoryResponse = {
     total_products: 1,
@@ -139,7 +145,15 @@ export class FakeAdmin implements AdminApi {
   async bootstrap(): Promise<BootstrapResponse> {
     this.record('bootstrap');
     return {
-      capabilities: { write: true },
+      capabilities: {
+        products: true,
+        categories: true,
+        storefront: true,
+        media: true,
+        changes: true,
+        publication: true,
+        sync: true,
+      },
       revision: { products: 4, last_updated: '2026-12-03T00:00:00.000Z' },
       counts: {
         products: this.products.length,
@@ -155,7 +169,7 @@ export class FakeAdmin implements AdminApi {
     return { rev: 4, last_updated: '2026-12-03T00:00:00.000Z' };
   }
 
-  async listProducts(query: ProductQuery = {}): Promise<ProductsPage> {
+  async listProducts(query: ProductListQuery = {}): Promise<ProductsPage> {
     this.record('listProducts', query);
     let items = [...this.products];
     if (query.archived !== undefined) {
@@ -229,7 +243,7 @@ export class FakeAdmin implements AdminApi {
   async updateProduct(
     id: string,
     baseRevision: number,
-    changes: ProductMutation,
+    changes: ProductPatch,
     commandId?: string
   ): Promise<ProductWriteResponse> {
     this.record('updateProduct', id, baseRevision, changes, commandId);
@@ -256,7 +270,7 @@ export class FakeAdmin implements AdminApi {
   }
 
   async batchUpdate(
-    updates: Array<{ id: string; rev: number; patch: ProductMutation }>,
+    updates: Array<{ id: string; rev: number; patch: ProductPatch }>,
     commandId?: string
   ): Promise<BatchUpdateResponse> {
     this.record('batchUpdate', updates, commandId);
@@ -302,7 +316,19 @@ export class FakeAdmin implements AdminApi {
 
   async undoChangeSet(id: string): Promise<ChangeSetUndoResponse> {
     this.record('undoChangeSet', id);
-    return { status: 'created', undo_change_set_id: 'cs-undo', change_set: {} };
+    const now = '2026-12-03T00:00:00.000Z';
+    return {
+      status: 'created',
+      undo_change_set_id: 'cs-undo',
+      change_set: {
+        id: 'cs-undo',
+        status: 'draft',
+        created_at: now,
+        updated_at: now,
+        product_ops: [],
+        category_ops: [],
+      },
+    };
   }
 
   async applyChangeSet(id: string): Promise<ChangeSetApplyResponse> {

@@ -1,7 +1,79 @@
-// Contratos HTTP que el MCP consume del Content Manager. Son deliberadamente
-// estructurales: el admin sigue siendo la fuente de verdad y este paquete no
-// importa su código (evita acoplar el build del MCP al árbol del admin).
+// Contratos HTTP que el MCP consume del Content Manager.
+//
+// Plan 306: todo tipo API-facing se deriva del snapshot generado del OpenAPI
+// del admin (`admin/content-manager/src/web/api/__generated__/openapi.d.ts`).
+// Solo quedan estructurales las rutas que el OpenAPI declara como
+// `Record<string, unknown>` (git, publication preview) y las que el snapshot
+// no declara (health); cada excepción está marcada abajo.
 
+import type {
+  components,
+  paths,
+} from '../../content-manager/src/web/api/__generated__/openapi.d.ts';
+
+type Json200<T extends { responses: Record<string, unknown> }> = T['responses'] extends {
+  200: { content: { 'application/json': infer Body } };
+}
+  ? Body
+  : never;
+
+export type Product = components['schemas']['Product'];
+
+export type ProductResponse = Json200<paths['/api/v1/products/{id}']['get']>;
+
+export type ProductsPage = Json200<paths['/api/v1/products']['get']>;
+
+export type ProductListQuery = NonNullable<paths['/api/v1/products']['get']['parameters']['query']>;
+
+export type ProductPatch = NonNullable<
+  paths['/api/v1/products/{id}']['patch']['requestBody']
+>['content']['application/json']['payload'];
+
+// Payload de creación curado por el schema zod del tool; estructuralmente es
+// el request body de POST /api/v1/products (el admin completa defaults).
+export type ProductCreatePayload = NonNullable<
+  paths['/api/v1/products']['post']['requestBody']
+>['content']['application/json'];
+
+type ProductWriteBody = Json200<paths['/api/v1/products']['post']>;
+// Envelope runtime (`command_id`, `resulting_revision`, replay `deduplicated`)
+// extiende la respuesta generada; `product` puede faltar en un replay.
+export interface ProductWriteResponse extends Omit<ProductWriteBody, 'product'> {
+  resulting_revision: number;
+  changed_fields?: string[];
+  product?: Product;
+  deduplicated?: boolean;
+}
+
+export type RevisionResponse = Json200<paths['/api/v1/products/revision']['get']>;
+
+export type BootstrapResponse = Json200<paths['/api/v1/bootstrap']['get']>;
+
+export type CategoryRegistryResponse = Json200<paths['/api/v1/categories']['get']>;
+
+export type JobRef = Json200<paths['/api/v1/git/pull']['post']>;
+
+export type JobsListResponse = Json200<paths['/api/v1/jobs']['get']>;
+
+export type JobResponse = Json200<paths['/api/v1/jobs/{id}']['get']>;
+
+export type BatchUpdateResponse = Json200<paths['/api/v1/products/batch-update']['post']>;
+
+export type BulkChangesResponse = Json200<paths['/api/v1/products/bulk/preview']['post']>;
+
+export type BulkApplyResponse = Json200<paths['/api/v1/products/bulk/apply']['post']>;
+
+export type DeleteProductResponse = Json200<paths['/api/v1/products/{id}']['delete']>;
+
+export type ChangeSetUndoResponse = Json200<paths['/api/v1/change-sets/{id}/undo']['post']>;
+
+export type ChangeSetApplyResponse = Json200<paths['/api/v1/change-sets/{id}/apply']['post']>;
+
+export type HistoryResponse = Json200<paths['/api/v1/history']['get']>;
+
+export type HistoryEntry = HistoryResponse['entries'][number];
+
+// `/api/v1/health` no está declarado en el OpenAPI generado.
 export interface HealthResponse {
   status: string;
   version: string;
@@ -10,151 +82,8 @@ export interface HealthResponse {
   timestamp: string;
 }
 
-export interface BootstrapResponse {
-  capabilities: Record<string, boolean>;
-  revision: { products: number; last_updated: string };
-  counts: { products: number; categories: number; nav_groups: number; bundles: number };
-}
-
-export interface Product {
-  id?: string;
-  sku?: string;
-  slug?: string;
-  name: string;
-  description: string;
-  price: number;
-  discount: number;
-  stock: boolean;
-  category: string;
-  image_path?: string;
-  image_avif_path?: string;
-  order: number;
-  is_archived: boolean;
-  rev: number;
-  brand?: string;
-}
-
-export interface ProductResponse extends Product {
-  discounted_price: number;
-  discount_percentage: number;
-}
-
-export interface ProductsPage {
-  page: number;
-  limit: number;
-  total: number;
-  items: ProductResponse[];
-}
-
-export interface ProductCreatePayload {
-  name: string;
-  description?: string;
-  price: number;
-  discount?: number;
-  stock?: boolean;
-  category?: string;
-  image_path?: string;
-  image_avif_path?: string;
-}
-
-export interface ProductMutation {
-  name?: string;
-  description?: string;
-  price?: number;
-  discount?: number;
-  stock?: boolean;
-  category?: string;
-  image_path?: string;
-  image_avif_path?: string;
-  is_archived?: boolean;
-}
-
-export interface ProductWriteResponse {
-  command_id: string;
-  status: string;
-  resulting_revision: number;
-  changed_fields?: string[];
-  product?: ProductResponse;
-  deduplicated?: boolean;
-}
-
-export interface BatchUpdateResponse {
-  command_id: string;
-  status: string;
-  resulting_revision: number;
-  applied: number;
-  changed_fields?: string[];
-}
-
-export interface BulkChangesResponse {
-  command_id: string;
-  status: string;
-  action: string;
-  changes: unknown[];
-  total_changes: number;
-}
-
-export interface BulkApplyResponse {
-  command_id: string;
-  status: string;
-  resulting_revision: number;
-  changed?: number;
-  skipped?: number;
-  changes?: unknown[];
-  deduplicated?: boolean;
-}
-
-export interface DeleteProductResponse {
-  status: string;
-  command_id?: string;
-  resulting_revision: number;
-}
-
-export interface ChangeSetUndoResponse {
-  status: string;
-  undo_change_set_id: string;
-  change_set: unknown;
-}
-
-export interface ChangeSetApplyResponse {
-  status: string;
-  applied: number;
-  resulting_revision: number;
-  change_set_id: string;
-}
-
-export interface HistoryEntry {
-  product_name?: string;
-  product_id?: string;
-  field?: string;
-  timestamp?: string;
-  by?: string;
-  rev?: number;
-  before?: unknown;
-  after?: unknown;
-  change_set_id?: string;
-  source_change_set_id?: string;
-}
-
-export interface HistoryResponse {
-  total_products: number;
-  products_with_history: number;
-  entries: HistoryEntry[];
-  catalog_version?: string;
-  catalog_last_updated?: string;
-}
-
-export interface RevisionResponse {
-  rev: number;
-  last_updated: string;
-}
-
-export interface CategoryRegistryResponse {
-  rev: number;
-  nav_groups: unknown[];
-  categories: unknown[];
-}
-
+// Rutas que el OpenAPI generado declara como `Record<string, unknown>`: se
+// conservan estructurales hasta que el contrato del admin las precise.
 export interface GitStatusResponse {
   branch: string;
   dirty: boolean;
@@ -189,32 +118,4 @@ export interface PublicationPreviewResponse {
     behind: number;
     hasConflicts: boolean;
   };
-}
-
-export interface JobRef {
-  job_id: string;
-  status: string;
-}
-
-export interface JobResponse {
-  id: string;
-  type: string;
-  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
-  progress: number;
-  started_at?: string;
-  completed_at?: string;
-  scheduled_at?: string;
-  result?: unknown;
-  error?: string;
-}
-
-export interface JobsListResponse {
-  jobs: Array<
-    Pick<
-      JobResponse,
-      'id' | 'type' | 'status' | 'progress' | 'started_at' | 'completed_at' | 'scheduled_at'
-    >
-  >;
-  recovered: unknown[];
-  missed: unknown[];
 }
