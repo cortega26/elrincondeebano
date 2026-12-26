@@ -166,3 +166,28 @@ regeneración declarada. El build (`tools/sync-avif-assets.js`, q50) queda como
 está; la divergencia build/upload es deliberada y queda visible acá en vez de
 oculta. No se amplía q60 al build por este plan; la unificación es un cambio
 aparte si se decide (ver `DEFERRALS` y plan 300).
+
+## 9. Addendum de reconciliación con el MCP (2026-12-26, plan 307)
+
+**Decisión del dueño (2026-12-26): (a) el MCP reemplaza al diseño 295-B.**
+Se cierra la superficie `workflow_dispatch` para catálogo como superada por el
+MCP local construido en el plan 296 (Fase 1 + Fase 1.5), que habla con la API
+del admin y reutiliza `ProductService` como única fuente de reglas. Se acepta
+por escrito el gap de agentes remotos sin shell (hoy operan por PR manual o
+desde una máquina con shell); si ese caso crece de forma recurrente, se redacta
+un plan nuevo en vez de reactivar el dispatch de forma implícita.
+
+- **Alcance:** el MCP es la superficie headless canónica para agentes con
+  shell; la UI del admin sigue siendo la superficie del operador; los cambios
+  remotos sin shell siguen el flujo manual de rama/PR.
+- **Prototipo `catalog-op.ts`:** retirado (`scripts/catalog-op.ts` y su test
+  `test/contract/catalogOpScript.test.ts`, commit `c28c12dc`) para no dejar
+  código huérfano; el spike queda documentado en este archivo. El script no
+  estaba cableado a CI ni a `package.json`.
+- **Trazabilidad `by`:** `ProductService.create`/`edit` aceptan un actor
+  opcional con default `'admin'` (commit `c28c12dc`); los callers actuales no
+  cambian. Estampar el actor del MCP vía header de la API admin queda diferido
+  hasta que se necesite auditoría por origen o exista un núcleo compartido.
+- **Referencias:** plan 295 (spike), plan 296 (MCP local), plan 307
+  (reconciliación). La recomendación original de las secciones 1–7 se conserva
+  como registro histórico; esta enmienda es la que manda.
