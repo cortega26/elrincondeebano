@@ -120,11 +120,58 @@ El `FakeAdmin` no se borra (sigue siendo el fixture rápido del resto de la suit
 
 ## Done criteria
 
-- [ ] Tipos API del MCP derivados del generado; cero definiciones locales duplicadas de query/mutation
-- [ ] Las tres reglas canónicas (categoría, discount≤price, AVIF) rechazadas en el MCP con tests, sin llamar al admin
-- [ ] Integración real verde ×3 corridas; el FakeAdmin queda solo como fixture unitario
-- [ ] Un helper de precio efectivo por paquete; MCP prefiere `discounted_price`; goldens de totales intactos
-- [ ] `npm run typecheck` + suites raíz/admin/MCP verdes; fila 306 en `plans/README.md`
+- [x] Tipos API del MCP derivados del generado; cero definiciones locales duplicadas de query/mutation
+- [x] Las tres reglas canónicas (categoría, discount≤price, AVIF) rechazadas en el MCP con tests, sin llamar al admin
+- [x] Integración real verde ×3 corridas; el FakeAdmin queda solo como fixture unitario
+- [x] Un helper de precio efectivo por paquete; MCP prefiere `discounted_price`; goldens de totales intactos
+- [x] `npm run typecheck` + suites raíz/admin/MCP verdes; fila 306 en `plans/README.md`
+
+## Resultado de ejecución (2026-12-26)
+
+- **Contrato derivado** (`224f0312`): `admin/business-mcp/src/types.ts` deriva
+  `Product`/`ProductResponse`/`ProductsPage`/`ProductListQuery`/`ProductPatch`/
+  `ProductCreatePayload`/`ProductWriteResponse` y respuestas de bootstrap,
+  categorías, jobs, history, change-sets, bulk/batch/delete del snapshot
+  `admin/content-manager/src/web/api/__generated__/openapi.d.ts`. Para que el
+  contrato diga la verdad se precisaron en `openapi.ts` las respuestas runtime
+  de `GET /products` (`items/limit`), `GET /products/{id}`
+  (`discounted_price`/`discount_percentage`), bulk preview/apply, batch-update,
+  DELETE producto, `/history` y `/jobs/{id}`, y se regeneró el snapshot con
+  `npm run codegen:openapi` (openapi-typescript 7.13.0). Solo quedan
+  estructurales `HealthResponse` (ruta ausente del OpenAPI) y
+  `GitStatusResponse`/`PublicationPreviewResponse` (el OpenAPI las declara
+  `Record<string, unknown>`). `admin/business-mcp/tsconfig.test.json` habilita
+  `allowImportingTsExtensions` + `rootDir: "../.."` para tipar el test cruzado.
+- **Reglas canónicas** (`224f0312`): `category` con regex de `product.ts:53`,
+  superRefine `discount <= price` (`product.ts:118`) y compañía AVIF
+  (`product.ts:28-34,132`) en create/update; en update la regla AVIF y el
+  descuento se evalúan sobre el producto fresco + patch (`product_update` ya
+  leía antes de escribir, sin lectura extra). Tabla de 23 casos en
+  `test/canonicalRules.test.ts` con fakes: rechazos sin llamadas de escritura
+  (y sin `getProduct` cuando el rechazo es de schema).
+- **Integración real** (`b61bc766`): `test/integration.test.ts` levanta
+  `createApp` real en repo temporal/puerto efímero, usa el `AdminClient` real y
+  recorre search → update con rev fresca → 409 provocado por una escritura
+  directa intermedia → retry con `retried: true` → `publish` mínimo → poll de
+  `job_status` hasta `completed` (commit verificado con `git log`/`git show`).
+  Verde ×3 corridas (0.73/0.77/0.78 s el archivo); suite MCP completa ~0.96 s
+  (94 tests), coste anotado en el PR. `FakeAdmin` sigue como fixture unitario.
+- **Precio efectivo** (`e3cb670b` y helper MCP en `224f0312`): un helper por
+  paquete — MCP `format.ts` prefiere `discounted_price` del server con fallback
+  local (test de precedencia incluido); Astro `lib/formatting.ts
+  effectivePrice` consumido por `catalog.ts`, `product-card-helpers.ts`,
+  `storefront-state.ts`, `cart-view.js` (2) y `order-submit.js` (2); admin web
+  `web/app/pricing.ts` consumido por `ProductForm`, `ProductList`,
+  `ProductInspector`, `CommandPalette` y `ProductPicker`. Se ampliaron los
+  sitios listados en el plan porque el grep de verificación detectó copias
+  adicionales; quedan solo comparadores de orden (`a.price - b.price`) y un
+  comentario en `storefront.js`, no aritmética de precio efectivo. Aritmética
+  y goldens intactos (tests de cart/order/totales verdes).
+- **Verificación**: `npm run mcp:validate` (lint/typecheck 94 tests/build),
+  `npm test` (raíz + admin 134 archivos/1078 tests + MCP 94), `npm run
+  typecheck` (Astro/admin/MCP/E2E), `npm run lint` (0 errors),
+  `npm run build:fast` y `npm run admin:build` verdes; `check-plan-archive`
+  OK.
 
 ## STOP conditions
 
