@@ -112,11 +112,43 @@ Registra la respuesta textual en el PR y en el addendum del Step 2. Sin respuest
 
 ## Done criteria
 
-- [ ] Decisión del dueño registrada textual (PR + addendum) o plan BLOCKED con la pregunta formulada en DEFERRALS
-- [ ] `CATALOG_OPS.md` declara cuál superficie manda y por qué; prototipo con destino explícito (borrado o spike histórico)
-- [ ] Fila `workflow_dispatch` de DEFERRALS resuelta o ajustada con trigger observable en el mismo commit
-- [ ] `by` parametrizado con default `'admin'` (rama A) o como paso 1 del plan nuevo (rama B); tests verdes
-- [ ] Fila 307 en `plans/README.md` con la rama tomada
+- [x] Decisión del dueño registrada textual (PR + addendum) o plan BLOCKED con la pregunta formulada en DEFERRALS
+- [x] `CATALOG_OPS.md` declara cuál superficie manda y por qué; prototipo con destino explícito (borrado o spike histórico)
+- [x] Fila `workflow_dispatch` de DEFERRALS resuelta o ajustada con trigger observable en el mismo commit
+- [x] `by` parametrizado con default `'admin'` (rama A) o como paso 1 del plan nuevo (rama B); tests verdes
+- [x] Fila 307 en `plans/README.md` con la rama tomada
+
+## Resultado de ejecución (2026-12-26)
+
+- **Step 0**: `admin:test` baseline 134 archivos / 1078 tests verde; leídos
+  `CATALOG_OPS.md` completo y `scripts/catalog-op.ts`; drift check sin
+  cambios fuera de los planes 296/308 ya mergeados.
+- **Step 1 — decisión del dueño registrada**: ante la pregunta cerrada (a)
+  MCP reemplaza a 295-B vs (b) construir `workflow_dispatch` como complemento,
+  el dueño respondió textualmente **"(a) MCP reemplaza a 295-B"**
+  (2026-12-26). Se eligió la rama A.
+- **Step 2A + Step 4** (`baa4f41e`): addendum §9 en
+  `docs/architecture/CATALOG_OPS.md` (decisión, racional, gap de agentes
+  remotos sin shell aceptado por escrito, cross-links a planes 295/296/307 y
+  destino explícito del prototipo); `DEFERRALS.md` mueve la fila de
+  `workflow_dispatch` a Resolved con landing ref y deja separada la fila de
+  ingestión por URL (sigue OPEN por allowlist/SSRF, Deferred del plan 308).
+  El prototipo huérfano `admin/content-manager/scripts/catalog-op.ts` y su test
+  `catalogOpScript.test.ts` se retiraron en el commit de código.
+- **Step 3** (`c28c12dc`): `ProductService.create` y `ProductService.edit`
+  aceptan un parámetro `actor` opcional con default `'admin'` y lo estampan en
+  `field_last_modified` (create: campo `name`; edit: cada campo mutado). Los
+  callers existentes (rutas del admin, tests) no cambian; no queda ningún
+  `by: 'admin'` hardcodeado en `productService.ts` (grep vacío; el default
+  vive en la firma). Tests nuevos en `productService.test.ts`: create default
+  `'admin'` + actor explícito `'catalog-op'`, y edit con actor explícito `'mcp'`
+  en múltiples campos; los tests previos que pinean `'admin'` siguen igual.
+  Estampar el actor del MCP vía header queda diferido y documentado en §9.
+- **Verificación**: `admin:test` 133 archivos / 1076 tests (2 nuevos menos 4
+  del test del prototipo retirado), `admin:typecheck`, `admin:lint` y
+  `lint:md` en verde; `grep -n "by: 'admin'\|by: \"admin\""
+  admin/content-manager/src/domain/products/productService.ts` vacío;
+  `check-plan-archive` OK.
 
 ## STOP conditions
 
