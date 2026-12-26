@@ -2,6 +2,7 @@
 // monolith. Factory with injected dependencies, mirroring the
 // createCatalogViewController pattern. storefront.js stays the composition
 // root: it builds the controller and rebinds the local renderCart.
+import { effectivePrice } from '../../lib/formatting.js';
 
 export function createCartViewController({
   container,
@@ -39,8 +40,8 @@ export function createCartViewController({
         }
         const subtotalSpan = existingEl.querySelector('.cart-item__subtotal');
         if (subtotalSpan) {
-          const effectivePrice = Math.max(0, cartItem.price - (cartItem.discount || 0));
-          subtotalSpan.textContent = `Subtotal: ${formatCurrency(effectivePrice * cartItem.quantity)}`;
+          const unitPrice = effectivePrice(cartItem.price, cartItem.discount);
+          subtotalSpan.textContent = `Subtotal: ${formatCurrency(unitPrice * cartItem.quantity)}`;
         }
         // Update total and sync state (plan 187: reuse the caller's total
         // when provided instead of re-validating the whole cart).
@@ -139,18 +140,18 @@ export function createCartViewController({
         });
         content.appendChild(name);
 
-        const effectivePrice = Math.max(0, item.price - (item.discount || 0));
+        const unitPrice = effectivePrice(item.price, item.discount);
         const meta = createElement('div', { className: 'cart-item__meta' });
         meta.appendChild(
           createElement('span', {
             className: 'cart-item__price-line',
-            text: `Unitario: ${formatCurrency(effectivePrice)}`,
+            text: `Unitario: ${formatCurrency(unitPrice)}`,
           })
         );
         meta.appendChild(
           createElement('span', {
             className: 'cart-item__subtotal',
-            text: `Subtotal: ${formatCurrency(effectivePrice * item.quantity)}`,
+            text: `Subtotal: ${formatCurrency(unitPrice * item.quantity)}`,
           })
         );
         content.appendChild(meta);

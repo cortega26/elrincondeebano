@@ -3,6 +3,7 @@ import type { PaginatedResponse, ProductResponse } from '../../api/client.ts';
 import { ProductImage } from './ProductImage.tsx';
 import { Badge } from '../ui/Badge.tsx';
 import { Icon } from '../ui/Icon.tsx';
+import { effectivePrice } from '../pricing.ts';
 
 function InlineNumberCell({
   value,
@@ -262,8 +263,7 @@ export function ProductList({
             </thead>
             <tbody>
               {sortedItems.map((product, idx) => {
-                const finalPrice =
-                  product.discounted_price ?? Math.max(0, product.price - (product.discount ?? 0));
+                const finalPrice = effectivePrice(product);
                 return (
                   <tr
                     key={product.id ?? product.sku ?? product.name}
@@ -474,8 +474,7 @@ export function ProductList({
       {viewMode === 'gallery' && sortedItems.length > 0 && (
         <div className="cm-gallery">
           {sortedItems.map((product) => {
-            const finalPrice =
-              product.discounted_price ?? Math.max(0, product.price - (product.discount ?? 0));
+            const finalPrice = effectivePrice(product);
             return (
               <article
                 key={product.id ?? product.sku ?? product.name}

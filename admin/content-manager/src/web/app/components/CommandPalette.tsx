@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ContentManagerClient } from '../../api/client.ts';
 import type { ProductResponse } from '../../api/client.ts';
 import { Modal } from '../ui/Modal.tsx';
+import { effectivePrice } from '../pricing.ts';
 
 const client = new ContentManagerClient();
 
@@ -119,8 +120,7 @@ export function CommandPalette({
           )
           .slice(0, 8)
           .map((p) => {
-            const finalPrice =
-              p.discounted_price ?? Math.max(0, (p.price ?? 0) - (p.discount ?? 0));
+            const finalPrice = effectivePrice(p);
             return {
               id: `prod-${p.id ?? p.name}`,
               section: 'Productos' as const,

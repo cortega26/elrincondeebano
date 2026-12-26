@@ -3,6 +3,7 @@
 // submit flow, with the pending-order state kept inside the controller.
 // Factory with injected dependencies (createCatalogViewController pattern);
 // storefront.js remains the composition root.
+import { effectivePrice } from '../../lib/formatting.js';
 
 export function createOrderSubmitController({
   createElement,
@@ -43,11 +44,11 @@ export function createOrderSubmitController({
     lines.push('');
 
     cart.forEach((item) => {
-      const effectivePrice = Math.max(0, item.price - (item.discount || 0));
-      const subtotal = effectivePrice * item.quantity;
+      const unitPrice = effectivePrice(item.price, item.discount);
+      const subtotal = unitPrice * item.quantity;
       lines.push(`*${item.name}*`);
       lines.push(
-        `   ${item.quantity} × $${effectivePrice.toLocaleString('es-CL')} = $${subtotal.toLocaleString('es-CL')}`
+        `   ${item.quantity} × $${unitPrice.toLocaleString('es-CL')} = $${subtotal.toLocaleString('es-CL')}`
       );
       if (unavailable.has(item.id)) {
         lines.push('   ⚠️ Sin stock en el catálogo');
@@ -84,8 +85,8 @@ export function createOrderSubmitController({
     container.replaceChildren();
 
     cart.forEach((item) => {
-      const effectivePrice = Math.max(0, item.price - (item.discount || 0));
-      const subtotal = effectivePrice * item.quantity;
+      const unitPrice = effectivePrice(item.price, item.discount);
+      const subtotal = unitPrice * item.quantity;
       const row = createElement('div', { className: 'order-confirm__summary-row' });
       const info = createElement('div', { className: 'order-confirm__summary-item' });
       info.appendChild(
@@ -94,7 +95,7 @@ export function createOrderSubmitController({
       info.appendChild(
         createElement('div', {
           className: 'order-confirm__summary-item-meta',
-          text: `${item.quantity} × ${formatCurrency(effectivePrice)}${unavailable.has(item.id) ? ' · Sin stock' : ''}`,
+          text: `${item.quantity} × ${formatCurrency(unitPrice)}${unavailable.has(item.id) ? ' · Sin stock' : ''}`,
         })
       );
       const total = createElement('span', {

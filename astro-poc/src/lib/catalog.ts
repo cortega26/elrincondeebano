@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { absoluteUrl } from './seo';
+import { effectivePrice } from './formatting';
 
 import rawProducts from '../data/products.json';
 import rawCategories from '../data/categories.json';
@@ -421,7 +422,7 @@ export function toStructuredDataProduct({ sku, product }: ProductWithSku) {
     name: product.name,
     description: product.description,
     image: absoluteUrl(resolveImageUrl(product.image_path)),
-    price: Math.max(price - discount, 0),
+    price: effectivePrice(price, discount),
     stock: Boolean(product.stock),
     brand: typeof product.brand === 'string' ? product.brand : undefined,
     category: product.category,

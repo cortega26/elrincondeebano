@@ -3,6 +3,7 @@ import {
   type ResponsiveImageSource,
   type ProductRecord,
 } from './catalog';
+import { effectivePrice } from './formatting';
 
 export interface ProductCardData {
   price: number;
@@ -31,7 +32,7 @@ export function computeProductCardData(
 ): ProductCardData {
   const price = typeof product.price === 'number' ? product.price : 0;
   const discount = typeof product.discount === 'number' ? product.discount : 0;
-  const finalPrice = Math.max(price - discount, 0);
+  const finalPrice = effectivePrice(price, discount);
   const hasDiscount = discount > 0 && price > 0 && finalPrice < price;
   const discountPercent = hasDiscount ? discountPercentInt(price, discount) : 0;
 

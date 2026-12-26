@@ -3,6 +3,7 @@ import type { ProductResponse } from '../../api/client.ts';
 import { ProductImage } from './ProductImage.tsx';
 import { Drawer } from '../ui/Drawer.tsx';
 import { Badge } from '../ui/Badge.tsx';
+import { effectivePrice } from '../pricing.ts';
 
 export function ProductInspector({
   selected,
@@ -82,11 +83,7 @@ export function ProductInspector({
             <div className="cm-field__hint">Precio final en tienda</div>
             <div className="cm-price-preview__numbers">
               <span className="cm-price-preview__final">
-                $
-                {(
-                  selected.discounted_price ??
-                  Math.max(0, selected.price - (selected.discount ?? 0))
-                ).toLocaleString('es-CL')}
+                ${effectivePrice(selected).toLocaleString('es-CL')}
               </span>
               {selected.discount > 0 && (
                 <span className="cm-price-strike">${selected.price.toLocaleString('es-CL')}</span>

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { WHATSAPP_NUMBER, formatCurrency } from '../astro-poc/src/lib/formatting.js';
+import {
+  WHATSAPP_NUMBER,
+  effectivePrice,
+  formatCurrency,
+} from '../astro-poc/src/lib/formatting.js';
 
 describe('formatting', () => {
   describe('formatCurrency', () => {
@@ -15,6 +19,23 @@ describe('formatting', () => {
     it('falls back to zero for invalid numeric input', () => {
       expect(formatCurrency(undefined)).toMatch(/\$\s*0/);
       expect(formatCurrency('not-a-number')).toMatch(/\$\s*0/);
+    });
+  });
+
+  describe('effectivePrice', () => {
+    it('subtracts the discount from the price', () => {
+      expect(effectivePrice(5000, 1000)).toBe(4000);
+    });
+
+    it('absorbs a missing or null discount', () => {
+      expect(effectivePrice(5000)).toBe(5000);
+      expect(effectivePrice(5000, null)).toBe(5000);
+      expect(effectivePrice(5000, undefined)).toBe(5000);
+    });
+
+    it('clamps the result at zero when discount exceeds price', () => {
+      expect(effectivePrice(1000, 1500)).toBe(0);
+      expect(effectivePrice(1000, 1000)).toBe(0);
     });
   });
 

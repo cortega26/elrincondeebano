@@ -8,6 +8,7 @@ import { ProductImageUploader } from './ProductImageUploader.tsx';
 import { productSchema } from '../../../shared/schemas/product.ts';
 import { Drawer } from '../ui/Drawer.tsx';
 import { Badge } from '../ui/Badge.tsx';
+import { effectivePrice } from '../pricing.ts';
 
 const client = new ContentManagerClient();
 
@@ -56,7 +57,7 @@ export function computeLivePricing(
 } {
   const price = Math.max(0, Math.round(Number(priceInput) || 0));
   const discount = Math.max(0, Math.round(Number(discountInput) || 0));
-  const finalPrice = Math.max(0, price - discount);
+  const finalPrice = effectivePrice({ price, discount });
   const discountPercent = price > 0 && discount > 0 ? Math.round((discount / price) * 100) : 0;
   return {
     price,

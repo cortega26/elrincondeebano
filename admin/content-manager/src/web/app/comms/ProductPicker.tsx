@@ -3,6 +3,7 @@ import { ContentManagerClient, type ProductResponse } from '../../api/client.ts'
 import { ProductImage } from '../components/ProductImage.tsx';
 import { formatClp } from '../../../shared/comms.ts';
 import { errorMessage } from './useCommsWorkspace.ts';
+import { effectivePrice } from '../pricing.ts';
 
 const client = new ContentManagerClient();
 
@@ -49,7 +50,7 @@ export function ProductPicker({
           <strong>{product.name}</strong>
           <div className="comms-hint">
             {formatClp(product.price)}
-            {product.discount > 0 && ` → ${formatClp(product.price - product.discount)}`}
+            {product.discount > 0 && ` → ${formatClp(effectivePrice(product))}`}
             {product.stock ? ' · con stock' : ' · SIN STOCK en catálogo'}
           </div>
         </div>
@@ -84,7 +85,7 @@ export function ProductPicker({
               >
                 <ProductImage mediaPath={p.image_path} alt="" style={{ width: 36, height: 36 }} />
                 <span>
-                  {p.name} · {formatClp(p.price - (p.discount || 0))}
+                  {p.name} · {formatClp(effectivePrice(p))}
                   {!p.stock && ' · sin stock'}
                 </span>
               </button>

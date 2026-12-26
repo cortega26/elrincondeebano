@@ -1,3 +1,5 @@
+import { effectivePrice } from '../../lib/formatting.js';
+
 export const MAX_CART_ITEM_QTY = 50;
 
 export interface CartItem {
@@ -127,8 +129,8 @@ export function getCartState(cart: unknown): CartState {
   const normalizedCart = sanitizeCart(cart);
   const totalItems = normalizedCart.reduce((total, item) => total + clampQty(item.quantity), 0);
   const totalAmount = normalizedCart.reduce((total, item) => {
-    const effectivePrice = Math.max(0, parseNumber(item.price, 0) - parseNumber(item.discount, 0));
-    return total + effectivePrice * clampQty(item.quantity);
+    const unitPrice = effectivePrice(parseNumber(item.price, 0), parseNumber(item.discount, 0));
+    return total + unitPrice * clampQty(item.quantity);
   }, 0);
 
   return { totalItems, totalAmount };
