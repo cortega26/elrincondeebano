@@ -100,6 +100,18 @@ const resolvedSharePreview =
     {robots ? <meta name="robots" content={robots} /> : null}
     <link rel="manifest" href="/app.webmanifest" />
 
+    <!-- Plan 302: preload the display weight used by the LCP heading only
+      on home/product; content pages keep the stylesheet-only path. -->
+    {pageType === 'home' || pageType === 'product' ? (
+      <link
+        rel="preload"
+        as="font"
+        type="font/woff2"
+        href="/assets/fonts/fraunces-600.woff2"
+        crossorigin="anonymous"
+      />
+    ) : null}
+
     <!-- Plan 216: tipografía self-hosted (antes existía pero ningún HTML la
       referenciaba: document.fonts vacío en producción). -->
     <link rel="stylesheet" href="/assets/fonts/fonts.css" />

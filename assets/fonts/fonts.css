@@ -1,9 +1,29 @@
 /* Pinned font sources for deterministic builds.
-   Archivo (sans UI/body) + Fraunces (editorial display serif). */
+   Archivo (sans UI/body) + Fraunces (editorial display serif).
+
+   Plan 302: Fraunces is served as two static instances (opsz=36, wght 600/700)
+   instead of the 67,304 B variable file. Regenerate deterministically with
+   fonttools (e.g. 4.62.1) from the pinned variable source:
+     git show bc2d6206:assets/fonts/fraunces.woff2 > /tmp/fraunces-variable.woff2
+     python3 -m fontTools.varLib.instancer /tmp/fraunces-variable.woff2 \
+       wght=600 opsz=36 --static --no-recalc-timestamp -o /tmp/fraunces-600.ttf
+     python3 -m fontTools.ttLib.woff2 compress -o assets/fonts/fraunces-600.woff2 \
+       /tmp/fraunces-600.ttf
+     # repeat with wght=700 -> assets/fonts/fraunces-700.woff2
+
+   Weight ranges map the existing CSS usage to the two static files without
+   synthetic bold: 500-650 uses the 600 instance, 651-900 uses the 700 one. */
 @font-face {
   font-family: 'Fraunces';
-  src: url('./fraunces.woff2') format('woff2');
-  font-weight: 500 700;
+  src: url('./fraunces-600.woff2') format('woff2');
+  font-weight: 500 650;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('./fraunces-700.woff2') format('woff2');
+  font-weight: 651 900;
   font-style: normal;
   font-display: swap;
 }
