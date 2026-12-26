@@ -134,34 +134,37 @@ opencode mcp add ebano --env EBANO_ALLOW_WRITES=1 -- \
 
 ## Tools
 
-| Tool                  | Tipo      | Qué hace                                                             |
-| --------------------- | --------- | -------------------------------------------------------------------- |
-| `system_status`       | lectura   | Salud del admin, revisión del catálogo, rama y estado de git.        |
-| `catalog_overview`    | lectura   | Activos, archivados, agotados, sin imagen y categorías.              |
-| `product_search`      | lectura   | Búsqueda paginada con precio efectivo.                               |
-| `product_get`         | lectura   | Detalle por id o SKU.                                                |
-| `product_history`     | lectura   | Historial filtrado por producto.                                     |
-| `publish_preview`     | lectura   | Preflight y validaciones sin escribir.                               |
-| `job_status`          | lectura   | Job por id o lista de jobs activos/recuperados.                      |
-| `product_create`      | escritura | Crea un producto con `command_id` idempotente.                       |
-| `product_update`      | escritura | Edita campos; reintenta una vez si hay `409`.                        |
-| `product_bulk_update` | escritura | Preview/apply de cambios masivos (máx. 100; apply exige `confirm`).  |
-| `product_archive`     | escritura | `is_archived=true`.                                                  |
-| `product_restore`     | escritura | `is_archived=false`.                                                 |
-| `product_delete`      | escritura | Purga con `confirm: true`; exige archivado previo (sin bypass).      |
-| `publish`             | escritura | Commit + push opcional; exige `confirm` y prohíbe push a `main`.     |
-| `git_sync`            | escritura | `git pull --rebase` por el admin; exige `confirm`.                   |
-| `git_push_pending`    | escritura | Empuja commits pendientes; `confirm` y prohíbe `main`/`master`.      |
-| `merge_pr`            | escritura | Merge por `gh` con checks verdes y `--match-head-commit`; `confirm`. |
+| Tool                   | Tipo      | Qué hace                                                                                        |
+| ---------------------- | --------- | ----------------------------------------------------------------------------------------------- |
+| `system_status`        | lectura   | Salud del admin, revisión del catálogo, rama y estado de git.                                   |
+| `catalog_overview`     | lectura   | Activos, archivados, agotados, sin imagen y categorías.                                         |
+| `product_search`       | lectura   | Búsqueda paginada con precio efectivo.                                                          |
+| `product_get`          | lectura   | Detalle por id o SKU.                                                                           |
+| `product_history`      | lectura   | Historial filtrado por producto.                                                                |
+| `publish_preview`      | lectura   | Preflight y validaciones sin escribir.                                                          |
+| `job_status`           | lectura   | Job por id o lista de jobs activos/recuperados.                                                 |
+| `product_create`       | escritura | Crea un producto con `command_id` idempotente.                                                  |
+| `product_update`       | escritura | Edita campos; reintenta una vez si hay `409`.                                                   |
+| `product_image_upload` | escritura | Sube una imagen por el pipeline canónico del admin y devuelve `image_path` + `image_avif_path`. |
+| `product_bulk_update`  | escritura | Preview/apply de cambios masivos (máx. 100; apply exige `confirm`).                             |
+| `product_archive`      | escritura | `is_archived=true`.                                                                             |
+| `product_restore`      | escritura | `is_archived=false`.                                                                            |
+| `product_delete`       | escritura | Purga con `confirm: true`; exige archivado previo (sin bypass).                                 |
+| `publish`              | escritura | Commit + push opcional; exige `confirm` y prohíbe push a `main`.                                |
+| `git_sync`             | escritura | `git pull --rebase` por el admin; exige `confirm`.                                              |
+| `git_push_pending`     | escritura | Empuja commits pendientes; `confirm` y prohíbe `main`/`master`.                                 |
+| `merge_pr`             | escritura | Merge por `gh` con checks verdes y `--match-head-commit`; `confirm`.                            |
 
 ### Flujo recomendado
 
 1. `system_status` — confirma que el admin responde y en qué rama estás.
 2. `product_search` / `product_get` — lee antes de escribir.
-3. `product_update` o `product_bulk_update` (`mode: "preview"` primero).
-4. `publish_preview` — revisa checks y validaciones.
-5. `publish` con `push: false` o en una rama de trabajo.
-6. Abre un PR y usa `merge_pr` solo con checks verdes.
+3. `product_image_upload` — si el producto lleva foto, sube la imagen y usa los
+   paths devueltos (`image_path`, `image_avif_path`).
+4. `product_create` / `product_update` o `product_bulk_update` (`mode: "preview"` primero).
+5. `publish_preview` — revisa checks y validaciones.
+6. `publish` con `push: false` o en una rama de trabajo.
+7. Abre un PR y usa `merge_pr` solo con checks verdes.
 
 ## Seguridad
 

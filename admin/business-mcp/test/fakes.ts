@@ -1,5 +1,12 @@
+import { createHash } from 'node:crypto';
 import { AdminApiError } from '../src/errors.js';
-import type { AdminApi, BulkCommandInput, PublishInput } from '../src/adminClient.js';
+import type {
+  AdminApi,
+  BulkCommandInput,
+  PublishInput,
+  UploadMediaInput,
+  UploadedMediaResult,
+} from '../src/adminClient.js';
 import type {
   BatchUpdateResponse,
   BootstrapResponse,
@@ -228,6 +235,8 @@ export class FakeAdmin implements AdminApi {
       discount: payload.discount ?? 0,
       stock: payload.stock ?? true,
       category: payload.category ?? 'otros',
+      image_path: payload.image_path ?? '',
+      image_avif_path: payload.image_avif_path ?? '',
       rev: 1,
     });
     this.products.push(product);
@@ -396,6 +405,41 @@ export class FakeAdmin implements AdminApi {
       jobs: this.jobs.filter((job) => job.status === 'pending' || job.status === 'running'),
       recovered: [],
       missed: [],
+    };
+  }
+
+  async uploadMedia(input: UploadMediaInput): Promise<UploadedMediaResult> {
+    this.record('uploadMedia', input);
+    const dot = input.filename.lastIndexOf('.');
+    const extension = input.filename.slice(dot + 1).toLowerCase();
+    const category =
+      input.categoryKey?.trim() ||
+      (input.productId ? this.find(input.productId).category : 'otros');
+    const safeCategory = category.replace(/[^A-Za-z0-9_-]+/g, '-') || 'otros';
+    const base =
+      input.filename
+        .slice(0, dot)
+        .replace(/[^A-Za-z0-9._-]+/g, '-')
+        .toLowerCase() || 'imagen';
+    const sha256 = createHash('sha256').update(input.bytes).digest('hex');
+    const contentType =
+      extension === 'jpg' || extension === 'jpeg' ? 'image/jpeg' : `image/${extension}`;
+    if (extension === 'avif') {
+      const avifPath = `assets/images/${safeCategory}/${base}.avif`;
+      return {
+        image_path: avifPath,
+        image_avif_path: avifPath,
+        content_type: contentType,
+        size: input.bytes.length,
+        sha256,
+      };
+    }
+    return {
+      image_path: `assets/images/${safeCategory}/${base}-480.webp`,
+      image_avif_path: `assets/images/${safeCategory}/${base}.avif`,
+      content_type: contentType,
+      size: input.bytes.length,
+      sha256,
     };
   }
 }

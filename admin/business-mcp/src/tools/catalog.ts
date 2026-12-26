@@ -167,6 +167,89 @@ const productUpdateInput = z
     }
   });
 
+const PRODUCT_IMAGE_FILENAME = /^[^/\\]+\.(?:png|jpe?g|webp|avif)$/i;
+// Espeja MEDIA_UPLOAD_MAX_BYTES (shared/schemas/mediaIntent.ts:35, plan 308).
+const MAX_MEDIA_UPLOAD_BYTES = 10 * 1024 * 1024;
+const BASE64_SCHEMA = /^[A-Za-z0-9+/]*={0,2}$/;
+
+const hasControlCharacters = (value: string): boolean =>
+  Array.from(value).some((char) => {
+    const code = char.charCodeAt(0);
+    return code < 0x20 || code === 0x7f;
+  });
+
+const productImageUploadInput = z
+  .object({
+    filename: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(
+        PRODUCT_IMAGE_FILENAME,
+        'filename debe ser un archivo png, jpg, jpeg, webp o avif sin rutas.'
+      )
+      .refine(
+        (value) => !value.includes('..') && !hasControlCharacters(value),
+        'filename no puede contener ".." ni caracteres de control.'
+      ),
+    content_base64: z
+      .string()
+      .min(1)
+      .describe('Bytes de la imagen en base64 (máximo 10 MB ya decodificados).'),
+    category_key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Clave de categoría que define la carpeta destino (ej. aseo, despensa).'),
+    product_id: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe(
+        'Id de producto existente para derivar su categoría si no indicas category_key; el upload no modifica el producto.'
+      ),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.category_key && !data.product_id) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['category_key'],
+        message: 'Indica category_key o product_id para ubicar la imagen en su carpeta.',
+      });
+    }
+  });
+
+function decodeBase64Image(value: string): Buffer {
+  const normalized = value.replace(/\s+/g, '');
+  if (!normalized || normalized.length % 4 !== 0 || !BASE64_SCHEMA.test(normalized)) {
+    throw new EbanoError('VALIDATION_ERROR', 'content_base64 no es base64 válido.');
+  }
+  const padding = normalized.endsWith('==') ? 2 : normalized.endsWith('=') ? 1 : 0;
+  const estimatedBytes = (normalized.length / 4) * 3 - padding;
+  if (estimatedBytes > MAX_MEDIA_UPLOAD_BYTES) {
+    throw new EbanoError(
+      'VALIDATION_ERROR',
+      `La imagen supera el máximo de ${MAX_MEDIA_UPLOAD_BYTES / (1024 * 1024)} MB.`
+    );
+  }
+  const decoded = Buffer.from(normalized, 'base64');
+  if (decoded.length === 0) {
+    throw new EbanoError('VALIDATION_ERROR', 'content_base64 está vacío.');
+  }
+  if (decoded.length > MAX_MEDIA_UPLOAD_BYTES) {
+    throw new EbanoError(
+      'VALIDATION_ERROR',
+      `La imagen supera el máximo de ${MAX_MEDIA_UPLOAD_BYTES / (1024 * 1024)} MB.`
+    );
+  }
+  return decoded;
+}
+
 const BULK_ACTIONS = [
   'set_discount_percent',
   'set_discount_fixed',
@@ -336,7 +419,7 @@ export function registerCatalogTools(server: McpServer, ctx: ToolContext): void 
     {
       title: 'Crear producto',
       description:
-        'Crea un producto en el catálogo. Valida nombre, precio CLP, categoría e imágenes; el admin asigna id y revisión.',
+        'Crea un producto en el catálogo. Valida nombre, precio CLP, categoría e imágenes; el admin asigna id y revisión. Para foto, llama antes product_image_upload y pasa sus image_path/image_avif_path.',
       inputSchema: productCreateInput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -365,7 +448,7 @@ export function registerCatalogTools(server: McpServer, ctx: ToolContext): void 
     {
       title: 'Actualizar producto',
       description:
-        'Edita campos de un producto. Lee la revisión fresca y reintenta una vez si hay conflicto; no sobrescribe a ciegas. Usa product_archive/restore para el estado de archivo.',
+        'Edita campos de un producto. Lee la revisión fresca y reintenta una vez si hay conflicto; no sobrescribe a ciegas. Usa product_archive/restore para el estado de archivo. Para foto, sube primero con product_image_upload y pasa sus image_path/image_avif_path.',
       inputSchema: productUpdateInput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -385,6 +468,38 @@ export function registerCatalogTools(server: McpServer, ctx: ToolContext): void 
           product: productSummary(product),
         },
         `Producto actualizado: ${product.name}; revisión ${product.rev}${retried ? ' (reintento tras conflicto)' : ''}.`
+      );
+    })
+  );
+
+  server.registerTool(
+    'product_image_upload',
+    {
+      title: 'Subir imagen de producto',
+      description:
+        'Sube bytes de una imagen (base64) por la ruta canónica del admin: staging con sniffing de magic bytes, intents variant/avif, espera acotada y apply; devuelve image_path e image_avif_path para product_create o product_update. No escribe archivos ni genera variantes en el MCP; no reintenta uploads: el staging del admin es direccionado por contenido (sha256) y el destino canónico por filename/categoría, así que repetir la misma subida sobrescribe el mismo staging sin duplicar el asset. Si la ruta admin rechaza tipo/tamaño, el error tipado se propaga.',
+      inputSchema: productImageUploadInput,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    guarded(async (args: z.infer<typeof productImageUploadInput>): Promise<ToolTextResult> => {
+      requireWrites(ctx);
+      const bytes = decodeBase64Image(args.content_base64);
+      const uploaded = await ctx.admin.uploadMedia({
+        filename: args.filename,
+        bytes,
+        ...(args.category_key ? { categoryKey: args.category_key } : {}),
+        ...(args.product_id ? { productId: args.product_id } : {}),
+      });
+      return jsonResult(
+        {
+          filename: args.filename,
+          image_path: uploaded.image_path,
+          image_avif_path: uploaded.image_avif_path,
+          content_type: uploaded.content_type,
+          size: uploaded.size,
+          sha256: uploaded.sha256,
+        },
+        `Imagen lista: ${uploaded.image_path} (AVIF: ${uploaded.image_avif_path}).`
       );
     })
   );

@@ -224,4 +224,218 @@ describe('AdminClient', () => {
 
     expect(clearSpy).toHaveBeenCalled();
   });
+
+  function makeUploadFlow(options: { failUpload?: boolean; failedIntent?: boolean } = {}) {
+    const calls: Array<{ method: string; path: string; body?: Record<string, unknown> }> = [];
+    const intents: Array<{
+      id: string;
+      type: string;
+      status: string;
+      target_path: string;
+      errors: string[];
+    }> = [];
+    const fetchImpl = vi.fn(async (input: FetchInput, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const body = init?.body
+        ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+        : undefined;
+      calls.push({ method, path: url.pathname, ...(body ? { body } : {}) });
+      if (method === 'POST' && url.pathname === '/api/v1/media/upload') {
+        if (options.failUpload) {
+          return jsonResponse(
+            {
+              error: {
+                code: 'CONTENT_MISMATCH',
+                message: 'Declared content type image/png does not match the file content',
+              },
+            },
+            415
+          );
+        }
+        return jsonResponse(
+          {
+            status: 'staged',
+            targetPath: body?.targetPath,
+            content_type: body?.content_type,
+            size: 4,
+            staged_file: 'abc123.png',
+            sha256: 'a'.repeat(64),
+          },
+          201
+        );
+      }
+      if (method === 'GET' && url.pathname === '/api/v1/products/p1') {
+        return jsonResponse({ id: 'p1', category: 'aseo', name: 'Toalla' });
+      }
+      if (method === 'POST' && url.pathname === '/api/v1/media/intents') {
+        const target = String(body?.target_path ?? '');
+        const file = target.split('/').pop() ?? 'imagen.png';
+        const category = String(body?.category_key ?? 'aseo');
+        const intent = {
+          id: `intent-${intents.length + 1}`,
+          type: String(body?.type),
+          status: 'pending',
+          target_path: `assets/images/${category}/${file}`,
+          errors: [] as string[],
+        };
+        intents.push(intent);
+        return jsonResponse(intent, 201);
+      }
+      const runMatch = url.pathname.match(/^\/api\/v1\/media\/intents\/([^/]+)\/run$/);
+      if (method === 'POST' && runMatch) {
+        const intent = intents.find((entry) => entry.id === runMatch[1]);
+        if (intent) {
+          intent.status = options.failedIntent ? 'failed' : 'succeeded';
+          if (options.failedIntent) intent.errors = ['sharp boom'];
+        }
+        return jsonResponse({ status: 'started', intent_id: runMatch[1] });
+      }
+      if (method === 'GET' && url.pathname === '/api/v1/media') {
+        return jsonResponse({ items: [], intents: intents.map((intent) => ({ ...intent })) });
+      }
+      const applyMatch = url.pathname.match(/^\/api\/v1\/media\/intents\/([^/]+)\/apply$/);
+      if (method === 'POST' && applyMatch) {
+        return jsonResponse({ status: 'applied', intent_id: applyMatch[1], promoted: 1 });
+      }
+      throw new Error(`unexpected request ${method} ${url.pathname}`);
+    }) as unknown as typeof fetch;
+    return { fetchImpl, calls, intents };
+  }
+
+  it('uploadMedia orquesta upload → variant → avif → apply y devuelve paths canónicos', async () => {
+    const { fetchImpl, calls } = makeUploadFlow();
+    const bytes = Buffer.from('png-bytes');
+
+    const result = await makeClient(fetchImpl).uploadMedia({
+      filename: 'Foto.PNG',
+      bytes,
+      categoryKey: 'aseo',
+    });
+
+    expect(result).toEqual({
+      image_path: 'assets/images/aseo/Foto-480.webp',
+      image_avif_path: 'assets/images/aseo/Foto.avif',
+      content_type: 'image/png',
+      size: 4,
+      sha256: 'a'.repeat(64),
+    });
+    expect(calls[0]).toEqual({
+      method: 'POST',
+      path: '/api/v1/media/upload',
+      body: {
+        data: bytes.toString('base64'),
+        targetPath: 'assets/images/Foto.PNG',
+        content_type: 'image/png',
+      },
+    });
+    const intentCreates = calls.filter((call) => call.path === '/api/v1/media/intents');
+    expect(intentCreates.map((call) => call.body)).toEqual([
+      {
+        type: 'variant',
+        staged_file: 'abc123.png',
+        target_path: 'assets/images/Foto.PNG',
+        category_key: 'aseo',
+      },
+      {
+        type: 'avif',
+        staged_file: 'abc123.png',
+        target_path: 'assets/images/Foto.PNG',
+        category_key: 'aseo',
+      },
+    ]);
+    expect(calls.some((call) => call.body?.product_id !== undefined)).toBe(false);
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toContain(
+      'POST /api/v1/media/intents/intent-1/run'
+    );
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toContain(
+      'POST /api/v1/media/intents/intent-2/apply'
+    );
+  });
+
+  it('uploadMedia deriva category_key desde product_id sin asociar el intent al producto', async () => {
+    const { fetchImpl, calls } = makeUploadFlow();
+
+    const result = await makeClient(fetchImpl).uploadMedia({
+      filename: 'Foto.png',
+      bytes: Buffer.from('png-bytes'),
+      productId: 'p1',
+    });
+
+    expect(result.image_path).toBe('assets/images/aseo/Foto-480.webp');
+    expect(calls.some((call) => call.method === 'GET' && call.path === '/api/v1/products/p1')).toBe(
+      true
+    );
+    const intentCreates = calls.filter((call) => call.path === '/api/v1/media/intents');
+    expect(intentCreates).toHaveLength(2);
+    for (const call of intentCreates) {
+      expect(call.body?.category_key).toBe('aseo');
+      expect(call.body?.product_id).toBeUndefined();
+    }
+  });
+
+  it('uploadMedia con AVIF ejecuta solo el intent avif y devuelve el mismo path', async () => {
+    const { fetchImpl, calls } = makeUploadFlow();
+
+    const result = await makeClient(fetchImpl).uploadMedia({
+      filename: 'Foto.AVIF',
+      bytes: Buffer.from('avif-bytes'),
+      categoryKey: 'aseo',
+    });
+
+    expect(result).toMatchObject({
+      image_path: 'assets/images/aseo/Foto.AVIF',
+      image_avif_path: 'assets/images/aseo/Foto.AVIF',
+      content_type: 'image/avif',
+    });
+    const intentCreates = calls.filter((call) => call.path === '/api/v1/media/intents');
+    expect(intentCreates.map((call) => call.body?.type)).toEqual(['avif']);
+  });
+
+  it('uploadMedia propaga el error de contenido del admin sin reintentar', async () => {
+    const { fetchImpl, calls } = makeUploadFlow({ failUpload: true });
+
+    const error = await makeClient(fetchImpl)
+      .uploadMedia({ filename: 'Foto.png', bytes: Buffer.from('x'), categoryKey: 'aseo' })
+      .catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(AdminApiError);
+    expect(error).toMatchObject({
+      status: 415,
+      adminCode: 'CONTENT_MISMATCH',
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('uploadMedia reporta JOB_FAILED cuando el intent de imagen falla', async () => {
+    const { fetchImpl, calls } = makeUploadFlow({ failedIntent: true });
+
+    const error = await makeClient(fetchImpl)
+      .uploadMedia({ filename: 'Foto.png', bytes: Buffer.from('x'), categoryKey: 'aseo' })
+      .catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(EbanoError);
+    expect(error).toMatchObject({ code: 'JOB_FAILED', message: 'sharp boom' });
+    expect(calls.some((call) => call.path.endsWith('/apply'))).toBe(false);
+  });
+
+  it('uploadMedia rechaza filename inválido o extensión no soportada antes de llamar al admin', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({})) as unknown as typeof fetch;
+
+    await expect(
+      makeClient(fetchImpl).uploadMedia({
+        filename: '../x.png',
+        bytes: Buffer.from('x'),
+        categoryKey: 'aseo',
+      })
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(
+      makeClient(fetchImpl).uploadMedia({
+        filename: 'x.gif',
+        bytes: Buffer.from('x'),
+        categoryKey: 'aseo',
+      })
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
 });

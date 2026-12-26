@@ -10,7 +10,7 @@ afterEach(async () => {
 });
 
 describe('tools MCP de catálogo', () => {
-  it('lista las 17 tools de la Fase 1', async () => {
+  it('lista las 18 tools del MCP', async () => {
     const rig = makeRig();
     harness = await startHarness(rig.ctx);
 
@@ -30,6 +30,7 @@ describe('tools MCP de catálogo', () => {
         'product_delete',
         'product_get',
         'product_history',
+        'product_image_upload',
         'product_restore',
         'product_search',
         'product_update',
@@ -305,9 +306,9 @@ describe('tools MCP de catálogo', () => {
 
     const listed = await harness.client.listTools();
     const deleteTool = listed.tools.find((tool) => tool.name === 'product_delete');
-    expect((deleteTool?.inputSchema as { properties?: Record<string, unknown> })?.properties).not.toHaveProperty(
-      'force'
-    );
+    expect(
+      (deleteTool?.inputSchema as { properties?: Record<string, unknown> })?.properties
+    ).not.toHaveProperty('force');
 
     const result = await callJson(harness.client, 'product_delete', {
       id: 'p1',
@@ -350,6 +351,147 @@ describe('tools MCP de catálogo', () => {
     expect(update.isError).toBe(true);
     expect(rig.admin.calls.some((call) => call.method === 'createProduct')).toBe(false);
     expect(rig.admin.calls.some((call) => call.method === 'updateProduct')).toBe(false);
+  });
+
+  it('product_image_upload sube bytes y devuelve paths usables por product_create', async () => {
+    const rig = makeRig({ allowWrites: true });
+    harness = await startHarness(rig.ctx);
+    const contentBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+    const expectedBytes = Buffer.from(contentBase64, 'base64');
+
+    const upload = await callJson(harness.client, 'product_image_upload', {
+      filename: 'toalla-nueva.png',
+      content_base64: contentBase64,
+      category_key: 'aseo',
+    });
+
+    expect(upload.isError).toBe(false);
+    expect(upload.json).toMatchObject({
+      filename: 'toalla-nueva.png',
+      image_path: 'assets/images/aseo/toalla-nueva-480.webp',
+      image_avif_path: 'assets/images/aseo/toalla-nueva.avif',
+      content_type: 'image/png',
+      size: expectedBytes.length,
+    });
+    const uploadCall = rig.admin.calls.find((call) => call.method === 'uploadMedia');
+    expect(uploadCall).toBeDefined();
+    const uploadInput = uploadCall!.args[0] as {
+      filename: string;
+      bytes: Buffer;
+      categoryKey?: string;
+    };
+    expect(uploadInput.filename).toBe('toalla-nueva.png');
+    expect(uploadInput.categoryKey).toBe('aseo');
+    expect(uploadInput.bytes.equals(expectedBytes)).toBe(true);
+
+    const created = await callJson(harness.client, 'product_create', {
+      name: 'Toalla Nueva',
+      price: 1500,
+      category: 'aseo',
+      image_path: upload.json.image_path,
+      image_avif_path: upload.json.image_avif_path,
+    });
+
+    expect(created.isError).toBe(false);
+    const createCall = rig.admin.calls.find((call) => call.method === 'createProduct');
+    expect(createCall?.args[0]).toMatchObject({
+      image_path: 'assets/images/aseo/toalla-nueva-480.webp',
+      image_avif_path: 'assets/images/aseo/toalla-nueva.avif',
+    });
+  });
+
+  it('product_image_upload acepta AVIF y devuelve el mismo path para ambos campos', async () => {
+    const rig = makeRig({ allowWrites: true });
+    harness = await startHarness(rig.ctx);
+    const contentBase64 = Buffer.from('avif-bytes').toString('base64');
+
+    const upload = await callJson(harness.client, 'product_image_upload', {
+      filename: 'Foto.AVIF',
+      content_base64: contentBase64,
+      product_id: 'p1',
+    });
+
+    expect(upload.isError).toBe(false);
+    expect(upload.json).toMatchObject({
+      image_path: 'assets/images/aseo/foto.avif',
+      image_avif_path: 'assets/images/aseo/foto.avif',
+      content_type: 'image/avif',
+    });
+    const input = rig.admin.calls.find((call) => call.method === 'uploadMedia')!.args[0] as {
+      productId?: string;
+    };
+    expect(input.productId).toBe('p1');
+  });
+
+  it('product_image_upload rechaza base64 corrupto sin llamar al admin', async () => {
+    const rig = makeRig({ allowWrites: true });
+    harness = await startHarness(rig.ctx);
+
+    const result = await callJson(harness.client, 'product_image_upload', {
+      filename: 'foto.png',
+      content_base64: '%%%no-es-base64%%%',
+      category_key: 'aseo',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.json.error).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'content_base64 no es base64 válido.',
+    });
+    expect(rig.admin.calls).toEqual([]);
+  });
+
+  it('product_image_upload rechaza filename con traversal en el MCP', async () => {
+    const rig = makeRig({ allowWrites: true });
+    harness = await startHarness(rig.ctx);
+    const contentBase64 = Buffer.from('png-bytes').toString('base64');
+
+    const result = await harness.client.callTool({
+      name: 'product_image_upload',
+      arguments: {
+        filename: '../x.png',
+        content_base64: contentBase64,
+        category_key: 'aseo',
+      },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toMatch(/filename|Invalid arguments/);
+    expect(rig.admin.calls).toEqual([]);
+  });
+
+  it('product_image_upload exige category_key o product_id', async () => {
+    const rig = makeRig({ allowWrites: true });
+    harness = await startHarness(rig.ctx);
+    const contentBase64 = Buffer.from('png-bytes').toString('base64');
+
+    const result = await harness.client.callTool({
+      name: 'product_image_upload',
+      arguments: {
+        filename: 'foto.png',
+        content_base64: contentBase64,
+      },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toMatch(/category_key|Invalid arguments/);
+    expect(rig.admin.calls).toEqual([]);
+  });
+
+  it('product_image_upload bloquea por writes off antes de decodificar', async () => {
+    const rig = makeRig({ allowWrites: false });
+    harness = await startHarness(rig.ctx);
+
+    const result = await callJson(harness.client, 'product_image_upload', {
+      filename: 'foto.png',
+      content_base64: '%%%no-es-base64%%%',
+      category_key: 'aseo',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.json.error).toMatchObject({ code: 'WRITES_DISABLED' });
+    expect(rig.admin.calls).toEqual([]);
   });
 
   it('job_status consulta un job por id y lista los activos', async () => {

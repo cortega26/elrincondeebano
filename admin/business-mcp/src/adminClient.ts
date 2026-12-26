@@ -16,6 +16,13 @@ import type {
   JobRef,
   JobResponse,
   JobsListResponse,
+  MediaApplyResponse,
+  MediaIntentCreateRequest,
+  MediaIntentResponse,
+  MediaInventoryResponse,
+  MediaRunResponse,
+  MediaUploadRequest,
+  MediaUploadResponse,
   ProductCreatePayload,
   ProductListQuery,
   ProductPatch,
@@ -40,6 +47,25 @@ export interface PublishInput {
   commitMessage?: string;
   push: boolean;
   publishAt?: string;
+}
+
+// Plan 308: flujo de imagen canónico. `uploadMedia` orquesta upload →
+// intents variant/avif → run → poll acotado de /media → apply, igual que
+// ProductImageUploader del admin; el MCP nunca escribe archivos ni genera
+// variantes. Devuelve ambos paths canónicos para product_create/update.
+export interface UploadMediaInput {
+  filename: string;
+  bytes: Buffer;
+  categoryKey?: string;
+  productId?: string;
+}
+
+export interface UploadedMediaResult {
+  image_path: string;
+  image_avif_path: string;
+  content_type: string;
+  size: number;
+  sha256: string;
 }
 
 export interface AdminApi {
@@ -73,6 +99,50 @@ export interface AdminApi {
   publish(input: PublishInput): Promise<JobRef>;
   getJob(id: string): Promise<JobResponse>;
   listJobs(): Promise<JobsListResponse>;
+  uploadMedia(input: UploadMediaInput): Promise<UploadedMediaResult>;
+}
+
+// El admin acepta estas extensiones para imágenes de producto (mismo set que
+// ProductImageUploader.tsx; gif queda fuera porque el pipeline de aplicar AVIF
+// no lo promueve a .avif).
+const MEDIA_CONTENT_TYPES: Record<string, MediaUploadRequest['content_type']> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  avif: 'image/avif',
+};
+
+// Mismos intervalos que ProductImageUploader.tsx (plan 315).
+const MEDIA_INTENT_POLL_MS = 180;
+const MEDIA_INTENT_TIMEOUT_MS = 30_000;
+
+function contentTypeForFilename(filename: string): MediaUploadRequest['content_type'] {
+  if (!filename || filename.includes('/') || filename.includes('\\') || filename.includes('..')) {
+    throw new EbanoError(
+      'VALIDATION_ERROR',
+      'filename debe ser un basename de imagen sin separadores ni "..".'
+    );
+  }
+  const dot = filename.lastIndexOf('.');
+  const extension = dot >= 0 ? filename.slice(dot + 1).toLowerCase() : '';
+  const contentType = MEDIA_CONTENT_TYPES[extension];
+  if (!contentType) {
+    throw new EbanoError(
+      'VALIDATION_ERROR',
+      `Extensión de imagen no soportada: "${extension || filename}". Usa png, jpg, jpeg, webp o avif.`
+    );
+  }
+  return contentType;
+}
+
+// Refleja canonicalTargetFor de mediaApplyRoutes.ts (los intents variant/avif
+// renombran el target_path que decidió el servidor).
+function canonicalMediaPath(type: 'variant' | 'avif', targetPath: string): string {
+  if (type === 'variant') {
+    return targetPath.replace(/\.[a-z0-9]+$/i, '-480.webp');
+  }
+  return targetPath.replace(/\.(png|jpe?g|webp)$/i, '.avif');
 }
 
 type FetchLike = typeof fetch;
@@ -256,6 +326,142 @@ export class AdminClient implements AdminApi {
 
   listJobs(): Promise<JobsListResponse> {
     return this.request('/jobs');
+  }
+
+  async uploadMedia(input: UploadMediaInput): Promise<UploadedMediaResult> {
+    const contentType = contentTypeForFilename(input.filename);
+    const targetPath = `assets/images/${input.filename}`;
+    const upload = await this.request<MediaUploadResponse>('/media/upload', {
+      method: 'POST',
+      body: {
+        data: input.bytes.toString('base64'),
+        targetPath,
+        content_type: contentType,
+      },
+    });
+    if (!upload.staged_file) {
+      throw new EbanoError(
+        'ADMIN_HTTP_ERROR',
+        'El admin no devolvió staged_file al subir la imagen.'
+      );
+    }
+
+    const categoryKey = await this.resolveCategoryKey(input);
+    const urls =
+      contentType === 'image/avif'
+        ? {
+            variant: null,
+            avif: await this.runMediaIntent('avif', upload.staged_file, targetPath, categoryKey),
+          }
+        : {
+            variant: await this.runMediaIntent(
+              'variant',
+              upload.staged_file,
+              targetPath,
+              categoryKey
+            ),
+            avif: await this.runMediaIntent('avif', upload.staged_file, targetPath, categoryKey),
+          };
+    const imagePath = urls.variant ?? urls.avif;
+    return {
+      image_path: imagePath,
+      image_avif_path: urls.avif,
+      content_type: upload.content_type,
+      size: upload.size ?? input.bytes.length,
+      sha256: upload.sha256 ?? '',
+    };
+  }
+
+  private async resolveCategoryKey(input: UploadMediaInput): Promise<string> {
+    const explicit = input.categoryKey?.trim();
+    if (explicit) return explicit;
+    if (!input.productId) {
+      throw new EbanoError(
+        'VALIDATION_ERROR',
+        'Indica category_key o product_id para que el admin ubique la imagen en su carpeta.'
+      );
+    }
+    const product = await this.getProduct(input.productId);
+    const categoryKey = product.category?.trim();
+    if (!categoryKey) {
+      throw new EbanoError(
+        'VALIDATION_ERROR',
+        `El producto "${input.productId}" no tiene categoría para ubicar la imagen.`
+      );
+    }
+    return categoryKey;
+  }
+
+  private async runMediaIntent(
+    type: 'variant' | 'avif',
+    stagedFile: string,
+    targetPath: string,
+    categoryKey: string
+  ): Promise<string> {
+    const intentBody: MediaIntentCreateRequest = {
+      type,
+      staged_file: stagedFile,
+      target_path: targetPath,
+      category_key: categoryKey,
+    };
+    const intent = await this.request<MediaIntentResponse>('/media/intents', {
+      method: 'POST',
+      body: intentBody,
+    });
+    await this.request<MediaRunResponse>(`/media/intents/${encodeURIComponent(intent.id)}/run`, {
+      method: 'POST',
+    });
+    await this.waitForMediaIntentSucceeded(intent.id);
+    const applied = await this.request<MediaApplyResponse>(
+      `/media/intents/${encodeURIComponent(intent.id)}/apply`,
+      { method: 'POST' }
+    );
+    if (applied.status !== 'applied') {
+      throw new EbanoError(
+        'ADMIN_HTTP_ERROR',
+        `El admin no aplicó el intent ${intent.id} (estado: ${applied.status}).`
+      );
+    }
+    return canonicalMediaPath(type, intent.target_path ?? targetPath);
+  }
+
+  private mediaIntentOutcome(intentId: string, intent: MediaIntentResponse): 'done' | 'pending' {
+    if (intent.status === 'succeeded' || intent.status === 'applied') return 'done';
+    if (intent.status === 'failed') {
+      const detail = intent.errors?.filter(Boolean).join('; ');
+      throw new EbanoError(
+        'JOB_FAILED',
+        detail || `La generación de la imagen falló (intent ${intentId}).`,
+        { intent_id: intentId, status: intent.status }
+      );
+    }
+    if (intent.status === 'cancelled') {
+      throw new EbanoError(
+        'JOB_FAILED',
+        `La generación de la imagen fue cancelada (intent ${intentId}).`,
+        { intent_id: intentId, status: intent.status }
+      );
+    }
+    return 'pending';
+  }
+
+  private async waitForMediaIntentSucceeded(intentId: string): Promise<void> {
+    const deadline = Date.now() + MEDIA_INTENT_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      const inventory = await this.request<MediaInventoryResponse>('/media');
+      const intent = inventory.intents?.find((entry) => entry.id === intentId);
+      if (intent && this.mediaIntentOutcome(intentId, intent) === 'done') return;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      await new Promise((resolveDelay) =>
+        setTimeout(resolveDelay, Math.min(MEDIA_INTENT_POLL_MS, remaining))
+      );
+    }
+    throw new EbanoError(
+      'JOB_TIMEOUT',
+      `La generación de la imagen no terminó en ${MEDIA_INTENT_TIMEOUT_MS} ms (intent ${intentId}).`,
+      { intent_id: intentId }
+    );
   }
 
   private buildUrl(path: string, query: RequestOptions['query']): URL {

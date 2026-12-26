@@ -73,6 +73,34 @@ export type HistoryResponse = Json200<paths['/api/v1/history']['get']>;
 
 export type HistoryEntry = HistoryResponse['entries'][number];
 
+// Plan 308: pipeline de imagen canónica (upload → intent → run → apply).
+export type MediaUploadRequest = NonNullable<
+  paths['/api/v1/media/upload']['post']['requestBody']
+>['content']['application/json'];
+
+export type MediaUploadResponse =
+  paths['/api/v1/media/upload']['post']['responses'][201]['content']['application/json'];
+
+export type MediaIntentCreateRequest = NonNullable<
+  paths['/api/v1/media/intents']['post']['requestBody']
+>['content']['application/json'];
+
+export type MediaIntentResponse =
+  paths['/api/v1/media/intents']['post']['responses'][201]['content']['application/json'];
+
+export type MediaRunResponse =
+  paths['/api/v1/media/intents/{id}/run']['post']['responses'][200]['content']['application/json'];
+
+export type MediaApplyResponse =
+  paths['/api/v1/media/intents/{id}/apply']['post']['responses'][200]['content']['application/json'];
+
+type MediaInventoryBody = Json200<paths['/api/v1/media']['get']>;
+// La ruta runtime agrega `intents` al inventario (mediaUploadRoutes.ts:49-53);
+// el contrato generado solo declara `items`, así que se extiende acá.
+export type MediaInventoryResponse = MediaInventoryBody & {
+  intents: MediaIntentResponse[];
+};
+
 // `/api/v1/health` no está declarado en el OpenAPI generado.
 export interface HealthResponse {
   status: string;
