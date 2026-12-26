@@ -1,5 +1,10 @@
 import assert from 'assert';
-import { addTimestamp, isCacheFresh, CACHE_CONFIG } from '../service-worker.js';
+import {
+  addTimestamp,
+  isCacheFresh,
+  isRevalidationDue,
+  CACHE_CONFIG,
+} from '../service-worker.js';
 
 test('service worker utils', async () => {
   const resp = new Response('data');
@@ -33,5 +38,16 @@ test('service worker utils', async () => {
     false,
     'product cache should be stale'
   );
+
+  const recent = new Response('ok', {
+    headers: { 'sw-timestamp': String(baseNow - CACHE_CONFIG.revalidation.interval + 1000) },
+  });
+  assert.strictEqual(isRevalidationDue(recent), false, 'recent fresh asset should not revalidate');
+  const due = new Response('ok', {
+    headers: { 'sw-timestamp': String(baseNow - CACHE_CONFIG.revalidation.interval - 1000) },
+  });
+  assert.strictEqual(isRevalidationDue(due), true, 'old fresh asset should revalidate');
+  const missingTimestamp = new Response('ok');
+  assert.strictEqual(isRevalidationDue(missingTimestamp), true, 'unknown age should revalidate');
   Date.now = originalNow;
 });

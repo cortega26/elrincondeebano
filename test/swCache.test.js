@@ -157,7 +157,7 @@ test('invalidateAllCaches preserves the static shell and removes the other names
   assert.deepStrictEqual((await caches.keys()).sort(), [staticPrefix, unrelated].sort());
 });
 
-test('static assets served from cache on warm visits with background revalidation', async () => {
+test('fresh cached assets inside the revalidation window skip background fetch', async () => {
   const caches = createRuntimeCachesMock();
   const requestUrl = 'https://example.com/assets/images/products/warm.jpg';
   const cachedBody = 'cached-warm';
@@ -193,13 +193,67 @@ test('static assets served from cache on warm visits with background revalidatio
 
     const response = await responsePromise;
     assert.strictEqual(await response.text(), cachedBody);
-    // background revalidation should have been triggered without blocking response
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.strictEqual(fetchCalls, 0);
+    const cached = await (await caches.open(CACHE_CONFIG.prefixes.dynamic)).match(requestUrl);
+    assert.ok(cached, 'cached response should remain in place without a background fetch');
+  } finally {
+    cleanup();
+  }
+});
+
+test('fresh cached assets older than the revalidation window revalidate in background', async () => {
+  const caches = createRuntimeCachesMock();
+  const requestUrl = 'https://example.com/assets/images/products/due.jpg';
+  const cachedBody = 'cached-due';
+  const dueTimestamp = Date.now() - CACHE_CONFIG.revalidation.interval - 1000;
+  await (
+    await caches.open(CACHE_CONFIG.prefixes.dynamic)
+  ).put(
+    requestUrl,
+    new Response(cachedBody, {
+      status: 200,
+      headers: {
+        'sw-timestamp': dueTimestamp.toString(),
+        'cache-type': 'dynamic',
+      },
+    })
+  );
+
+  let fetchCalls = 0;
+  const fetchImpl = async () => {
+    fetchCalls += 1;
+    return new Response('network-due', { status: 200 });
+  };
+
+  const { events, cleanup } = loadServiceWorkerRuntime({
+    fetchImpl,
+    cachesImpl: caches,
+  });
+
+  try {
+    const fetchHandler = events.get('fetch');
+    let responsePromise;
+    fetchHandler({
+      request: {
+        url: requestUrl,
+        method: 'GET',
+        mode: 'cors',
+        headers: new Headers(),
+      },
+      respondWith: (promise) => {
+        responsePromise = promise;
+      },
+    });
+
+    const response = await responsePromise;
+    assert.strictEqual(await response.text(), cachedBody);
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.strictEqual(fetchCalls, 1);
-    // cache should have been updated with network response (timestamped)
     const updated = await (await caches.open(CACHE_CONFIG.prefixes.dynamic)).match(requestUrl);
-    assert.ok(updated);
+    assert.strictEqual(await updated.text(), 'network-due');
     assert.strictEqual(updated.headers.get('cache-type'), 'dynamic');
+    assert.ok(updated.headers.get('sw-timestamp'));
   } finally {
     cleanup();
   }

@@ -184,7 +184,10 @@ describe('service-worker asset caching, revalidation & fallbacks', () => {
       htmlUrl,
       new Response('cached-html', {
         status: 200,
-        headers: { 'sw-timestamp': Date.now().toString(), 'cache-type': 'html' },
+        headers: {
+          'sw-timestamp': String(Date.now() - CACHE_CONFIG.revalidation.interval - 1000),
+          'cache-type': 'html',
+        },
       })
     );
     const waitPromises = [];

@@ -16,6 +16,11 @@ const CACHE_CONFIG = {
     static: 30 * 24 * 60 * 60 * 1000, // 30 days for static assets (versioned, cache bust via SW version)
     dynamic: 24 * 60 * 60 * 1000, // 24 hours for dynamic content
   },
+  revalidation: {
+    // Plan 301: fresh cached assets are served without a background fetch
+    // during this window; older fresh entries revalidate once per interval.
+    interval: 60 * 60 * 1000, // 1 hour
+  },
   staticAssets: [
     '/',
     '/index.html',
@@ -97,6 +102,17 @@ const isCacheFresh = (response, type = 'static') => {
   if (!timestamp) return false;
   const age = Date.now() - parseInt(timestamp);
   return age < CACHE_CONFIG.duration[type];
+};
+
+// Helper function to check if a fresh cached response is due for background
+// revalidation. Plan 301: avoid fetching cached assets during the first hour
+// after they were stored; after that, stale-while-revalidate resumes.
+const isRevalidationDue = (response) => {
+  const timestamp = response?.headers?.get('sw-timestamp');
+  if (!timestamp) return true;
+  const cachedAt = Number.parseInt(timestamp, 10);
+  if (!Number.isFinite(cachedAt)) return true;
+  return Date.now() - cachedAt >= CACHE_CONFIG.revalidation.interval;
 };
 
 // Helper function to add timestamp to response
@@ -390,7 +406,9 @@ if (!TEST_MODE) {
     const cached = await loadUsableCachedAsset(cache, req);
 
     if (isFreshCachedResponse(cached, type)) {
-      revalidateAssetInBackground(event, cache, req, type);
+      if (isRevalidationDue(cached)) {
+        revalidateAssetInBackground(event, cache, req, type);
+      }
       return cached;
     }
 
@@ -501,6 +519,7 @@ async function invalidateAllCaches() {
 if (typeof module !== 'undefined') {
   module.exports = {
     isCacheFresh,
+    isRevalidationDue,
     addTimestamp,
     isNoStoreResponse,
     shouldSkipCache,
