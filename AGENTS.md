@@ -70,7 +70,7 @@ es revertible). El prototipo Streamlit (`admin/web/`) fue retirado del repo.
 - **Los planes son artefactos de primera categoría.** Efímeros para cambios pequeños; versionados en `plans/` para trabajo complejo.
 - **Invariantes mecánicos > microgestión.** Los linters incluyen instrucciones de remediación en su mensaje de error.
 - **Entropía proactiva.** Doc-gardening recurrente mantiene docs alineados con el código.
-- **Dev-tools (plan 145):** `test:mutation` (Stryker 10.x, opt-in local, scoped to `cart-view.js`/`order-submit.js`/`storefront-state.ts` — baseline 55.74% mutation score, 90.91% en `storefront-state.ts`) wired; changesets **no adoptado y retirado** (plan 272, 2026-10-19): el release sigue el flujo manual de `docs/RELEASE.md`.
+- **Dev-tools (plan 145/309):** `test:mutation` (Stryker 10.x, opt-in local, scoped to `printing-pricing.js`/`cart-view.js`/`order-submit.js`/`storefront-state.ts`/`sw-registration.js` — baseline 89.56% global (91.77% covered), por archivo: `printing-pricing.js` 98.79%, `cart-view.js` 97.00%, `order-submit.js` 96.88%, `storefront-state.ts` 78.16%, `sw-registration.js` 77.59%; `storefront.js` queda fuera hasta que un refactor grande o extracción lo reduzca) wired; changesets **no adoptado y retirado** (plan 272, 2026-10-19): el release sigue el flujo manual de `docs/RELEASE.md`.
 
 ## Método de trabajo (planes y tareas M+)
 

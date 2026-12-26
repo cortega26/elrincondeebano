@@ -110,6 +110,15 @@ describe('shouldRegisterServiceWorker (plan 218 kill-switch and loopback gate)',
         })
       ).toBe(true);
     });
+
+    it('matches sw=on at the start of search without a leading separator', () => {
+      expect(
+        shouldRegisterServiceWorker({
+          storage: createStorage(),
+          location: createLocation({ hostname: 'localhost', search: 'sw=on' }),
+        })
+      ).toBe(true);
+    });
   });
 
   describe('non-loopback and degraded inputs', () => {

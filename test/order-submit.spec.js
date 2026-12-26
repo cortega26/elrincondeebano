@@ -220,6 +220,21 @@ describe('order-submit submitCartOrder', () => {
     const errEl = document.getElementById('payment-error');
     expect(errEl.textContent).toBe('');
   });
+
+  it('tolerates missing payment error slot and payment inputs', () => {
+    document.body.innerHTML = '';
+    const validController = makeController({ getSelectedPaymentValue: () => 'Efectivo' });
+    expect(() =>
+      validController.submitCartOrder([{ id: 'p1', name: 'Pan', price: 1000, quantity: 1 }])
+    ).not.toThrow();
+    expect(validController.takePendingOrder()).not.toBeNull();
+
+    const noPaymentController = makeController({ getSelectedPaymentValue: () => '' });
+    expect(() =>
+      noPaymentController.submitCartOrder([{ id: 'p1', name: 'Pan', price: 1000, quantity: 1 }])
+    ).not.toThrow();
+    expect(noPaymentController.takePendingOrder()).toBeNull();
+  });
 });
 
 describe('order-submit confirm summary kill-cases (plan 193)', () => {
@@ -268,6 +283,76 @@ describe('order-submit confirm summary kill-cases (plan 193)', () => {
     expect(summary.textContent.match(/Sin stock/g)).toHaveLength(1);
     expect(summary.textContent).toContain(`${formatCurrency(2000)} · Sin stock`);
     expect(summary.textContent).toContain(formatCurrency(1000));
+  });
+
+  it('renders the full summary DOM contract with qty > 1, exact labels and stale cleanup', () => {
+    const controller = makeController();
+    const summary = document.getElementById('order-confirm-summary');
+    const stale = document.createElement('div');
+    stale.id = 'stale-summary';
+    summary.appendChild(stale);
+
+    const cart = [
+      { id: 'a', name: 'Aceite', price: 2000, discount: 500, quantity: 2 },
+      { id: 'b', name: 'Pan', price: 1200, discount: 0, quantity: 1 },
+    ];
+    controller.buildOrderConfirmSummary(
+      cart,
+      4100,
+      'Transferencia',
+      'similar',
+      'Depto 302',
+      new Set(['b'])
+    );
+
+    expect(summary.querySelector('#stale-summary')).toBeNull();
+    const rows = summary.querySelectorAll('.order-confirm__summary-row');
+    expect(rows).toHaveLength(2);
+    const first = rows[0];
+    expect(first.querySelector('.order-confirm__summary-item')).not.toBeNull();
+    expect(first.querySelector('.order-confirm__summary-item-name').textContent).toBe('Aceite');
+    expect(first.querySelector('.order-confirm__summary-item-meta').textContent).toBe(
+      `2 × ${formatCurrency(1500)}`
+    );
+    expect(first.querySelector('.order-confirm__summary-item-total').textContent).toBe(
+      formatCurrency(3000)
+    );
+    expect(rows[1].querySelector('.order-confirm__summary-item-meta').textContent).toBe(
+      `1 × ${formatCurrency(1200)} · Sin stock`
+    );
+    expect(rows[1].querySelector('.order-confirm__summary-item-total').textContent).toBe(
+      formatCurrency(1200)
+    );
+
+    const totalRow = summary.querySelector('.order-confirm__summary-total-row');
+    expect(totalRow).not.toBeNull();
+    expect(totalRow.children).toHaveLength(2);
+    expect(totalRow.children[0].textContent).toBe('Total');
+    expect(totalRow.querySelector('.order-confirm__summary-total-amount').textContent).toBe(
+      formatCurrency(4100)
+    );
+
+    const meta = summary.querySelector('.order-confirm__summary-meta');
+    const metaLines = Array.from(meta.children).map((line) => line.textContent);
+    expect(metaLines).toEqual(['Pago: Transferencia', 'Nota: “Depto 302”', 'Stock: similar']);
+    expect(meta.children[0].querySelector('strong').textContent).toBe('Pago: ');
+    expect(meta.children[1].querySelector('strong').textContent).toBe('Nota: ');
+  });
+
+  it('renders only Pago and Stock meta lines when there is no delivery note', () => {
+    const controller = makeController();
+    controller.buildOrderConfirmSummary(
+      [{ id: 'a', name: 'Aceite', price: 1000, quantity: 1 }],
+      1000,
+      'Efectivo',
+      'exacto',
+      ''
+    );
+    const meta = document.querySelector('#order-confirm-summary .order-confirm__summary-meta');
+    expect(Array.from(meta.children).map((line) => line.textContent)).toEqual([
+      'Pago: Efectivo',
+      'Stock: exacto',
+    ]);
   });
 });
 
@@ -465,6 +550,88 @@ describe('executeOrderSendFlow — order truthfulness (plan 299)', () => {
     expect(result).toBe(false);
     expect(openSpy).not.toHaveBeenCalled();
   });
+
+  it('creates the inline error element before the actions when absent', () => {
+    document.getElementById('order-confirm-error')?.remove();
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => null)
+    );
+    const result = executeOrderSendFlow(PENDING, { whatsappNumber: '569' });
+    expect(result).toBe(false);
+    const errorEl = document.getElementById('order-confirm-error');
+    expect(errorEl).not.toBeNull();
+    expect(errorEl.className).toBe('text-danger small mt-2');
+    expect(errorEl.getAttribute('role')).toBe('alert');
+    expect(errorEl.getAttribute('aria-live')).toBe('assertive');
+    expect(errorEl.textContent).toMatch(/No se pudo abrir WhatsApp/);
+    const surface = document.querySelector('#order-confirm-dialog .order-confirm__surface');
+    const actions = surface.querySelector('.order-confirm__actions');
+    expect(errorEl.parentElement).toBe(surface);
+    expect(errorEl.nextElementSibling).toBe(actions);
+  });
+
+  it('does not throw when there is no error slot or dialog surface', () => {
+    document.body.innerHTML = '<div id="payment-error"></div>';
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => null)
+    );
+    expect(() => executeOrderSendFlow(PENDING, { whatsappNumber: '569' })).not.toThrow();
+    expect(executeOrderSendFlow(PENDING, { whatsappNumber: '569' })).toBe(false);
+  });
+
+  it('appends the inline error to the surface when actions are nested below it', () => {
+    document.getElementById('order-confirm-error')?.remove();
+    const surface = document.querySelector('#order-confirm-dialog .order-confirm__surface');
+    const actions = surface.querySelector('.order-confirm__actions');
+    const wrapper = document.createElement('div');
+    surface.appendChild(wrapper);
+    wrapper.appendChild(actions);
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => null)
+    );
+
+    expect(() => executeOrderSendFlow(PENDING, { whatsappNumber: '569' })).not.toThrow();
+    const errorEl = document.getElementById('order-confirm-error');
+    expect(errorEl.parentElement).toBe(surface);
+    expect(surface.lastElementChild).toBe(errorEl);
+    expect(actions.parentElement).toBe(wrapper);
+  });
+
+  it('open success works without optional callbacks, clears stale error and uses _blank', () => {
+    const handle = { opener: {} };
+    const openSpy = vi.fn(() => handle);
+    vi.stubGlobal('open', openSpy);
+    const errorEl = document.getElementById('order-confirm-error');
+    errorEl.textContent = 'stale handoff error';
+    const afterOrderRecorded = vi.fn();
+    const minimalPending = { ...PENDING, message: 'Total $2.000' };
+
+    const result = executeOrderSendFlow(minimalPending, {
+      whatsappNumber: '56900000000',
+      afterOrderRecorded,
+    });
+
+    expect(result).toBe(true);
+    expect(errorEl.textContent).toBe('');
+    expect(openSpy).toHaveBeenCalledWith(
+      `https://wa.me/56900000000?text=${encodeURIComponent('Total $2.000')}`,
+      '_blank'
+    );
+    expect(handle.opener).toBeNull();
+    expect(afterOrderRecorded).toHaveBeenCalledWith({
+      cart: minimalPending.cart,
+      profile: minimalPending.profile,
+      selectedPayment: minimalPending.selectedPayment,
+      substitutionPreference: minimalPending.substitutionPreference,
+      message: minimalPending.message,
+    });
+
+    const noCallbacks = executeOrderSendFlow(minimalPending, { whatsappNumber: '56900000000' });
+    expect(noCallbacks).toBe(true);
+  });
 });
 
 describe('order-submit pending order restore (plan 299)', () => {
@@ -477,5 +644,13 @@ describe('order-submit pending order restore (plan 299)', () => {
     expect(controller.takePendingOrder()).toBeNull();
     controller.restorePendingOrder(pending);
     expect(controller.takePendingOrder()).toEqual(pending);
+  });
+
+  it('ignores falsy pending values on restore', () => {
+    const controller = makeController();
+    controller.restorePendingOrder(undefined);
+    expect(controller.takePendingOrder()).toBeNull();
+    controller.restorePendingOrder(null);
+    expect(controller.takePendingOrder()).toBeNull();
   });
 });

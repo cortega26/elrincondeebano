@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WHATSAPP_NUMBER } from '../astro-poc/src/lib/formatting.js';
 import {
   PRINTING_RATES,
+  PRINTING_REQUEST_TYPES,
   MAX_PRINTING_PAGES_PER_TYPE,
   calculatePrintingQuote,
   calculateCombinedPrintingQuote,
@@ -236,6 +237,77 @@ describe('printing service quote — combined formats & file validation', () => 
     );
     expect(buildPrintingWhatsAppMessage(mixed, { requestType: 'archivo' })).toContain(
       'Total: $1.500'
+    );
+  });
+
+  it('uses explicit validation messages and guards missing combined formats', () => {
+    expect(() => calculatePrintingQuote('', 0)).toThrow('Indica un número de páginas válido.');
+    expect(() => calculatePrintingQuote(MAX_PRINTING_PAGES_PER_TYPE + 1, 0)).toThrow(
+      `Ingresa entre 0 y ${MAX_PRINTING_PAGES_PER_TYPE} páginas por tipo.`
+    );
+    expect(() => calculatePrintingQuote(1, 1, 'A4')).toThrow('Selecciona formato carta u oficio.');
+    expect(() => calculateCombinedPrintingQuote({})).toThrow(
+      'Indica las cantidades de carta y oficio.'
+    );
+    expect(() => calculateCombinedPrintingQuote({ carta: { blackAndWhite: 0, color: 0 } })).toThrow(
+      'Indica las cantidades de carta y oficio.'
+    );
+    expect(() =>
+      calculateCombinedPrintingQuote({ oficio: { blackAndWhite: 0, color: 0 } })
+    ).toThrow('Indica las cantidades de carta y oficio.');
+    expect(validatePrintingFile(null)).toEqual({ valid: false, message: 'Selecciona un archivo.' });
+    expect(validatePrintingFile({ name: 'x.exe', size: 10 })).toEqual({
+      valid: false,
+      message: 'Formato no admitido. Usa PDF, Word, JPG o PNG.',
+    });
+    expect(validatePrintingFile({ name: 'x.pdf', size: 0 })).toEqual({
+      valid: false,
+      message: 'Selecciona un archivo de hasta 15 MB.',
+    });
+    expect(validatePrintingFile({ name: 'x.pdf', size: 1 })).toEqual({
+      valid: true,
+      message: '',
+    });
+    expect(() =>
+      buildPrintingWhatsAppMessage(calculatePrintingQuote(1, 0), { requestType: 'unknown' })
+    ).toThrow('Selecciona impresión digital o fotocopia de originales.');
+  });
+
+  it('pins the full digital and original WhatsApp message copy', () => {
+    const quote = calculatePrintingQuote(2, 1);
+    const digital = buildPrintingWhatsAppMessage(quote);
+    expect(digital).toBe(
+      [
+        'Hola, quiero cotizar impresiones/fotocopias en El Rincón de Ébano.',
+        'Tipo: impresión desde archivo digital.',
+        'Formato: Carta.',
+        'Blanco y negro: 2 página(s) a $200 c/u ($400).',
+        'Color: 1 página(s) a $400 c/u ($400).',
+        'Atención y entrega: $500 por pedido.',
+        'Total: $1.300.',
+        'Precios para documentos de texto en papel bond de 75 g/m², tamaño carta y a una cara. Fotografías o impresiones de alta cobertura se cotizan aparte.',
+        'Compartiré el archivo mediante el dispositivo o lo adjuntaré en este chat.',
+        'Entiendo que el precio final y la disponibilidad se confirman por WhatsApp.',
+      ].join('\n')
+    );
+    const combined = calculateCombinedPrintingQuote({
+      carta: { blackAndWhite: 2, color: 1 },
+      oficio: { blackAndWhite: 0, color: 0 },
+    });
+    expect(buildPrintingWhatsAppMessage(combined)).toContain(
+      'tamaños carta y/u oficio según el desglose'
+    );
+    expect(buildPrintingWhatsAppUrl(quote)).toBe(
+      `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(digital)}`
+    );
+    expect(buildPrintingWhatsAppMessage(null)).toBeNull();
+    expect(buildPrintingWhatsAppUrl(null)).toBeNull();
+    expect(PRINTING_REQUEST_TYPES).toEqual({ archivo: 'archivo', original: 'original' });
+
+    const original = buildPrintingWhatsAppMessage(quote, { requestType: 'original' });
+    expect(original).toContain('Tipo: fotocopia de originales físicos.');
+    expect(original).toContain(
+      'Las cantidades son páginas finales estimadas. Necesito coordinar la recepción y devolución de los originales físicos; confirmaremos el precio tras revisarlos.'
     );
   });
 });

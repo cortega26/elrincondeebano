@@ -16,9 +16,11 @@ const config = {
     '.git',
   ],
   mutate: [
+    'astro-poc/src/lib/printing-pricing.js',
     'astro-poc/src/scripts/storefront/cart-view.js',
     'astro-poc/src/scripts/storefront/order-submit.js',
     'astro-poc/src/scripts/storefront/storefront-state.ts',
+    'astro-poc/src/scripts/storefront/sw-registration.js',
   ],
   vitest: {
     configFile: 'vitest.config.mts',
