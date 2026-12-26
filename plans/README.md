@@ -160,7 +160,7 @@ sitio son públicos: los costos nunca entran en `product_data.json`.
 
 | Plan                                      | Título                                                     | Prioridad | Esfuerzo | Depende de              | Estado                                                                        |
 | ----------------------------------------- | ---------------------------------------------------------- | --------- | -------- | ----------------------- | ----------------------------------------------------------------------------- |
-| [296](296-business-mcp-pricing-domain.md) | MCP de negocio local + dominio privado de precios y promos | P1        | L        | 095, 217, 284, 288, 291 | IN PROGRESS — 2026-12-03: Fase 1 (MCP base + catálogo + git) en construcción. |
+| [296](296-business-mcp-pricing-domain.md) | MCP de negocio local + dominio privado de precios y promos | P1        | L        | 095, 217, 284, 288, 291 | IN PROGRESS — 2026-12-26: Fase 1 + Fase 1.5 verdes (`59b03733`, `17ee5e78`; mcp:validate/coverage, tests 94/646 + admin 133/1075 + MCP 7/65, lint/typecheck, audit prod 0; lock/CI/canonical-tree/.env; push-pending protegido, purge sin force, paths sin traversal/backslash, history/bulk-replay/timeout/jobs/x-request-id/logger). Fase 2 (precios/UI) pendiente. |
 
 **Fases**: 1) MCP base + catálogo + git; 2) precios + UI + captura manual; 3) scraper Líder + promos + ofertas; 4) pulido (CSV, imágenes, bundles). Cada
 fase es revertible con `git revert`; la Fase 1 es puramente aditiva.

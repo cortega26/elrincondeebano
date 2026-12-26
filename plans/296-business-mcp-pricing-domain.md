@@ -303,25 +303,25 @@ sin el bloque A.
 
 ### A. Alta del workspace (bloqueante: hoy `npm ci` falla)
 
-- [ ] Regenerar `package-lock.json` (`npm install --package-lock-only` en
+- [x] Regenerar `package-lock.json` (`npm install --package-lock-only` en
       raíz): tres workspaces, `@modelcontextprotocol/sdk` presente, una
       sola copia de `zod@4.6.7`, dos de `typescript` (6.0.3 + 7.0.2).
       Verificar `HUSKY=0 npm ci` en un clon fresco.
-- [ ] `.gitignore`: agregar `data/history.json` (hoy untracked; lo escribe
+- [x] `.gitignore`: agregar `data/history.json` (hoy untracked; lo escribe
       `historyRepository.ts:36`).
-- [ ] `tools/guardrails/canonical-tree.mjs`: extender `tracked()` a
+- [x] `tools/guardrails/canonical-tree.mjs`: extender `tracked()` a
       `admin/business-mcp` (hoy solo `admin/content-manager`, `:28`).
-- [ ] `.github/workflows/ci.yml`: job `unit-tests-mcp` espejando
+- [x] `.github/workflows/ci.yml`: job `unit-tests-mcp` espejando
       `unit-tests-admin`, en `needs` de `verify` (hoy solo lo cubre
       `admin.yml` path-filtered `admin/**`).
-- [ ] Cobertura: script `test:coverage` en el workspace, umbrales en su
+- [x] Cobertura: script `test:coverage` en el workspace, umbrales en su
       `vitest.config.ts` (convención lograda − 5, medir primero), pierna
       en el `test:coverage` raíz y `--coverage` en el job de `admin.yml`.
-- [ ] `package.json` lint-staged: `--ignore-pattern 'admin/business-mcp/**'`
+- [x] `package.json` lint-staged: `--ignore-pattern 'admin/business-mcp/**'`
       en los patrones genéricos (`:164-171`); aliases de CWD raíz en los
       overrides de `admin/business-mcp/eslint.config.mjs:39-57` (espejar
       `admin/content-manager/eslint.config.mjs:11-21`).
-- [ ] `.env.example`: sección `EBANO_*` (8 nombres de
+- [x] `.env.example`: sección `EBANO_*` (8 nombres de
       `admin/business-mcp/src/config.ts:96-122`, defaults desde su README;
       nunca valores). `test/env-surface.contract.test.js`: sumar
       `admin/business-mcp/src` a `SCAN_ROOTS` y detectar lectura vía
@@ -329,19 +329,19 @@ sin el bloque A.
 
 ### B. Guardas de seguridad de las tools
 
-- [ ] `git_push_pending` sin chequeo de rama protegida
+- [x] `git_push_pending` sin chequeo de rama protegida
       (`src/tools/publication.ts:174-188`) mientras `publish` sí lo tiene
       (`:122-127`): bypass `publish(push:false)` en `main` + push-pending.
       Aplicar `isProtectedBranch` en ambas tools (decisión de este plan:
       publicación directa a `main` = manual, no del LLM); actualizar el
       test que fija el éxito en `main`
       (`test/publicationTools.test.ts:105-118`).
-- [ ] `product_purge` con `force:true` que saltea archive-first
+- [x] `product_purge` con `force:true` que saltea archive-first
       (`src/tools/catalog.ts:84,397-405`), contra la decisión de este plan:
       quitar `force`, exigir `is_archived`, actualizar su test
       (`test/catalogTools.test.ts:250-261`). `confirm`+`force` del mismo
       caller no son un chequeo independiente.
-- [ ] Validadores de imagen: rechazar `..` y `\` en
+- [x] Validadores de imagen: rechazar `..` y `\` en
       `content-manager/src/shared/schemas/product.ts:63-66`,
       `tools/utils/product-contract.js:90-95` y
       `business-mcp/src/tools/catalog.ts:15-16` (el estricto es
@@ -351,21 +351,21 @@ sin el bloque A.
 
 ### C. Correctness del cliente
 
-- [ ] `product_history` devuelve lo más viejo: `catalog.ts:205`
+- [x] `product_history` devuelve lo más viejo: `catalog.ts:205`
       `slice(-limit).reverse()` sobre la lista descendente del server
       (`historyRoutes.ts:291`). Cambiar a `slice(0, limit)`; fixture del
       fake con ≥3 entradas descendentes y aserción de orden exacto.
-- [ ] `product_bulk_update` crashea en replay deduplicado: el server
+- [x] `product_bulk_update` crashea en replay deduplicado: el server
       devuelve `{command_id,status,resulting_revision,deduplicated:true}`
       sin `changes/changed/skipped` (`catalog-command.ts:112-119`). Tipos
       opcionales + espejar el manejo de `product_create` (`catalog.ts:237`).
-- [ ] Timeout desarmado al leer el body: `adminClient.ts:292-294` limpia
+- [x] Timeout desarmado al leer el body: `adminClient.ts:292-294` limpia
       el timer al resolver el fetch; `response.text()` (`:302,:328`) queda
       sin señal. Limpiar tras consumir el body; test con `text()` colgado.
-- [ ] Tests de jobs: `waitForJob` (`src/jobs.ts:29-48`) timeout/failed/
+- [x] Tests de jobs: `waitForJob` (`src/jobs.ts:29-48`) timeout/failed/
       cancelled y tool `job_status` sin ningún test (el fake siempre
       completa, `test/fakes.ts:360-375`). Usar el `sleep` inyectado (`:13`).
-- [ ] Correlación: `httpError()` descarta `x-request-id` (`adminClient.ts:327-337`)
+- [x] Correlación: `httpError()` descarta `x-request-id` (`adminClient.ts:327-337`)
       y `logger.ts:3-4` no emite timestamp (espejar `tools/utils/logger.mjs:41-46`,
       siempre stderr: stdout es el protocolo).
 
@@ -384,3 +384,58 @@ en limpio; la evidencia (salidas + conteo de `npm audit`) va en la fila
 del plan 296. Fuera de esta fase, por diseño: contrato de tipos generado
 (plan 306 de la Auditoría 14), ingest de imagen (plan 308), y todo el
 dominio de precios de las fases siguientes.
+
+
+### Resultado de ejecución Fase 1.5 (2026-12-26)
+
+- **Commits**: `59b03733` (alta del workspace, cobertura, CI, env/guardrails) y
+  `17ee5e78` (guardas de tools, correctness del cliente, validador de imágenes
+  y tests).
+- **A. Alta del workspace**:
+  - Lock verificado con `HUSKY=0 npm ci` en worktree limpio: 3 workspaces,
+    `@modelcontextprotocol/sdk@1.32.2`, TypeScript `6.0.3` (root) +
+    `7.0.2` (admin/MCP). `zod@4.6.7` es la única copia directa/workspace;
+    `miniflare@5.20261217.1` (wrangler) anida su pin exacto `zod@4.6.6`,
+    excepción transitiva documentada que no se fuerza con override.
+    Se añadió `@vitest/coverage-v8` al workspace MCP (diff de lock: 1 línea).
+  - `data/history.json` en `.gitignore`; `canonical-tree.mjs` exige también
+    `admin/business-mcp` trackeado (test actualizado con fallo de ambos
+    árboles); `ci.yml` suma `unit-tests-mcp` al `needs`/`check_job`/`summary`
+    de `verify`; `admin.yml` corre el job MCP con `--coverage`.
+  - Cobertura del workspace: `test:coverage` + umbrales `77/66/70/80`
+    (logrado 82,80% stmts / 71,96% branches / 75,80% functions / 85,30% lines
+    −5); pierna `mcp:test:coverage` en `test:coverage` raíz.
+  - `lint-staged` ignora `admin/business-mcp/**` en los patrones genéricos; el
+    override de MCP tiene aliases de CWD raíz; `.env.example` documenta las 8
+    variables `EBANO_*`; `env-surface.contract.test.js` escanea
+    `admin/business-mcp/src` y detecta lecturas por parámetro `env` inyectado
+    (sonda negativa rojo→verde).
+- **B. Guardas de seguridad**:
+  - `git_push_pending` rechaza `main`/`master` igual que `publish`; test de
+    éxito movido a rama de trabajo + test explícito de rechazo en ambas.
+  - `product_delete` sin `force`: exige `is_archived` y `confirm`; schema/
+    descripción/README/tests actualizados (force ya no aparece en tools).
+  - Validadores de imagen rechazan `..` y `\` en admin
+    (`shared/schemas/product.ts`), `tools/utils/product-contract.js` y MCP
+    (`src/tools/catalog.ts`), con tests de schema/parity/contrato/MCP. Plan 298
+    no había endurecido estos campos, así que se aplicó en los tres.
+- **C. Correctness del cliente**:
+  - `product_history` usa `slice(0, limit)` sobre el orden descendente del
+    server; test con 3 entradas y orden exacto.
+  - `ProductBulkApplyResponse` con campos opcionales/`deduplicated`; apply
+    maneja replay deduplicado sin crash y test dedicado.
+  - Timeout cubre también `response.text()`: `raceWithAbort` durante fetch,
+    error body y parse body; test con `text()` colgado y test de timer limpiado.
+  - Tests de `waitForJob` (completed/failed/cancelled/timeout con `sleep`
+    inyectado) y de `job_status` (por id y listado activo).
+  - `httpError` conserva `x-request-id` como `details.request_id`; logger MCP
+    emite JSON con timestamp ISO siempre a stderr (stdout intacto), con test.
+- **Verificación (worktree limpio)**: `HUSKY=0 npm ci` exit 0;
+  `npm run mcp:validate` exit 0 (lint/typecheck/tests 65/build);
+  `npm run mcp:test:coverage` exit 0; `npm run build:fast` exit 0;
+  `npm test` exit 0 (root **94/646**, admin **133/1075**, MCP **7/65**);
+  `npm run lint` exit 0; `npm run typecheck` exit 0;
+  `npm run test:coverage` exit 0; `npm run mcp:build` exit 0;
+  `npm audit --omit=dev` **0 vulnerabilities**.
+- **Pendiente del plan**: Fases 2–4 (dominio de precios/UI, scraper Líder,
+  pulido); el plan sigue `IN PROGRESS`.
