@@ -120,10 +120,65 @@ Test de la lógica de selección: localiza el suite existente de gap-fill o crea
 
 ## Done criteria
 
-- [ ] Segunda corrida de `images:gap-fill` construye 0; conteo de productos solo-WebP en stock = 0 tras la generación (script de conteo del Step 0 en 0)
-- [ ] OG home/printing/categorías re-encodadas a q82–85 4:2:0 con tabla de tamaños antes/después en el PR e inspección visual registrada
-- [ ] Paso `images:og:categories` loguea skip en la segunda corrida consecutiva; `static.yml` restaura la caché de preflight
-- [ ] `lint:images`, `guardrails:assets`, suite raíz foco verdes; fila 300 en `plans/README.md`
+- [x] Segunda corrida de `images:gap-fill` construye 0; conteo de productos solo-WebP en stock = 0 tras la generación (script de conteo del Step 0 en 0)
+- [x] OG home/printing/categorías re-encodadas a q82–85 4:2:0 con tabla de tamaños antes/después en el PR e inspección visual registrada
+- [x] Paso `images:og:categories` loguea skip en la segunda corrida consecutiva; `static.yml` restaura la caché de preflight
+- [x] `lint:images`, `guardrails:assets`, suite raíz foco verdes; fila 300 en `plans/README.md`
+
+## Resultado de ejecución (2026-12-25)
+
+- **Step 0 (baseline)**: catálogo commiteado con 118 productos en stock con imagen
+  local; 75 de ellos solo-WebP en los 5 anchos (375 pares AVIF faltantes). La
+  corrida inicial de `images:gap-fill` construyó **0** (bug reproducido). El script
+  itera todos los productos con `image_path` local (incluye `stock:false`), así que
+  la generación real construyó **760 AVIF** para **152 productos** (152×5), no
+  ~365; segunda corrida inmediata: **0 construidos**. Conteo final en stock:
+  118 productos locales, **0 solo-WebP**, 0 AVIF/WebP faltantes.
+- **Step 1 (`942b8667`)**: `selectMissingVariantPairs` enumera pares
+  `(width, ext)` con `variantExists` inyectable; test
+  `test/gap-fill-variants.test.js` con fixtures (WebP sí/AVIF no en un ancho,
+  ninguno en otro, ambos en otro). Assets AVIF nuevos incluidos en el commit.
+- **Step 2 (`4243bdb0`)**: `OG_JPG_QUALITY`/`HOME_OG_QUALITY` = **85** y
+  `OG_CHROMA_SUBSAMPLING` = **`4:2:0`** centralizados en `constants.js` y usados
+  en home/printing/category-og (incluidos helpers exportados). Regeneración con
+  `--force` para re-encodear también las categorías sin override raster.
+
+  | Asset | Antes (bytes) | Después (bytes) | Δ |
+  | --- | ---: | ---: | ---: |
+  | `home.og.jpg` | 599.504 | 249.431 | −58,4% |
+  | `printing.og.jpg` | 524.847 | 220.537 | −58,0% |
+  | 24 JPG categorías (total) | 3.213.523 | 2.036.893 | −36,6% |
+  | `bebidas.og_v3.jpg` | 229.369 | 151.768 | −33,8% |
+  | `cervezas.og_v3.jpg` | 247.105 | 146.291 | −40,8% |
+  | `carnesyembutidos.og_v3.jpg` | 381.080 | 260.768 | −31,6% |
+  | `vinos.og_v3.jpg` | 84.966 | 55.121 | −35,1% |
+
+  Inspección visual lado a lado a tamaño preview (300 px, antes izquierda /
+  después derecha) de home, printing y bebidas: sin artefactos perceptibles.
+- **Step 3 (`0016c193`)**:
+  - `preflight-hash.mjs`: HASH_VERSION=2, hash de contenido (stream) para
+    archivos y directorios (mtime-only ya no invalida; cambio de bytes con
+    mismo tamaño/mtime sí), estado con versión explícita y rehash post-comando
+    para inputs auto-referenciales (`assets/images/og/categories`).
+  - `category-og.mjs`: `encode_signature` en manifest + `forceByVersion` para
+    re-encodear todas las categorías al cambiar calidad; `source_signature`
+    (raster+sha+render+template+encode) y validación de `jpg.sha256` previo
+    para saltar override raster; `dryRun` refleja el skip; `syncCategoryAssets`
+    paralelizado con `runTasksBounded` (resultados en orden). `constants.js`
+    añadido a los inputs de los pasos OG/logo en `package.json`; cache key
+    ampliada y restore en `ci.yml`/`static.yml` (verify-dispatch y deploy).
+  - Evidencia: `node tools/generate-category-og.mjs --sync` 1.ª corrida
+    `changed:true` (solo manifest por campos nuevos, `jpg_changed:0`) y 2.ª
+    `changed:false` (`jpg_changed:0`, ~0,10 s vs 0,68 s); `images:og:categories`
+    dos veces desde estado limpio: la 2.ª loguea
+    `[hash-gate] images-og-categories: inputs unchanged, skipping.`
+  - Revisión con advisor: se incorporaron `constants.js` como input del gate,
+    rehash post-comando, cache key ampliada y guarda de `jpg.sha256` previo.
+- **Verificación final**: `npm run validate` exit 0 (root **94/643**, admin
+  **133/1075**, MCP **5/52**, build, `check:plans`, `guardrails:assets` 0
+  huérfanos / 1606 refs) y `npm run guardrails` OK (solo warnings de peso de
+  imágenes >200 KB; `home.og.jpg` 244 KB y `printing.og.jpg` 215 KB quedan como
+  warning, no error).
 
 ## STOP conditions
 
