@@ -3,12 +3,12 @@ const TEST_MODE =
   typeof module !== 'undefined' &&
   !(typeof globalThis !== 'undefined' && globalThis.__SW_RUNTIME_TEST__ === true);
 const CACHE_CONFIG = {
-  version: '2026-12-05-sw-refactor',
+  version: '2026-12-25-sw-precache-trim',
   prefixes: {
-    static: 'ebano-static-2026-12-05-sw-refactor',
-    dynamic: 'ebano-dynamic-2026-12-05-sw-refactor',
-    products: 'ebano-products-2026-12-05-sw-refactor',
-    html: 'ebano-html-2026-12-05-sw-refactor',
+    static: 'ebano-static-2026-12-25-sw-precache-trim',
+    dynamic: 'ebano-dynamic-2026-12-25-sw-precache-trim',
+    products: 'ebano-products-2026-12-25-sw-precache-trim',
+    html: 'ebano-html-2026-12-25-sw-precache-trim',
   },
   duration: {
     html: 24 * 60 * 60 * 1000, // 1 day for HTML navigations (SSG, changes only on deploy)
@@ -22,7 +22,6 @@ const CACHE_CONFIG = {
     '/404.html',
     '/assets/images/web/logo.webp',
     '/assets/images/web/icon-192.png',
-    '/assets/images/web/icon-512.png',
     '/assets/images/web/favicon.ico',
     '/assets/images/web/placeholder.svg',
     '/pages/offline.html',

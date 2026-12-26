@@ -144,6 +144,13 @@ test('service worker install caches static assets and manifest files', async () 
   const staticCache = caches.stores.get(CACHE_CONFIG.prefixes.static);
   assert.ok(staticCache.size > 0);
   assert.ok(!fetchCalls.includes('/asset-manifest.json'));
+  assert.ok(
+    !CACHE_CONFIG.staticAssets.includes('/assets/images/web/icon-512.png'),
+    'icon-512.png stays out of the SW precache (manifest/install prompt only)'
+  );
+  assert.ok(!fetchCalls.includes('/assets/images/web/icon-512.png'));
+  assert.ok(CACHE_CONFIG.staticAssets.includes('/assets/images/web/icon-192.png'));
+  assert.ok(fetchCalls.includes('/assets/images/web/icon-192.png'));
 });
 
 test('service worker activation removes stale caches', async () => {
