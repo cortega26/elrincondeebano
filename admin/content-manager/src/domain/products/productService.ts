@@ -147,7 +147,11 @@ export class ProductService {
     return this.enabled;
   }
 
-  create(catalog: ProductCatalog, input: CreateProductInput): ProductServiceResult {
+  create(
+    catalog: ProductCatalog,
+    input: CreateProductInput,
+    actor: string = 'admin'
+  ): ProductServiceResult {
     if (!this.enabled) {
       return { ok: false, error: 'Write operations are disabled', statusCode: 403 };
     }
@@ -172,7 +176,7 @@ export class ProductService {
       field_last_modified: {
         name: {
           ts: now,
-          by: 'admin',
+          by: actor,
           rev: 1,
           base_rev: 0,
           changeset_id: null,
@@ -209,7 +213,11 @@ export class ProductService {
     };
   }
 
-  edit(catalog: ProductCatalog, params: EditProductParams): ProductServiceResult {
+  edit(
+    catalog: ProductCatalog,
+    params: EditProductParams,
+    actor: string = 'admin'
+  ): ProductServiceResult {
     if (!this.enabled) {
       return { ok: false, error: 'Write operations are disabled', statusCode: 403 };
     }
@@ -263,7 +271,7 @@ export class ProductService {
       product.rev += 1;
       product.field_last_modified[field] = {
         ts: now,
-        by: 'admin',
+        by: actor,
         rev: product.rev,
         base_rev: params.baseRevision,
         changeset_id: null,

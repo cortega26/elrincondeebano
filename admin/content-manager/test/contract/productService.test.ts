@@ -354,3 +354,51 @@ test('ProductService.edit description-only advances rev and field_last_modified'
   });
   expect(result.product!.field_last_modified.price).toBeUndefined();
 });
+
+test('ProductService.create stamps the default admin actor and accepts an explicit actor', () => {
+  const service = new ProductService();
+  service.enable();
+  const catalog = makeCatalog();
+
+  const defaultCreated = service.create(catalog, {
+    name: 'Actor default',
+    price: 1000,
+    category: 'cat1',
+  });
+  expect(defaultCreated.ok).toBe(true);
+  expect(defaultCreated.product!.field_last_modified.name?.by).toBe('admin');
+
+  const explicitCreated = service.create(
+    catalog,
+    { name: 'Actor explícito', price: 1000, category: 'cat1' },
+    'catalog-op'
+  );
+  expect(explicitCreated.ok).toBe(true);
+  expect(explicitCreated.product!.field_last_modified.name?.by).toBe('catalog-op');
+});
+
+test('ProductService.edit stamps an explicit actor on every changed field', () => {
+  const service = new ProductService();
+  service.enable();
+  const catalog = makeCatalog();
+  const created = service.create(catalog, {
+    name: 'Editable',
+    price: 1000,
+    category: 'cat1',
+  });
+  const product = created.product!;
+
+  const result = service.edit(
+    catalog,
+    {
+      entityId: product.id!,
+      baseRevision: product.rev,
+      changes: { price: 1200, stock: true },
+    },
+    'mcp'
+  );
+
+  expect(result.ok).toBe(true);
+  expect(result.product!.field_last_modified.price?.by).toBe('mcp');
+  expect(result.product!.field_last_modified.stock?.by).toBe('mcp');
+});
