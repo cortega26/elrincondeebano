@@ -1,4 +1,5 @@
 {
+  "encode_signature": "q85:4:2:0:mozjpeg:progressive=false",
   "icon_map_version": "v1",
   "items": {
     "aguas": {
@@ -8,6 +9,7 @@
         "height": 1200,
         "sha256": "8599bd3eca7a55ba6af80f0af6861f1a336978da3ead1262a0e72865e6f9d12e",
         "size": 67533,
+        "source_signature": "aguas.override.png:a41b303552e93735a6b063e32c7a7b7a174cd98084901ec838f2122d426f8c8a:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -42,6 +44,7 @@
         "height": 1200,
         "sha256": "bb94a945a2f7b49db31596e3adbca128900b8ff0b6a1eaa19ab50e73915b9eab",
         "size": 151768,
+        "source_signature": "bebidas.override.png:1ff71852a7fc9deeb0b2fa9b6d0328ea6a92da2a7cc8331c70736531d936157c:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -59,6 +62,7 @@
         "height": 1200,
         "sha256": "f631722b6d6cea53c5c1df16277297e829932bee3cbc83e3715a944401362e0c",
         "size": 260768,
+        "source_signature": "carnesyembutidos.override.png:cf2a8832c515f16c23b1468ca637dbe4a7402c622e90837dd1e5a145a3f8bb2e:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -76,6 +80,7 @@
         "height": 1200,
         "sha256": "ec282a8141bab06d0e1258be5e7d24be09906bcb65ec5e4adf9180760ef88e7e",
         "size": 146291,
+        "source_signature": "cervezas.override.png:7ac9c2dddc162d2dbf16dcd2454ceeac0bbdad2b3bb7acbeeb5267d72480803a:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -93,6 +98,7 @@
         "height": 1200,
         "sha256": "ed648677d833aca158b16194e010b50d4c1fdafb6b3e38e2781a83f431587611",
         "size": 97008,
+        "source_signature": "chocolates.override.png:6fc6799e83b752559ae85d2268dd0b23b2f367a643b13c439d7c5c4b047b71b9:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -110,6 +116,7 @@
         "height": 1200,
         "sha256": "804c768d120de1d80aa9a7058fa9b93156144d8c37e8fbb9fc5afe56fe6323c6",
         "size": 130719,
+        "source_signature": "despensa.override.png:9303b848a823ac20c970cef5f10f7d5c802de7cdb0a859fbad23c09cab353408:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -161,6 +168,7 @@
         "height": 1200,
         "sha256": "e0c2fcff12f8eb4b5e3a232db39f90c765de5450db504f22e5e729ced56d960f",
         "size": 97951,
+        "source_signature": "espumantes.override.png:ed0f143e1342dcf7bbdcf00f3922159a4282965a2a06362a94d5873c225544eb:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -212,6 +220,7 @@
         "height": 1200,
         "sha256": "e57e0267edaa2856ec5a9c0a50add04ca5ffa16f63f973d5828dfe61f06bd493",
         "size": 82245,
+        "source_signature": "jugos.override.png:3de219ea7d7c2a784828fb631ea47d82237765e51a8a4e0a334ede3258b4f971:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -229,6 +238,7 @@
         "height": 1200,
         "sha256": "77ad1bb9a39a484bd2fced3af6a6087c2fdf9ffb33c4660217a8a3348b83338f",
         "size": 49442,
+        "source_signature": "lacteos.override.png:5988a694210672a06cbf9859ac1a21ac9e8c97350eb1e1aadf903b5ef6bf6db6:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -246,6 +256,7 @@
         "height": 1200,
         "sha256": "50dccbeef0ab2ae21eb2a5cd91525276bed8dc7263afd9c111acd4be22191887",
         "size": 57114,
+        "source_signature": "limpiezayaseo.override.png:cc4b4668371b9a3a663faf8809eb9e5a64ad0b13139c0cae5e7bd81026eb9f00:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -314,6 +325,7 @@
         "height": 1200,
         "sha256": "8f0e86a66e8ddbed575307654d463b8c9f99c60d85c8788761f12bd4efdd69c4",
         "size": 45719,
+        "source_signature": "piscos.override.png:b198e1f6ae116975b1a39a9b19861f4a99f380985eeb8676e4a6de1296df0631:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -348,6 +360,7 @@
         "height": 1200,
         "sha256": "027a92a9f59c5e4f65d1706dec3ac55dc99dfc3965a2bb1ed9e70f86c01f5cbe",
         "size": 170643,
+        "source_signature": "snacksdulces.override.png:3d538eb5b3aba54a71123a3933cb764654f5ee0d54560b066c5a3c60988876dd:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -365,6 +378,7 @@
         "height": 1200,
         "sha256": "244fab222da544c9996e9bf5bc0c8a15ba95f335048d04631941a3187d5fd40e",
         "size": 154057,
+        "source_signature": "snackssalados.override.png:fb447f61e8375630c40e425b5f21e93a79727411a36469fdb030ab922d092bb3:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {
@@ -399,6 +413,7 @@
         "height": 1200,
         "sha256": "75bc14205301cbba5eede35c03cef0f38be7531ce299bdf5f2b5fd79af6feea6",
         "size": 55121,
+        "source_signature": "vinos.override.png:a11f6c195c445e3ad3e956d485daffb4badf86c3ed516289c157df5136e09846:contain-flatten-white-v1:1200x1200:v3:q85:4:2:0:mozjpeg:progressive=false",
         "width": 1200
       },
       "svg": {

@@ -54,6 +54,13 @@ describe('preflight full chain preserved', () => {
     );
   });
 
+  it('OG hash-gated steps declare constants.js as an input', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+    for (const step of ['images:logo', 'images:og:home', 'images:og:printing', 'images:og:categories']) {
+      expect(pkg.scripts[step]).toContain('tools/utils/constants.js');
+    }
+  });
+
   it('build:fast exists as the documented inner-loop default', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
     expect(pkg.scripts['build:fast']).toBe('npm -w astro-poc run build');

@@ -7,6 +7,19 @@ const path = require('node:path');
 const workflowPath = path.join(__dirname, '..', '.github', 'workflows', 'static.yml');
 const workflow = fs.readFileSync(workflowPath, 'utf8');
 
+test('static deploy workflow restores preflight hash-gate state before builds', () => {
+  assert.match(
+    workflow,
+    /Restore preflight hash-gate state[\s\S]*path: reports\/preflight-hashes[\s\S]*Build storefront/,
+    'expected deploy build to restore reports/preflight-hashes before npm run build'
+  );
+  assert.match(
+    workflow,
+    /hashFiles\('package-lock\.json'[^)]*data\/category_registry\.json[^)]*assets\/images\/og\/categories\/\*\*'\)/,
+    'expected preflight cache key to cover category registry and OG assets'
+  );
+});
+
 test('static deploy workflow gates Pages publish behind the browser canary', () => {
   const buildIndex = workflow.indexOf('- name: Build storefront');
   const setupPlaywrightIndex = workflow.indexOf(

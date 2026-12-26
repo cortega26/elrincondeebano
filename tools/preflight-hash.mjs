@@ -8,8 +8,9 @@
 //   node tools/preflight-hash.mjs --step <name> --inputs <csv paths>
 //     [--outputs <csv paths>] -- <command> [args...]
 // Paths are relative to the repo root. State lives in reports/ (gitignored).
-// Inputs may be files (content-hashed, streamed) or directories (recursive
-// listing: names + mtime/size — membership and artwork edits invalidate).
+// Inputs may be files or directories; both are content-hashed (streamed).
+// Directory listings are sorted and include file bytes; state entries carry
+// HASH_VERSION so algorithm changes invalidate old caches explicitly.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,17 +20,42 @@ import { logger } from './utils/logger.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATE_DIR = path.join(REPO_ROOT, 'reports', 'preflight-hashes');
+// Plan 300: directory inputs hash file contents (not mtime/size) and state
+// entries carry an explicit algorithm version so old caches invalidate once.
+export const HASH_VERSION = 2;
+const HASH_READ_BUFFER_SIZE = 64 * 1024;
+
+function hashFileContents(hash, absFile) {
+  let fd;
+  try {
+    fd = fs.openSync(absFile, 'r');
+    const buf = Buffer.alloc(HASH_READ_BUFFER_SIZE);
+    let bytesRead = fs.readSync(fd, buf, 0, buf.length, null);
+    while (bytesRead > 0) {
+      hash.update(buf.subarray(0, bytesRead));
+      bytesRead = fs.readSync(fd, buf, 0, buf.length, null);
+    }
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Best-effort close.
+      }
+    }
+  }
+}
 
 export function hashInputFiles(relativePaths) {
   const hash = createHash('sha256');
+  hash.update(`preflight-hash-v${HASH_VERSION}\0`);
   const sorted = [...relativePaths].sort();
   for (const rel of sorted) {
     const abs = path.resolve(REPO_ROOT, rel);
     hash.update(rel + '\0');
-    // Plan 186: directories hash as listings (sorted names + mtime/size per
-    // entry, recursive, no content reads) — suitable for source trees whose
-    // membership or artwork changes must invalidate the gate (icons,
-    // override rasters). Any race or unreadable entry forces a run.
     let stat;
     try {
       stat = fs.statSync(abs);
@@ -46,27 +72,8 @@ export function hashInputFiles(relativePaths) {
     if (!stat.isFile()) {
       return null;
     }
-    // Plan 185: stream large inputs instead of buffering whole files.
-    let fd;
-    try {
-      fd = fs.openSync(abs, 'r');
-      const buf = Buffer.alloc(64 * 1024);
-      let bytesRead = fs.readSync(fd, buf, 0, buf.length, null);
-      while (bytesRead > 0) {
-        hash.update(buf.subarray(0, bytesRead));
-        bytesRead = fs.readSync(fd, buf, 0, buf.length, null);
-      }
-    } catch {
-      // Raced away mid-read: force a run.
+    if (!hashFileContents(hash, abs)) {
       return null;
-    } finally {
-      if (fd !== undefined) {
-        try {
-          fs.closeSync(fd);
-        } catch {
-          // Best-effort close.
-        }
-      }
     }
     hash.update('\0');
   }
@@ -82,11 +89,9 @@ export function assertSafeStepName(step) {
   return step;
 }
 
-// Plan 186: recursive directory listing hash (names + mtime + size, sorted).
-// Returns false when anything is unobservable (caller forces a run).
-// NOTE: metadata-only by design — content edits that preserve mtime+size
-// (cp -p, same-millisecond rewrites) do not invalidate. All current
-// directory inputs (artwork trees) change mtime on edit.
+// Plan 300: recursive directory content hash (sorted names + streamed file
+// bytes). mtime-only changes from fresh checkouts no longer bust the cache;
+// content edits always invalidate. Returns false when anything is unobservable.
 function hashDirectory(hash, absDir) {
   let entries;
   try {
@@ -102,6 +107,7 @@ function hashDirectory(hash, absDir) {
       if (!hashDirectory(hash, full)) {
         return false;
       }
+      hash.update('\0');
       continue;
     }
     let stat;
@@ -113,7 +119,10 @@ function hashDirectory(hash, absDir) {
     if (!stat.isFile()) {
       return false;
     }
-    hash.update(`${stat.mtimeMs}:${stat.size}\0`);
+    if (!hashFileContents(hash, full)) {
+      return false;
+    }
+    hash.update('\0');
   }
   return true;
 }
@@ -133,7 +142,12 @@ export function writeStepState(step, hash) {
   fs.mkdirSync(STATE_DIR, { recursive: true });
   fs.writeFileSync(
     path.join(STATE_DIR, `${step}.json`),
-    JSON.stringify({ step, hash, updatedAt: new Date().toISOString() }) + '\n'
+    JSON.stringify({
+      step,
+      version: HASH_VERSION,
+      hash,
+      updatedAt: new Date().toISOString(),
+    }) + '\n'
   );
 }
 
@@ -141,7 +155,9 @@ export function shouldSkipStep(step, inputPaths, outputPaths = []) {
   const hash = hashInputFiles(inputPaths);
   if (!hash) return { skip: false, hash: null, reason: 'unobservable-inputs' };
   const state = readStepState(step);
-  if (!state || state.hash !== hash) return { skip: false, hash, reason: 'inputs-changed' };
+  if (!state || state.version !== HASH_VERSION || state.hash !== hash) {
+    return { skip: false, hash, reason: 'inputs-changed' };
+  }
   for (const rel of outputPaths) {
     if (!fs.existsSync(path.resolve(REPO_ROOT, rel))) {
       return { skip: false, hash, reason: 'outputs-missing' };
@@ -221,7 +237,11 @@ function main() {
   }
   const result = spawnSync(cmd[0], cmd.slice(1), { stdio: 'inherit', cwd: REPO_ROOT });
   if (result.status === 0 && decision.hash) {
-    writeStepState(opts.step, decision.hash);
+    // Rehash after the command: some inputs (e.g. assets/images/og/categories)
+    // also contain generated outputs, so the pre-run hash would miss on the
+    // next invocation. Persisting the post-run hash makes the next run skip.
+    const postHash = hashInputFiles(opts.inputs);
+    if (postHash) writeStepState(opts.step, postHash);
   }
   process.exit(result.status ?? 1);
 }

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
@@ -11,6 +12,7 @@ import {
   writeBufferIfChanged,
   fileSha256,
 } from './image-pipeline.mjs';
+import { runTasksBounded } from '../run-parallel.mjs';
 
 // ---------------------------------------------------------------------------
 // Constants from template.py
@@ -21,6 +23,34 @@ export const HEIGHT = 1200;
 
 function jpgVersionToken() {
   return `og_${TEMPLATE_VERSION.toLowerCase()}`;
+}
+
+// Plan 300: single signature for the JPG encode recipe. Stored in the
+// manifest so quality/subsampling changes force a one-time re-encode of
+// every category (SVG-rendered and raster overrides alike).
+function encodeSignature() {
+  return `q${OG_JPG_QUALITY}:${OG_CHROMA_SUBSAMPLING}:mozjpeg:progressive=false`;
+}
+
+function rasterSourceSignature(rasterFile) {
+  return [
+    path.basename(rasterFile),
+    fileSha256(rasterFile),
+    'contain-flatten-white-v1',
+    `${WIDTH}x${HEIGHT}`,
+    TEMPLATE_VERSION,
+    encodeSignature(),
+  ].join(':');
+}
+
+function jpgMatchesPrevious(jpgFile, previousJpg) {
+  if (!previousJpg || previousJpg.file !== path.basename(jpgFile)) return false;
+  if (!previousJpg.sha256 || !fs.existsSync(jpgFile)) return false;
+  try {
+    return fileSha256(jpgFile) === previousJpg.sha256;
+  } catch {
+    return false;
+  }
 }
 
 const PALETTE = [
@@ -521,6 +551,18 @@ function manifestPayload({ records, categoriesDir, iconMapVersion }) {
     const svgFile = safeSlugPath(categoriesDir, slug, '.svg');
     const jpgFile = safeVersionedJpgPath(categoriesDir, slug, versionToken);
     const jpgFileName = path.basename(jpgFile);
+    const jpg = {
+      file: jpgFileName,
+      exists: fs.existsSync(jpgFile),
+      size: fs.existsSync(jpgFile) ? fs.statSync(jpgFile).size : 0,
+      sha256: fs.existsSync(jpgFile) ? fileSha256(jpgFile) : '',
+      width: WIDTH,
+      height: HEIGHT,
+    };
+    const overrideRaster = findOverrideRasterPath(categoriesDir, slug);
+    if (overrideRaster) {
+      jpg.source_signature = rasterSourceSignature(overrideRaster);
+    }
     items[slug] = {
       svg: {
         exists: fs.existsSync(svgFile),
@@ -529,19 +571,13 @@ function manifestPayload({ records, categoriesDir, iconMapVersion }) {
         width: WIDTH,
         height: HEIGHT,
       },
-      jpg: {
-        file: jpgFileName,
-        exists: fs.existsSync(jpgFile),
-        size: fs.existsSync(jpgFile) ? fs.statSync(jpgFile).size : 0,
-        sha256: fs.existsSync(jpgFile) ? fileSha256(jpgFile) : '',
-        width: WIDTH,
-        height: HEIGHT,
-      },
+      jpg,
     };
   }
   return {
     template_version: TEMPLATE_VERSION,
     jpg_version_token: versionToken,
+    encode_signature: encodeSignature(),
     icon_map_version: iconMapVersion,
     managed_slug_pattern: '[a-z0-9_]+',
     slugs,
@@ -641,7 +677,7 @@ async function renderRasterJpgIfChanged(repoRoot, rasterFile, jpgFile) {
 // ---------------------------------------------------------------------------
 export async function ensureCategoryAssets(
   slug,
-  { title = null, repoRoot = null, dryRun = false, force = false } = {}
+  { title = null, repoRoot = null, dryRun = false, force = false, previousManifest = null } = {}
 ) {
   const base = repoRoot ? path.resolve(repoRoot) : REPO_ROOT;
   const managedSlug = normalizeSlugOrRaise(slug);
@@ -661,6 +697,15 @@ export async function ensureCategoryAssets(
   const svgFile = safeSlugPath(categoriesDir, managedSlug, '.svg');
   const jpgFile = safeVersionedJpgPath(categoriesDir, managedSlug, jpgVersionToken());
   const overrideRaster = findOverrideRasterPath(categoriesDir, managedSlug);
+  const manifest = previousManifest ?? loadManifest(manifestPath(base));
+  const forceRender = Boolean(force) || manifest?.encode_signature !== encodeSignature();
+  const previousJpg = manifest?.items?.[managedSlug]?.jpg;
+  const canReuseRaster = Boolean(
+    overrideRaster &&
+      !forceRender &&
+      previousJpg?.source_signature === rasterSourceSignature(overrideRaster) &&
+      jpgMatchesPrevious(jpgFile, previousJpg)
+  );
   let svgChanged;
   let jpgChanged;
   const removedJpgVariants = [];
@@ -669,8 +714,10 @@ export async function ensureCategoryAssets(
     svgChanged = writeTextIfChanged(svgFile, svgPayload);
     try {
       if (overrideRaster) {
-        jpgChanged = await renderRasterJpgIfChanged(base, overrideRaster, jpgFile);
-      } else if (force || svgChanged || !fs.existsSync(jpgFile)) {
+        jpgChanged = canReuseRaster
+          ? false
+          : await renderRasterJpgIfChanged(base, overrideRaster, jpgFile);
+      } else if (forceRender || svgChanged || !fs.existsSync(jpgFile)) {
         jpgChanged = await renderJpgIfChanged(base, svgFile, jpgFile);
       } else {
         jpgChanged = false;
@@ -687,7 +734,9 @@ export async function ensureCategoryAssets(
   } else {
     svgChanged =
       force || !fs.existsSync(svgFile) || fs.readFileSync(svgFile, 'utf8') !== svgPayload;
-    jpgChanged = force || !fs.existsSync(jpgFile) || overrideRaster !== null;
+    jpgChanged = overrideRaster
+      ? !canReuseRaster
+      : forceRender || !fs.existsSync(jpgFile);
     const stale = jpgVariantsForSlug(categoriesDir, managedSlug).filter(
       (p) => path.resolve(p) !== path.resolve(jpgFile)
     );
@@ -737,20 +786,23 @@ export async function syncCategoryAssets({ repoRoot = null, dryRun = false, forc
   const previousManifest = loadManifest(manifestFile);
   const forceByVersion =
     previousManifest.template_version !== TEMPLATE_VERSION ||
-    previousManifest.icon_map_version !== mapping.version;
+    previousManifest.icon_map_version !== mapping.version ||
+    previousManifest.encode_signature !== encodeSignature();
 
-  const generated = [];
-  let anyChanged = false;
-  for (const record of records) {
-    const result = await ensureCategoryAssets(record.slug, {
-      title: record.title,
-      repoRoot: base,
-      dryRun,
-      force: force || forceByVersion,
-    });
-    generated.push(result);
-    anyChanged = anyChanged || Boolean(result.svg_changed) || Boolean(result.jpg_changed);
-  }
+  const tasks = records.map(
+    (record) => async () =>
+      ensureCategoryAssets(record.slug, {
+        title: record.title,
+        repoRoot: base,
+        dryRun,
+        force: force || forceByVersion,
+        previousManifest,
+      })
+  );
+  const generated = await runTasksBounded(tasks, os.cpus().length);
+  let anyChanged = generated.some(
+    (result) => Boolean(result.svg_changed) || Boolean(result.jpg_changed)
+  );
 
   const expectedSlugs = new Set(records.map((r) => r.slug));
   const removed = [];

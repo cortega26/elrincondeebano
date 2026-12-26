@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  HASH_VERSION,
   assertSafeStepName,
   hashInputFiles,
   readStepState,
@@ -38,6 +40,80 @@ describe('preflight-hash unit coverage', () => {
     expect(h1).toMatch(/^[a-f0-9]{64}$/);
     expect(h1).toBe(h2);
     expect(hashInputFiles(['does-not-exist-xyz.txt'])).toBeNull();
+  });
+
+  it('hashes directory file contents and ignores mtime-only changes', () => {
+    fs.mkdirSync(TMP_ABS_DIR, { recursive: true });
+    const file = path.join(TMP_ABS_DIR, 'a.txt');
+    const fixedTime = new Date('2024-01-01T00:00:00Z');
+    fs.writeFileSync(file, 'hello');
+    fs.utimesSync(file, fixedTime, fixedTime);
+    const original = hashInputFiles([TMP_REL_DIR]);
+
+    fs.utimesSync(file, new Date('2025-06-01T00:00:00Z'), new Date('2025-06-01T00:00:00Z'));
+    expect(hashInputFiles([TMP_REL_DIR])).toBe(original);
+
+    // Same size and same mtime as the original read, different bytes.
+    fs.writeFileSync(file, 'world');
+    fs.utimesSync(file, fixedTime, fixedTime);
+    expect(hashInputFiles([TMP_REL_DIR])).not.toBe(original);
+  });
+
+  it('invalidates state written without the current hash version', () => {
+    const hash = hashInputFiles(['package.json']);
+    fs.mkdirSync(STATE_DIR, { recursive: true });
+    fs.writeFileSync(
+      path.join(STATE_DIR, `${TEST_STEP}.json`),
+      JSON.stringify({ step: TEST_STEP, hash, updatedAt: new Date().toISOString() })
+    );
+    expect(shouldSkipStep(TEST_STEP, ['package.json'])).toMatchObject({
+      skip: false,
+      reason: 'inputs-changed',
+    });
+
+    writeStepState(TEST_STEP, hash);
+    expect(readStepState(TEST_STEP)?.version).toBe(HASH_VERSION);
+    expect(shouldSkipStep(TEST_STEP, ['package.json'])).toMatchObject({
+      skip: true,
+      reason: 'unchanged',
+    });
+  });
+
+  it('persists the post-command hash so a self-referential step skips next time', () => {
+    const step = 'vitest-preflight-rehash-tmp';
+    const markerAbs = path.join(TMP_ABS_DIR, 'marker.txt');
+    const stateFile = path.join(STATE_DIR, `${step}.json`);
+    fs.mkdirSync(TMP_ABS_DIR, { recursive: true });
+    fs.writeFileSync(markerAbs, 'before');
+    const script = path.join(REPO_ROOT, 'tools', 'preflight-hash.mjs');
+    const runStep = (value) =>
+      spawnSync(
+        process.execPath,
+        [
+          script,
+          '--step',
+          step,
+          '--inputs',
+          TMP_REL_DIR,
+          '--',
+          process.execPath,
+          '-e',
+          `require('node:fs').writeFileSync(${JSON.stringify(markerAbs)}, ${JSON.stringify(value)})`,
+        ],
+        { cwd: REPO_ROOT, encoding: 'utf8' }
+      );
+    try {
+      const first = runStep('after');
+      expect(first.status).toBe(0);
+      expect(fs.readFileSync(markerAbs, 'utf8')).toBe('after');
+
+      const second = runStep('never');
+      expect(second.status).toBe(0);
+      expect(`${second.stdout}${second.stderr}`).toContain('inputs unchanged, skipping');
+      expect(fs.readFileSync(markerAbs, 'utf8')).toBe('after');
+    } finally {
+      fs.rmSync(stateFile, { force: true });
+    }
   });
 
   it('persists step state and evaluates skip decisions across all reasons', () => {
