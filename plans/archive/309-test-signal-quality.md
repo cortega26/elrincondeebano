@@ -115,10 +115,62 @@ Visibilidad de flakes sin tocar retries: agrega el reporter JSON de Playwright S
 
 ## Done criteria
 
-- [ ] `grep -rn "networkidle" test/e2e-astro` vacío; E2E completa verde; snapshot huérfano borrado
-- [ ] Sin `expect(true)` en observability; el test asserta sobre las líneas capturadas (o el 500 real)
-- [ ] Mutation con 5 archivos en scope, survivors de order/cart triageados, baseline de `AGENTS.md` actualizada con corrida real
-- [ ] Fila 309 en `plans/README.md`
+- [x] `grep -rn "networkidle" test/e2e-astro` vacío; E2E completa verde; snapshot huérfano borrado
+- [x] Sin `expect(true)` en observability; el test asserta sobre las líneas capturadas (o el 500 real)
+- [x] Mutation con 5 archivos en scope, survivors de order/cart triageados, baseline de `AGENTS.md` actualizada con corrida real
+- [x] Fila 309 en `plans/README.md`
+
+## Resultado de ejecución (2026-12-26)
+
+- **Step 0 / desvío de conteo**: el drift check mostró `networkidle` en
+  **95** ocurrencias repartidas en 16 specs (no 86: planes posteriores
+  agregaron `ver-al-mayor`, `ver-alcoholes`, `ver-artesanales-nav`, etc.);
+  se migraron las 95. Snapshot huérfano confirmado (`toHaveScreenshot` = 0).
+- **Observability** (`ce891790`): el primer test ahora se llama
+  "responses carry x-request-id; 404s are not logged as unhandled errors",
+  asserta que el 404 lleva `x-request-id` propio y que `lines` no contiene
+  ninguna línea `unhandled error` ni menciona ese request id;
+  `expect(true).toBe(true)` eliminado. El segundo test (500 real correlado)
+  queda intacto.
+- **E2E readiness** (`81d49e19`): las 95 esperas `waitUntil: 'networkidle'`
+  pasaron a `waitUntil: 'domcontentloaded'` + `waitForReady`
+  (`__APP_READY__`) ya existente o auto-wait de locator; en
+  `storefront-visual-refinement` y `product-detail-content` se agregó el
+  wait de readiness que faltaba. Snapshot
+  `mobile-cart-offcanvas-390x844-…png` borrado. Reporter JSON condicional en
+  CI (`test-results/e2e-report.json` además de `list`; sin tocar retries ni
+  paralelismo): verificado con `CI=1` (expected 97, skipped 2, flaky 0). Cada
+  uno de los 16 specs pasó solo antes de seguir; suite completa final 97
+  passed / 2 skipped en ~22–24 s (antes >80 s por `networkidle`).
+- **Mutation** (`e5d14be0`, ~90 s por corrida, muy por debajo del tope de
+  20 min): desvío documentado — el plan nombraba `printing-quote.js` como
+  "matemática de dinero", pero esa ruta es el controlador DOM (solo E2E);
+  la matemática testeada por `printing-pricing.spec.js` vive en
+  `astro-poc/src/lib/printing-pricing.js`, que es el módulo real agregado a
+  Stryker junto con `sw-registration.js` (total 5 archivos con los 3
+  existentes). Baseline nueva: **89.56% total / 91.77% covered** (892
+  killed, 80 survived, 24 no cov), por archivo: `printing-pricing.js`
+  98.79% (163/1/1), `cart-view.js` 97.00% (226/4/3), `order-submit.js`
+  96.88% (186/4/2), `storefront-state.ts` 78.16% (272/58/18),
+  `sw-registration.js` 77.59% (45/13/0). Triage de order/cart: se
+  endurecieron tests de `order-submit` (contrato DOM del summary, subtotal
+  con qty>1, limpieza de stale, errores ausentes, payload de
+  `afterOrderRecorded`, `_blank`, restore falsy, inserción del error inline)
+  y `cart-view` (`test/cart-view.dom-contract.spec.js`: contrato DOM completo,
+  fallbacks de ids, empty/post-send, targeted update/removal, animateTotal,
+  syncs); también mensajes/validaciones de printing y ancla `sw=on` de SW.
+  Survivors restantes documentados como equivalentes/defensivos: cart-view
+  (branch `changedItemId && .cart-item` y `shareRow.remove()` redundante
+  antes de `replaceChildren`), order-submit (sentinel de `unavailableIds`
+  no-array y guard `waWindow && typeof === object` con try/catch interno),
+  printing-pricing (`value === undefined` redundante con el rechazo
+  NaN/non-safe-integer) y sw-registration (early-return/catch/fallbacks
+  vacíos que no cambian el predicado). `storefront-state.ts` conserva su
+  baseline 78.16% (fuera del foco order/cart de este plan).
+- **Verificación**: `npm test` → root 95 archivos/671 tests, admin 134/1078,
+  MCP 10/94; `npm run typecheck` exit 0; `npm run lint` 0 errors; E2E
+  completa 97 passed/2 skipped; `check-plan-archive` OK. `AGENTS.md`
+  actualizado con baseline y exclusión de `storefront.js`.
 
 ## STOP conditions
 
