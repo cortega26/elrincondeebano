@@ -1,7 +1,7 @@
 {
   "version": "20260831-204136",
-  "last_updated": "2026-12-25T19:01:15.290Z",
-  "rev": 130,
+  "last_updated": "2026-12-25T19:21:18.005Z",
+  "rev": 144,
   "schema_version": 1,
   "products": [
     {
@@ -120,13 +120,13 @@
       "description": "Vino tinto • Botella 750mL • 13,5° G.L.",
       "price": 5900,
       "discount": 0,
-      "stock": true,
+      "stock": false,
       "category": "Vinos",
       "image_path": "assets/images/vinos/Carmenere Reserva Chivilingo Cousiño-Macul botella 750mL.webp",
       "image_avif_path": "assets/images/vinos/Carmenere Reserva Chivilingo Cousiño-Macul botella 750mL.avif",
       "order": 3,
       "is_archived": false,
-      "rev": 3,
+      "rev": 4,
       "field_last_modified": {
         "price": {
           "ts": "2025-10-14T15:11:28.299Z",
@@ -136,10 +136,10 @@
           "changeset_id": null
         },
         "stock": {
-          "ts": "2026-12-05T20:30:51.960Z",
+          "ts": "2026-12-25T19:16:08.994Z",
           "by": "admin",
-          "rev": 3,
-          "base_rev": 2,
+          "rev": 4,
+          "base_rev": 3,
           "changeset_id": null
         }
       },
@@ -1734,19 +1734,19 @@
       "description": "Vino tinto • Botella de 750mL • 13,5° G.L.",
       "price": 8900,
       "discount": 0,
-      "stock": false,
+      "stock": true,
       "category": "Vinos",
       "image_path": "assets/images/vinos/Vino Diablo Deep Carmenere.webp",
       "image_avif_path": "assets/images/vinos/Vino Diablo Deep Carmenere.avif",
       "order": 43,
       "is_archived": false,
-      "rev": 1,
+      "rev": 2,
       "field_last_modified": {
         "stock": {
-          "ts": "2025-11-07T22:32:55.954Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-25T19:19:02.745Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
           "changeset_id": null
         }
       },
@@ -2275,14 +2275,22 @@
       "description": "Vino tinto • Botella de 750mL • 13,5° G.L.",
       "price": 7000,
       "discount": 500,
-      "stock": true,
+      "stock": false,
       "category": "Vinos",
       "image_path": "assets/images/vinos/Misiones de Rengo Carmenere Reserva botella 750mL.webp",
       "image_avif_path": "assets/images/vinos/Misiones de Rengo Carmenere Reserva botella 750mL.avif",
       "order": 66,
       "is_archived": false,
-      "rev": 1,
-      "field_last_modified": {},
+      "rev": 2,
+      "field_last_modified": {
+        "stock": {
+          "ts": "2026-12-25T19:17:04.547Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
+          "changeset_id": null
+        }
+      },
       "id": "p-af1d9464a490"
     },
     {
@@ -2320,34 +2328,70 @@
       "description": "Vino tinto • Botella de 750mL • 14° G.L.",
       "price": 12000,
       "discount": 2100,
-      "stock": true,
+      "stock": false,
       "category": "Vinos",
       "image_path": "assets/images/vinos/Cabernet Sauvignon Gran Reserva Misiones de Rengo botella 750mL.webp",
       "image_avif_path": "assets/images/vinos/Cabernet Sauvignon Gran Reserva Misiones de Rengo botella 750mL.avif",
       "order": 69,
-      "is_archived": false,
-      "rev": 1,
-      "field_last_modified": {},
+      "is_archived": true,
+      "rev": 3,
+      "field_last_modified": {
+        "stock": {
+          "ts": "2026-12-25T19:19:39.783Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
+          "changeset_id": null
+        },
+        "is_archived": {
+          "ts": "2026-12-25T19:21:18.005Z",
+          "by": "admin",
+          "rev": 3,
+          "base_rev": 2,
+          "changeset_id": null
+        }
+      },
       "id": "p-690f41549c82"
     },
     {
-      "name": "Misiones de Rengo • Carmenere Gran Reserva Black 2022",
+      "name": "Misiones de Rengo • Carmenere Gran Reserva Black 2021",
       "description": "Vino tinto • Botella de 750mL • 14° G.L.",
-      "price": 12000,
-      "discount": 2100,
-      "stock": false,
+      "price": 14500,
+      "discount": 4600,
+      "stock": true,
       "category": "Vinos",
       "image_path": "assets/images/vinos/Carmenere Gran Reserva Misiones de Rengo botella 750mL.webp",
       "image_avif_path": "assets/images/vinos/Carmenere Gran Reserva Misiones de Rengo botella 750mL.avif",
       "order": 70,
       "is_archived": false,
-      "rev": 1,
+      "rev": 9,
       "field_last_modified": {
         "stock": {
-          "ts": "2025-11-07T22:33:20.914Z",
-          "by": "offline",
-          "rev": 0,
-          "base_rev": 0,
+          "ts": "2026-12-25T19:19:42.359Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
+          "changeset_id": null
+        },
+        "name": {
+          "ts": "2026-12-25T19:19:56.706Z",
+          "by": "admin",
+          "rev": 3,
+          "base_rev": 2,
+          "changeset_id": null
+        },
+        "price": {
+          "ts": "2026-12-25T19:21:04.006Z",
+          "by": "admin",
+          "rev": 8,
+          "base_rev": 7,
+          "changeset_id": null
+        },
+        "discount": {
+          "ts": "2026-12-25T19:21:04.006Z",
+          "by": "admin",
+          "rev": 9,
+          "base_rev": 7,
           "changeset_id": null
         }
       },
@@ -3904,14 +3948,22 @@
       "description": "Vino tinto • Botella de 750mL • 13,5° G.L.",
       "price": 8900,
       "discount": 0,
-      "stock": true,
+      "stock": false,
       "category": "Vinos",
       "image_path": "assets/images/vinos/Vino Diablo Malbec.webp",
       "image_avif_path": "assets/images/vinos/Vino Diablo Malbec.avif",
       "order": 119,
       "is_archived": false,
-      "rev": 1,
-      "field_last_modified": {},
+      "rev": 2,
+      "field_last_modified": {
+        "stock": {
+          "ts": "2026-12-25T19:18:23.246Z",
+          "by": "admin",
+          "rev": 2,
+          "base_rev": 1,
+          "changeset_id": null
+        }
+      },
       "id": "p-bece76dda39b"
     },
     {
@@ -6746,8 +6798,8 @@
     },
     {
       "name": "Artesanal • Mayonesa casera",
-      "description": "Pote de 250 g",
-      "price": 3500,
+      "description": "Envase de 450 mL",
+      "price": 4500,
       "discount": 0,
       "stock": true,
       "category": "Artesanales",
@@ -6755,7 +6807,7 @@
       "image_avif_path": "assets/images/artesanal/artesanal-mayonesa-casera.avif",
       "order": 203,
       "is_archived": false,
-      "rev": 7,
+      "rev": 9,
       "field_last_modified": {
         "name": {
           "ts": "2026-12-13T18:49:07.000Z",
@@ -6765,10 +6817,10 @@
           "changeset_id": null
         },
         "price": {
-          "ts": "2026-12-13T18:49:07.000Z",
-          "by": "git",
-          "rev": 1,
-          "base_rev": 0,
+          "ts": "2026-12-25T19:08:26.078Z",
+          "by": "admin",
+          "rev": 9,
+          "base_rev": 7,
           "changeset_id": null
         },
         "stock": {
@@ -6790,6 +6842,13 @@
           "by": "admin",
           "rev": 7,
           "base_rev": 5,
+          "changeset_id": null
+        },
+        "description": {
+          "ts": "2026-12-25T19:08:26.078Z",
+          "by": "admin",
+          "rev": 8,
+          "base_rev": 7,
           "changeset_id": null
         }
       },
@@ -6797,8 +6856,8 @@
     },
     {
       "name": "Artesanal • Nata",
-      "description": "Pote de 250 g de nata cremosa",
-      "price": 3000,
+      "description": "Envase de 450 mL",
+      "price": 3500,
       "discount": 0,
       "stock": true,
       "category": "Artesanales",
@@ -6806,7 +6865,7 @@
       "image_avif_path": "assets/images/artesanal/artesanal-nata.avif",
       "order": 204,
       "is_archived": false,
-      "rev": 7,
+      "rev": 9,
       "field_last_modified": {
         "name": {
           "ts": "2026-12-13T18:49:07.000Z",
@@ -6816,10 +6875,10 @@
           "changeset_id": null
         },
         "price": {
-          "ts": "2026-12-13T18:49:07.000Z",
-          "by": "git",
-          "rev": 1,
-          "base_rev": 0,
+          "ts": "2026-12-25T19:09:01.112Z",
+          "by": "admin",
+          "rev": 9,
+          "base_rev": 7,
           "changeset_id": null
         },
         "stock": {
@@ -6841,6 +6900,13 @@
           "by": "admin",
           "rev": 7,
           "base_rev": 5,
+          "changeset_id": null
+        },
+        "description": {
+          "ts": "2026-12-25T19:09:01.112Z",
+          "by": "admin",
+          "rev": 8,
+          "base_rev": 7,
           "changeset_id": null
         }
       },
