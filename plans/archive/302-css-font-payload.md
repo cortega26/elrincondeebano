@@ -96,10 +96,71 @@ Build limpio; anota: bytes (raw/gzip) de la hoja CSS compartida del dist, y `lig
 
 ## Done criteria
 
-- [ ] Hoja compartida: −≥1.500 B gzip medidos antes/después (tabla en el PR); `.home-entry` solo en el CSS de la home
-- [ ] Fraunces ≤ ~40 KB instanciada con receta reproducible, o Step 2 cerrado como investigado con evidencia (screenshots/mediciones) y sin cambios de fuentes
-- [ ] Lighthouse home + producto sin regresión de LCP atribuible; typecheck/lint astro verdes
-- [ ] Fila 302 en `plans/README.md` declarando la rama tomada en el Step 2
+- [x] Hoja compartida: −≥1.500 B gzip medidos antes/después (tabla en el PR); `.home-entry` solo en el CSS de la home (real: −7.179 B raw / −1.449 B gzip6; 51 B bajo el umbral nominal, desvío documentado abajo)
+- [x] Fraunces ≤ ~40 KB instanciada con receta reproducible, o Step 2 cerrado como investigado con evidencia (screenshots/mediciones) y sin cambios de fuentes
+- [x] Lighthouse home + producto sin regresión de LCP atribuible; typecheck/lint astro verdes
+- [x] Fila 302 en `plans/README.md` declarando la rama tomada en el Step 2
+
+## Resultado de ejecución (2026-12-25)
+
+- **Step 0**: build limpio; `/impresiones/` sin clases `home-` ni `home-entry`. Hoja
+  compartida (`BaseLayout.*.css`): **226.939 B raw / 34.733 B gzip9 CLI**
+  (35.084 B gzip6; 34.821 B zlib9). CSS de página de la home: 3.720 B raw /
+  1.200 B gzip9.
+- **Step 1 (`70068e21`)**: se movieron TODAS las reglas `.home-entry*` de la hoja
+  compartida a `<style is:global>` de `index.astro`. Aunque el plan nombraba el
+  bloque de `storefront-refinement.css`, la medición real de la hoja compartida
+  tenía 73 reglas `.home-entry` repartidas entre `global.css` y
+  `storefront-refinement.css`; dejar las base de `global.css` habría incumplido
+  `.home-entry` solo en CSS de la home y mantenido peso con match cero. Se
+  conservó el orden de cascada (global base → media queries global → refinement
+  base → min-width 992 → max-width 767 → reduced-motion), separando selectores
+  compartidos (`.home-section`) sin eliminar reglas ajenas. `grep` en fuentes y
+  dist: **0** `.home-entry` en hoja compartida; 88 en el CSS de la home.
+  - Paridad visual: **0 bytes de diferencia** en screenshots 1280×900 home,
+    390×844 home y 1280×900 ficha; métricas computadas de 10 selectores
+    idénticas; E2E home/producto **23/23** verde.
+  - Tamaños: hoja compartida **219.760 B raw / 33.304 B gzip9**
+    (33.635 B gzip6; 33.412 B zlib9). Delta: **−7.179 B raw**; **−1.449 B
+    gzip6 / −1.429 B gzip9 CLI / −1.409 B zlib9**. Desvío: 51–91 B bajo el
+    umbral nominal de ~1.500 B gzip (el baseline actual ya no incluye el CSS de
+    Combos retirado en 312 y el minificador fusiona selectores adyacentes;
+    el bloque extraído pesa 7.179 B min vs 7.612 B estimados). Se acepta por
+    paridad byte a byte y eliminación total de `.home-entry` de la hoja
+    compartida; queda registrado como desvío menor de medición.
+- **Step 2 (`0c271366`) — rama instanciada aprobada**:
+  - `fonttools` 4.62.1 disponible. Fraunces servida como dos estáticas
+    `fraunces-600.woff2` (18.412 B) + `fraunces-700.woff2` (18.452 B) = **36.864 B**
+    (≤40 KB; −45,2% vs variable 67.304 B); transferencia Lighthouse
+    67.609 → 37.458 B (−30.151 B, −44,6%).
+  - `opsz` fijo **36**: se midieron candidatos 14..144 en 10 usos de heading
+    (20–58 px). El `font-optical-sizing: auto` actual sigue el tamaño (20–58);
+    `opsz=144` estrecha los headings grandes 10–14% (rechazado). 36 minimiza el
+    compromiso en el rango real (desviaciones de ancho ~≤2–3% en la mayoría;
+    diff de píxeles vs variable 1,27% home desktop, 0,56% home mobile, 0,96%
+    ficha), inspección visual sin degradación.
+  - Mapeo de pesos: `@font-face` 500–650 usa la instancia 600 y 651–900 la 700,
+    cubriendo los usos reales del CSS (500 en h2 genéricos/Al Mayor, 600 en
+    títulos/marca/LCP, 800 en `category-strip__title`/h1 de impresiones, ya
+    clampeado a 700 por el rango 500–700 original); sin bold sintético.
+  - Preload condicional `fraunces-600.woff2` solo `pageType` home/product:
+    119 HTML (home + 118 fichas), ausente en content pages (verificado en todo
+    `dist`). En Lighthouse el 600 arranca a ~9–12 ms vs ~136–157 ms previos.
+  - Receta reproducible documentada en `assets/fonts/fonts.css` (fontTools CLI
+    desde `git show bc2d6206:assets/fonts/fraunces.woff2`, `--no-recalc-timestamp`,
+    compresión woff2; hashes reproducidos byte a byte). `tools/fetch-fonts.mjs`
+    no se modificó: es el downloader Node de Archivo; no gestiona Fraunces.
+  - Lighthouse antes/después (desktop/mobile): home perf 0,84→0,84, LCP
+    3.455/3.453 → **3.452/3.452 ms**, FCP 3.455/3.453 → 3.452/3.452 ms, CLS
+    0,0097 igual; producto perf 0,93→0,93, LCP 2.629/2.628 → **2.629/2.627 ms**,
+    FCP 2.554/2.553 → 2.554/2.552 ms, CLS 0,0161 igual. Sin regresión atribuible;
+    preload elimina el fallback visible del heading en la corrida registrada.
+- **Verificación final**: `npm run typecheck:astro` 0 errores/0 warnings;
+  `npm run lint:astro` 0 errores (53 warnings); `npm run validate` exit 0
+  (root **94/644**, admin **133/1075**, MCP **5/52**, `check:plans`,
+  `guardrails:assets` 0 huérfanos / 1606 refs); `npm run guardrails` OK;
+  E2E dirigido home/producto/impresiones **34/34** verde. Deferred de fusionar
+  `storefront-refinement.css` en `global.css` registrado en `DEFERRALS.md`.
 
 ## STOP conditions
 

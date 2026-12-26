@@ -54,6 +54,7 @@
 | Persistir el change-set del purge de `DELETE /products/:id` para habilitar undo desde la UI | plan 298 — la ruta crea y aplica el set pero no lo guarda; decisión de producto del dueño | El dueño pide deshacer un borrado definitivo desde la UI, o se decide persistir el purge | 2026-12-25 / decisión de producto | DEFERRED |
 | Blindar `writeCatalog` con validación de schema para todos los writers | plan 298 — el camino que mutaba sin validar (sync pull) quedó cerrado; no se cambia el contrato de `writeCatalog` para otros callers | Aparece otro caller que arme catálogos a mano o un test demuestra escritura inválida fuera de sync | 2026-12-25 / nuevo caller de escritura | DEFERRED |
 | Endurecer el schema de textos del catálogo (caracteres permitidos en nombre/descripción) | plan 299 — el fixture JSDOM de `safeScriptJSON` pasó sin cambios del escaper; texto libre seguro por construcción | El fixture de parseo falla o aparece un consumidor que interprete los textos sin escapar | 2026-12-25 / evidencia de corrupción | DEFERRED |
+| Fundir `storefront-refinement.css` en `global.css` (43 selectores en ambos) | plan 302 (maintenance note) — requiere auditoría visual componente por componente; fuera del valor del plan | Un revamp toque ambas hojas a la vez o el CSS duplicado cause una regresión de cascada | 2026-12-25 / próximo revamp visual | DEFERRED |
 
 ## Resolved
 
