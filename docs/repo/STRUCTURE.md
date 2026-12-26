@@ -2,15 +2,16 @@
 
 ## npm workspace layout
 
-This repo has a root package and two workspaces (`astro-poc`,
-`admin/content-manager`). The root lockfile installs all three with one
-deterministic command:
+This repo has a root package and three workspaces (`astro-poc/`,
+`admin/content-manager/`, `admin/business-mcp/`). The root lockfile installs
+all four packages with one deterministic command:
 
 ```bash
 npm run bootstrap
 ```
 
-Do not run a separate install inside `astro-poc/`.
+Do not run a separate install inside `astro-poc/`, `admin/content-manager/`,
+or `admin/business-mcp/`.
 
 The canonical cold-start instructions live in
 [`docs/onboarding/BOOTSTRAP.md`](../onboarding/BOOTSTRAP.md).
@@ -19,23 +20,24 @@ The canonical production build is always `npm run build` from the repo root — 
 
 ## Directory reference
 
-| Directory    | Role                                                                                                                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `astro-poc/` | **Active production storefront.** Astro app; `npm run build` outputs to `astro-poc/dist/`.                                                                                             |
-| `data/`      | Shared build inputs: `product_data.json`, `categories.json`, `category_registry.json`. Read by preflight and the Astro build.                                                          |
-| `assets/`    | Source images, fonts, CSS. Processed by preflight image pipelines before the Astro build consumes them.                                                                                |
-| `tools/`     | Build-time and CI scripts (image generation, guardrails, preflight, live-contract monitors). Not shipped to the browser.                                                               |
-| `scripts/`   | Operator helpers: local dev server, smoke checklist, CI utilities.                                                                                                                     |
-| `test/`      | Vitest specs (`*.spec.{js,ts}`), contract/guardrail suites, and Playwright E2E (`test/e2e-astro/`).                                                                                    |
-| `static/`    | Static files copied verbatim into `astro-poc/dist/` by the build.                                                                                                                      |
-| `config/`    | Shared config inputs consumed by tooling (e.g., `category_og_icon_map.json`).                                                                                                          |
-| `infra/`     | Cloudflare Workers config (`wrangler.toml`) for edge security headers. Not part of the static build.                                                                                   |
-| `admin/`     | TypeScript Content Manager (Fastify + React + Vite): admin canónico; CI vía `admin.yml` (working-dir `admin/content-manager/`). El manager Python/Tkinter fue retirado (plan 069/111). |
-| `reports/`   | Generated evidence; ignored by default, with selected baselines committed explicitly.                                                                                                  |
-| `output/`    | Playwright trace/report output. Not committed.                                                                                                                                         |
-| `coverage/`  | Test coverage output. Not committed.                                                                                                                                                   |
-| `_archive/`  | Dead code preserved for reference only. Never imported or built.                                                                                                                       |
-| `_products/` | Raw product data backups. Not part of any build or test.                                                                                                                               |
+| Directory                | Role                                                                                                                                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `astro-poc/`             | **Active production storefront.** Astro app; `npm run build` outputs to `astro-poc/dist/`.                                                                                                                       |
+| `data/`                  | Shared build inputs: `product_data.json`, `categories.json`, `category_registry.json`. Read by preflight and the Astro build.                                                                                    |
+| `assets/`                | Source images, fonts, CSS. Processed by preflight image pipelines before the Astro build consumes them.                                                                                                          |
+| `tools/`                 | Build-time and CI scripts (image generation, guardrails, preflight, live-contract monitors). Not shipped to the browser.                                                                                         |
+| `scripts/`               | Operator helpers: local dev server, smoke checklist, CI utilities.                                                                                                                                               |
+| `test/`                  | Vitest specs (`*.spec.{js,ts}`), contract/guardrail suites, and Playwright E2E (`test/e2e-astro/`).                                                                                                              |
+| `static/`                | Static files copied verbatim into `astro-poc/dist/` by the build.                                                                                                                                                |
+| `config/`                | Shared config inputs consumed by tooling (e.g., `category_og_icon_map.json`).                                                                                                                                    |
+| `infra/`                 | Cloudflare Workers config (`wrangler.toml`) for edge security headers. Not part of the static build.                                                                                                             |
+| `admin/content-manager/` | TypeScript Content Manager (Fastify + React + Vite): admin canónico; CI vía `admin.yml` (working-dir `admin/content-manager/`). El manager Python/Tkinter fue retirado (plan 069/111).                           |
+| `admin/business-mcp/`    | Local stdio MCP client (TypeScript) over the Content Manager API: agent catalog/publication tools with write guards; CI `unit-tests-mcp` (`ci.yml`) + `test-business-mcp` (`admin.yml`); `npm run mcp:validate`. |
+| `reports/`               | Generated evidence; ignored by default, with selected baselines committed explicitly.                                                                                                                            |
+| `output/`                | Playwright trace/report output. Not committed.                                                                                                                                                                   |
+| `coverage/`              | Test coverage output. Not committed.                                                                                                                                                                             |
+| `_archive/`              | Dead code preserved for reference only. Never imported or built.                                                                                                                                                 |
+| `_products/`             | Raw product data backups. Not part of any build or test.                                                                                                                                                         |
 
 ## Data flow
 
@@ -52,9 +54,10 @@ config/ ─────────────────┘                  
 ## Key agent entry points
 
 - **Storefront source:** `astro-poc/src/`
-- **Product/category data:** `data/product_data.json` + `admin/`
+- **Product/category data:** `data/product_data.json` + `admin/content-manager/`
+- **Agent catalog client:** `admin/business-mcp/` (`npm run mcp:validate`)
 - **Build pipeline:** `tools/` + root `package.json` scripts
-- **Tests:** `test/` + `npm test` + `npm run test:e2e`
+- **Tests:** `test/` + `npm test` (root + admin + Business MCP Vitest) + `npm run test:e2e`
 - **Edge config (headers/CSP):** `infra/cloudflare/` — not the Astro source
 - **Machine-readable map:** `docs/repo/ACTIVE_SURFACES.json`
 
@@ -66,7 +69,8 @@ config/ ─────────────────┘                  
 - `scripts/`: operator helpers (local servers, smoke runs, CI helpers).
 - `test/` + `cypress/`: suites live in `test/` (Vitest + `test/e2e-astro/` Playwright); `cypress/` retired long ago.
 - `docs/`: operational, architecture, and audit documentation.
-- `admin/`: TypeScript Content Manager (plan 127); the Python manager was retired (plan 069/111).
+- `admin/content-manager/`: TypeScript Content Manager (plan 127); the Python manager was retired (plan 069/111).
+- `admin/business-mcp/`: local stdio MCP client over the Content Manager API (plan 296).
 - `astro-poc/`: active Astro storefront source and generated deploy output in `astro-poc/dist/`.
 - `_archive/legacy-storefront/`: retired EJS templates, builders, and tests kept only as historical reference.
 

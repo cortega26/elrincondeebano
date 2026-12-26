@@ -21,17 +21,18 @@ Keep `.nvmrc`, `.node-version`, `.tool-versions`, CI workflows, and
 
 ## Why use the bootstrap command?
 
-This repository is an npm workspace with three packages:
+This repository is an npm workspace with a root package and three workspaces:
 
 - `/`
 - `astro-poc/`
 - `admin/content-manager/`
+- `admin/business-mcp/` (local stdio MCP client over the Content Manager API)
 
-The root lockfile covers all three packages, and `npm run bootstrap` currently
+The root lockfile covers all four packages, and `npm run bootstrap` currently
 wraps the correct deterministic root install (`npm ci`). Use the named command
 so the onboarding contract remains stable if installation steps change later.
-Do not run a second install inside `astro-poc/` or
-`admin/content-manager/`.
+Do not run a second install inside `astro-poc/`, `admin/content-manager/` or
+`admin/business-mcp/`.
 
 ## Optional environment setup
 

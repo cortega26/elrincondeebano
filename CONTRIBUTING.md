@@ -56,9 +56,10 @@ npm run validate
 For individual steps:
 
 ```bash
-npm run lint             # root JS + dedicated astro-poc lint
-npm run typecheck        # Astro check + admin tsc (legacy tree retired, plan 155)
-npm test                 # root Vitest + admin Vitest
+npm run lint             # root JS + astro-poc + admin + Business MCP lint
+npm run typecheck        # Astro check + admin tsc + Business MCP tsc + E2E types
+npm test                 # root Vitest + admin Vitest + Business MCP Vitest
+npm run mcp:validate     # Business MCP lint + typecheck + test + build
 npm run build            # preflight pipeline + Astro build
 npm run guardrails:assets  # orphan-asset check
 ```
@@ -114,17 +115,18 @@ See [AGENTS.md](AGENTS.md#checklist-pr-mínimo) for the full machine-readable ch
 
 ## Key directories
 
-| Path                                | Purpose                                                                                        |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `astro-poc/`                        | Production Astro storefront — the canonical runtime                                            |
-| `data/`                             | Shared source data (product catalog, categories) — read-only input to build                    |
-| `assets/`                           | Shared source images and fonts — read-only input to build                                      |
-| `astro-poc/src/scripts/storefront/` | Typed storefront JS modules (cart, state, observability)                                       |
-| `test/`                             | All unit, contract, guardrail, and integration tests                                           |
-| `tools/`                            | Preflight pipeline scripts run before Astro build                                              |
-| `scripts/`                          | Developer utility scripts (smoke, dev server, image conversion)                                |
-| `admin/content-manager/`            | TypeScript Content Manager: Fastify API + React SPA (plan 127; Python admin retired, plan 069) |
-| `docs/`                             | All architectural, operational, and decision documentation                                     |
+| Path                                | Purpose                                                                                                   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `astro-poc/`                        | Production Astro storefront — the canonical runtime                                                       |
+| `data/`                             | Shared source data (product catalog, categories) — read-only input to build                               |
+| `assets/`                           | Shared source images and fonts — read-only input to build                                                 |
+| `astro-poc/src/scripts/storefront/` | Typed storefront JS modules (cart, state, observability)                                                  |
+| `test/`                             | All unit, contract, guardrail, and integration tests                                                      |
+| `tools/`                            | Preflight pipeline scripts run before Astro build                                                         |
+| `scripts/`                          | Developer utility scripts (smoke, dev server, image conversion)                                           |
+| `admin/content-manager/`            | TypeScript Content Manager: Fastify API + React SPA (plan 127; Python admin retired, plan 069)            |
+| `admin/business-mcp/`               | Local stdio MCP client for agent catalog operations over the Content Manager API (`npm run mcp:validate`) |
+| `docs/`                             | All architectural, operational, and decision documentation                                                |
 
 For the full data-flow and module-boundary map see [docs/architecture/CODEBASE_MAP.md](docs/architecture/CODEBASE_MAP.md).
 
@@ -142,10 +144,27 @@ npm run admin:dev:web  # SPA only (Vite :5173, HMR)
 See [admin/content-manager/README.md](admin/content-manager/README.md) for the
 full admin workflows (certify, parity, rollback drills).
 
+## Business MCP (TypeScript)
+
+The local stdio MCP client lives in `admin/business-mcp/`. It is a client of
+the Content Manager API (not a direct JSON writer) and exposes catalog,
+publication, and PR-merge tools to agents. Writes are disabled unless
+`EBANO_ALLOW_WRITES=1`; the admin must already be running.
+
+```bash
+npm run mcp:validate     # lint + typecheck + Vitest + build
+npm run mcp:build        # tsc → admin/business-mcp/dist/index.js
+npm run mcp:test:coverage
+```
+
+See [admin/business-mcp/README.md](admin/business-mcp/README.md) for client
+configuration (Codex, Claude Code, OpenCode) and environment variables.
+
 ## Adding a test
 
 - **Storefront unit/contract:** `test/<name>.spec.js` using **Vitest** (`describe`, `it`, `expect`, `vi`) — patterns in `vitest.config.mts`.
 - **Admin unit/contract:** `admin/content-manager/test/` using Vitest (see that workspace's README).
+- **Business MCP:** `admin/business-mcp/test/` using Vitest (`npm run mcp:test`; no network, fake AdminApi).
 - **E2E:** storefront specs in `test/e2e-astro/`, admin specs in `admin/content-manager/test/e2e/` (Playwright; every suite ships its runnable config + script). `npm run bootstrap` does not download browsers: run `npx playwright install chromium` once before the first E2E run (see [docs/onboarding/BOOTSTRAP.md](docs/onboarding/BOOTSTRAP.md)).
 
 Run `npm test` after adding a test to confirm it integrates with the full suite.

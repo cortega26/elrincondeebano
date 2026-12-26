@@ -8,11 +8,14 @@
     "task_router": "docs/START_HERE.md",
     "codebase_map": "docs/architecture/CODEBASE_MAP.md",
     "repo_structure": "docs/repo/STRUCTURE.md",
-    "deferrals": "docs/operations/DEFERRALS.md"
+    "deferrals": "docs/operations/DEFERRALS.md",
+    "agent_protocols": ["docs/GEMINI.md", "docs/impeccable.md"],
+    "business_mcp": "admin/business-mcp/README.md"
   },
   "validation": {
     "fast_gate": "npm run validate",
-    "release_gate": "npm run validate:release"
+    "release_gate": "npm run validate:release",
+    "mcp_gate": "npm run mcp:validate"
   },
   "workflows": [
     ".github/workflows/admin.yml",

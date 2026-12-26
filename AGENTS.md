@@ -1,8 +1,8 @@
 # AGENTS
 
-**El Rincón de Ébano** — storefront estático Astro + Content Manager local.
+**El Rincón de Ébano** — storefront estático Astro + Content Manager local + cliente MCP de negocio.
 Runtime: Node 24.x únicamente (`engines: >=24 <25`).
-Última actualización: 2026-11-12.
+Última actualización: 2026-12-26.
 
 **Content Manager**: la aplicación canónica es `admin/content-manager/`
 (TypeScript: Fastify + React + Vite + TS7). El manager Python/Tkinter
@@ -18,13 +18,18 @@ es revertible). El prototipo Streamlit (`admin/web/`) fue retirado del repo.
 - **`admin/content-manager/`** — Content Manager TS. Todo se maneja con
   `npm run admin:*` (dev, build, test, parity, shadow-read, certify, doctor,
   drills de rollback con `scripts/rollback-drill.ts`).
+- **`admin/business-mcp/`** — cliente MCP local (stdio, TypeScript) sobre la API
+  del Content Manager: catálogo, publicación y merge de PRs para agentes, con
+  escrituras bloqueadas por defecto (`EBANO_ALLOW_WRITES=1`). Se maneja con
+  `npm run mcp:*` (`mcp:validate`, `mcp:build`, `mcp:dev`); ver
+  [`admin/business-mcp/README.md`](admin/business-mcp/README.md).
 - **`data/` + `assets/`** — catálogo autoritativo (ADR 0009). El admin escribe
   en el repo; el storefront lo consume en build. Cualquier cambio de catálogo,
   taxonomía o assets obliga a `guardrails:assets`.
-- **`plans/`** — planes de implementación activos (índice: `plans/README.md`,
-  planes 001–295 y 297 cerrados/archivados; Auditoría 13 (280–295) cerrada — el
-  README es la fuente de estado). `docs/audit/` conserva auditorías antiguas, no
-  el estado actual.
+- **`plans/`** — planes de implementación activos (índice: `plans/README.md`;
+  el README es la fuente de estado). Activos ahora: 296 (MCP de negocio, en
+  progreso) y 305–311 (auditoría 14); el resto está cerrado/archivado.
+  `docs/audit/` conserva auditorías antiguas, no el estado actual.
 
 ## Comandos clave
 
@@ -32,9 +37,10 @@ es revertible). El prototipo Streamlit (`admin/web/`) fue retirado del repo.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run dev`              | Astro dev del storefront. El admin es `npm run admin:dev`.                                                                                                          |
 | `npm run build`            | **Preflight completo** (categories:sync → generación de imágenes → validación) + build Astro. Lento; usa `npm run build:fast` para iterar sin preflight.            |
-| `npm test`                 | **Dos runners vitest**: root (`test/`) + `npm run admin:test`.                                                                                                      |
-| `npm run typecheck`        | Astro check + admin tsc (el árbol legacy se retiró a echo, plan 155).                                                                                               |
-| `npm run lint`             | Cubre root (`lint:root`) + `astro-poc/` (`lint:astro`) + `admin/content-manager/` (`admin:lint`, mirrors CI).                                                       |
+| `npm test`                 | **Tres suites vitest**: root (`test/`) + `npm run admin:test` + `npm run mcp:test`.                                                                                 |
+| `npm run typecheck`        | Astro check + admin tsc + Business MCP tsc + typecheck de E2E.                                                                                                      |
+| `npm run lint`             | Cubre root (`lint:root`) + `astro-poc/` (`lint:astro`) + `admin/content-manager/` (`admin:lint`) + `admin/business-mcp/` (`mcp:lint`), mirrors CI.                  |
+| `npm run mcp:validate`     | Gate del Business MCP: `mcp:lint` + `mcp:typecheck` + `mcp:test` + `mcp:build` (`admin/business-mcp/`).                                                             |
 | `npm run test:e2e`         | Playwright sobre `test/e2e-astro/` (config `playwright.astro.config.ts`). **Hace un build completo primero**; con `PLAYWRIGHT_SKIP_BUILD=1` reusa `astro-poc/dist`. |
 | `npm run validate`         | lint → typecheck → check:e2e-selectors → build → test → check:plans → guardrails:assets.                                                                            |
 | `npm run validate:release` | Gate de release (añade e2e + live share-preview probe; audits run separately in `security-audit.yml`).                                                              |
@@ -116,10 +122,10 @@ npm run validate:release
 
 ## Checklist PR mínimo
 
-- [ ] `lint` + `typecheck` en verde. Nota: el lint root ignora `astro-poc/` y
-      `admin/content-manager/`; esos paquetes los cubren sus propios configs
-      (lint-staged y CI).
-- [ ] `test` en verde (root vitest + admin vitest).
+- [ ] `lint` + `typecheck` en verde. Nota: el lint root ignora `astro-poc/`,
+      `admin/content-manager/` y `admin/business-mcp/`; esos workspaces los
+      cubren sus propios configs (`lint-staged` y CI).
+- [ ] `test` en verde (root vitest + admin vitest + Business MCP vitest).
 - [ ] `build` en verde.
 - [ ] `guardrails:assets` en verde si cambia catálogo, taxonomía o assets.
 - [ ] `test:e2e` en verde o justificado.
@@ -140,6 +146,7 @@ npm run validate:release
 | Runbook, workflows CI, playbooks, comandos          | [`RUNBOOK`](docs/operations/RUNBOOK.md)                                                             |
 | Planes activos (índice en README.md)                | [`plans/`](plans/)                                                                                  |
 | Cambios de catálogo (precios, descripciones, fotos) | [`CATALOG_CHANGES`](docs/operations/CATALOG_CHANGES.md)                                             |
+| Business MCP (agentes sobre la API del admin)       | [`admin/business-mcp/README.md`](admin/business-mcp/README.md)                                      |
 | Auditorías históricas y planes completados          | [`docs/audit/`](docs/audit/)                                                                        |
 | Cutover / certificación Content Manager             | [`CUTOVER`](docs/operations/CUTOVER.md)                                                             |
 | Smoke manual                                        | [`SMOKE_TEST`](docs/operations/SMOKE_TEST.md)                                                       |

@@ -18,7 +18,8 @@ Reference document for automated agents, CI tools, and new contributors. Maps ev
 | `test/`                             | Unit, integration, contract, guardrail, and Playwright end-to-end tests.                                                                                              | Test Sentinel                           | `npm test`, `npm run test:e2e` |
 | `tools/`                            | Preflight pipeline scripts (`preflight.js`), build utilities (image generation, guardrails, canary, Lighthouse).                                                      | Repo Cartographer                       | `npm run build`, CI            |
 | `scripts/`                          | Developer utility scripts: dev server, smoke test, CI helpers. Not part of the build.                                                                                 | Docs Steward                            | Local dev, CI smoke steps      |
-| `admin/`                            | TypeScript Content Manager (`content-manager/`): Fastify + React + Vite, single-user loopback. Python/Tkinter retired 2026-08-11 (plan 069; tag `v1.x-python-final`). | Content Manager                         | `npm run admin:dev`            |
+| `admin/content-manager/`            | TypeScript Content Manager (`content-manager/`): Fastify + React + Vite, single-user loopback. Python/Tkinter retired 2026-08-11 (plan 069; tag `v1.x-python-final`). | Content Manager                         | `npm run admin:dev`            |
+| `admin/business-mcp/`               | Local stdio MCP client (TypeScript) over the Content Manager API: catalog, publication, and PR-merge tools for agents; no direct JSON writes.                         | Business MCP                            | MCP clients, `npm run mcp:*`   |
 | `config/`                           | Static config files read by build tools (e.g., `category_og_icon_map.json`).                                                                                          | Manual edits                            | tools/, preflight              |
 | `infra/cloudflare/`                 | Cloudflare Workers source for edge security headers. Deployed via `npm run cloudflare:deploy:edge-security-headers`.                                                  | Security agent                          | Cloudflare (manual deploy)     |
 | `docs/`                             | All architectural, operational, ADR, and onboarding documentation.                                                                                                    | Docs Steward                            | Agents, contributors           |
@@ -76,40 +77,41 @@ live in `test/storefront-*.spec.js`.
 
 ## Test layer map
 
-| Layer             | Runner         | File pattern                                                                              | Invoked by                                         |
-| ----------------- | -------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Unit / spec       | Vitest (jsdom) | `test/**/*.spec.{js,mjs,ts}`                                                              | `npm test`                                         |
-| Contract          | Vitest         | `test/*.contract.test.js`                                                                 | `npm test`                                         |
-| Guardrail         | Vitest         | `test/*.guardrail.test.js`                                                                | `npm test`                                         |
-| Build metadata    | Vitest         | `test/*.build-metadata.test.js`                                                           | `npm test`                                         |
-| E2E — Astro       | Playwright     | `test/e2e-astro/**/*.spec.ts`                                                             | `npm run test:e2e`                                 |
-| E2E — Admin       | Playwright     | `admin/content-manager/test/e2e/*.spec.ts`                                                | `npm run admin:test:e2e` (+ `:import`, `:changes`) |
-| Mutation          | Stryker        | `storefront/cart-view.js`, `storefront/order-submit.js`, `storefront/storefront-state.ts` | `npm run test:mutation`                            |
-| Visual regression | Playwright     | retirado (plan 110) — la suite viva es `test/e2e-astro/`                                  | —                                                  |
+| Layer                        | Runner         | File pattern                                                                              | Invoked by                                         |
+| ---------------------------- | -------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Unit / spec                  | Vitest (jsdom) | `test/**/*.spec.{js,mjs,ts}`                                                              | `npm test`                                         |
+| Contract                     | Vitest         | `test/*.contract.test.js`                                                                 | `npm test`                                         |
+| Guardrail                    | Vitest         | `test/*.guardrail.test.js`                                                                | `npm test`                                         |
+| Build metadata               | Vitest         | `test/*.build-metadata.test.js`                                                           | `npm test`                                         |
+| E2E — Astro                  | Playwright     | `test/e2e-astro/**/*.spec.ts`                                                             | `npm run test:e2e`                                 |
+| E2E — Admin                  | Playwright     | `admin/content-manager/test/e2e/*.spec.ts`                                                | `npm run admin:test:e2e` (+ `:import`, `:changes`) |
+| Unit/contract — Business MCP | Vitest         | `admin/business-mcp/test/**/*.test.ts`                                                    | `npm run mcp:test` / `mcp:validate`                |
+| Mutation                     | Stryker        | `storefront/cart-view.js`, `storefront/order-submit.js`, `storefront/storefront-state.ts` | `npm run test:mutation`                            |
+| Visual regression            | Playwright     | retirado (plan 110) — la suite viva es `test/e2e-astro/`                                  | —                                                  |
 
-`npm test` = `vitest run && npm run admin:test` (root + admin Vitest suites).
+`npm test` = `vitest run && npm run admin:test && npm run mcp:test` (root + admin + Business MCP Vitest suites).
 
 ---
 
 ## CI/CD workflow map
 
-| Workflow file                          | Trigger                                   | Primary purpose                                                                                         |
-| -------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `static.yml`                           | push `main`, manual                       | Build Astro + deploy to GitHub Pages                                                                    |
-| `ci.yml`                               | push/PR `main`                            | Lint → build → tests → guardrails → lighthouse                                                          |
-| `quality-gates.yml`                    | push/PR `main`                            | Shell, workflow, Markdown, and quality linting                                                          |
-| `images.yml`                           | push `assets/images/originals/**`, manual | Generate image variants, auto-commit                                                                    |
-| `semgrep.yml`                          | push/PR `main`, weekly cron, manual       | SAST scan → SARIF → Code Scanning                                                                       |
-| `secret-scan.yml`                      | push/PR, weekly cron, manual              | Credential scan on versioned files                                                                      |
-| `security-audit.yml`                   | weekly cron, manual                       | `npm audit`/`pip-audit` supply-chain checks                                                             |
-| `admin.yml`                            | changes in `admin/**`                     | Content Manager TS: install, lint, typecheck, vitest, build, e2e (working-dir `admin/content-manager/`) |
-| `post-deploy-canary.yml`               | PR `main`, post-deploy, manual            | Canary contract + live probe                                                                            |
-| `live-contract-monitor.yml`            | daily cron, manual                        | Live site health + security headers check                                                               |
-| `dependency-review.yml`                | PR                                        | Supply chain review                                                                                     |
-| `product-data-guard.yml`               | changes in `data/product_data.json`       | Product data contract validation                                                                        |
-| `rollback.yml`                         | manual                                    | Orchestrated rollback                                                                                   |
-| `dependabot-auto-merge.yml`            | PR `main` (Dependabot)                    | Auto-merge patch-only dependency PRs                                                                    |
-| `cloudflare-edge-security-headers.yml` | manual                                    | Deploy Cloudflare Workers security headers                                                              |
+| Workflow file                          | Trigger                                   | Primary purpose                                                                                                   |
+| -------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `static.yml`                           | push `main`, manual                       | Build Astro + deploy to GitHub Pages                                                                              |
+| `ci.yml`                               | push/PR `main`                            | Lint → typecheck → unit tests (root/admin/MCP) → build → e2e → lighthouse → guardrails                            |
+| `quality-gates.yml`                    | push/PR `main`                            | Shell, workflow, Markdown, and quality linting                                                                    |
+| `images.yml`                           | push `assets/images/originals/**`, manual | Generate image variants, auto-commit                                                                              |
+| `semgrep.yml`                          | push/PR `main`, weekly cron, manual       | SAST scan → SARIF → Code Scanning                                                                                 |
+| `secret-scan.yml`                      | push/PR, weekly cron, manual              | Credential scan on versioned files                                                                                |
+| `security-audit.yml`                   | weekly cron, manual                       | `npm audit`/`pip-audit` supply-chain checks                                                                       |
+| `admin.yml`                            | changes in `admin/**`                     | Content Manager TS (install, lint, typecheck, vitest+coverage, build, e2e) + Business MCP `test-business-mcp` job |
+| `post-deploy-canary.yml`               | PR `main`, post-deploy, manual            | Canary contract + live probe                                                                                      |
+| `live-contract-monitor.yml`            | daily cron, manual                        | Live site health + security headers check                                                                         |
+| `dependency-review.yml`                | PR                                        | Supply chain review                                                                                               |
+| `product-data-guard.yml`               | changes in `data/product_data.json`       | Product data contract validation                                                                                  |
+| `rollback.yml`                         | manual                                    | Orchestrated rollback                                                                                             |
+| `dependabot-auto-merge.yml`            | PR `main` (Dependabot)                    | Auto-merge patch-only dependency PRs                                                                              |
+| `cloudflare-edge-security-headers.yml` | manual                                    | Deploy Cloudflare Workers security headers                                                                        |
 
 **Note:** Live probes use **GitHub-hosted `ubuntu-24.04`** runners. Cloudflare challenge behaviour was resolved by the 2026-07 migration away from self-hosted runners (ADR-0004 superseding note).
 

@@ -13,6 +13,7 @@ and operational runbooks.
 | Browser entry point          | [`astro-poc/src/scripts/storefront.js`](./astro-poc/src/scripts/storefront.js)                                                                            |
 | Product and category data    | [`data/`](./data/)                                                                                                                                        |
 | Admin Content Manager        | [`admin/content-manager/`](./admin/content-manager/README.md) (TypeScript; Python/Tkinter retired 2026-08-11, plan 069, rollback tag `v1.x-python-final`) |
+| Business MCP (agents)        | [`admin/business-mcp/`](./admin/business-mcp/README.md) (local stdio MCP client over the Content Manager API)                                             |
 | Source assets                | [`assets/`](./assets/)                                                                                                                                    |
 | Build and validation tooling | [`tools/`](./tools/) and root [`package.json`](./package.json)                                                                                            |
 | Contributor task router      | [`docs/START_HERE.md`](./docs/START_HERE.md)                                                                                                              |
@@ -23,8 +24,9 @@ reference, not part of the deployment contract.
 
 ## Quick start
 
-Prerequisite: Node `24.x`. The repository is an npm workspace (root, `astro-poc/`,
-and `admin/content-manager/`), so the root lockfile covers all three packages.
+Prerequisite: Node `24.x`. The repository is an npm workspace with a root package
+and three workspaces (`astro-poc/`, `admin/content-manager/`, and
+`admin/business-mcp/`), so the root lockfile covers all four packages.
 
 ```bash
 npm run bootstrap
@@ -52,6 +54,7 @@ npm run validate:release
 | `npm run validate`         | Local baseline: lint → typecheck → check:e2e-selectors → build → test → check:plans → guardrails:assets |
 | `npm run validate:release` | Ship gate: e2e + live share-preview probe (audits run separately in `security-audit.yml`)               |
 | `npm run test:e2e`         | Canonical Playwright suite in `test/e2e-astro/`                                                         |
+| `npm run mcp:validate`     | Business MCP gate: lint + typecheck + Vitest + build (`admin/business-mcp/`)                            |
 | `npm run lighthouse:audit` | Performance evidence for rendering, navigation, bundle, or critical-fetch changes                       |
 
 Run `build` and `test:e2e` sequentially on Windows because both use generated
@@ -92,6 +95,8 @@ Use `npm run build` (full) for CI and when catalog data or images have changed.
 
 - Start with [`docs/START_HERE.md`](./docs/START_HERE.md) to select the correct
   code surface and validation tier.
+- For agent catalog operations, read
+  [`admin/business-mcp/README.md`](./admin/business-mcp/README.md).
 - Read [`CONTRIBUTING.md`](./CONTRIBUTING.md) before opening a pull request.
 - Apply the maintainability rules in
   [`docs/architecture/ENGINEERING_PRIORITIES.md`](./docs/architecture/ENGINEERING_PRIORITIES.md),

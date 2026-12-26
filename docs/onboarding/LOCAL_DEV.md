@@ -79,8 +79,24 @@ is generated and written to `data/.admin-credential` (0600, gitignored; plan 125
 the UI prompts for it on first use. See `admin/content-manager/README.md` and
 `.env.example`.
 
+## Business MCP (stdio)
+
+The local MCP client lives in `admin/business-mcp/` (TypeScript, stdio). It
+talks to the running Content Manager API (default `http://127.0.0.1:3000`) and
+does not start the admin itself. Writes are disabled unless
+`EBANO_ALLOW_WRITES=1` is set in the MCP server environment.
+
+```bash
+npm run mcp:validate      # lint + typecheck + test + build
+npm run mcp:build         # tsc -> admin/business-mcp/dist/index.js
+npm run mcp:test          # Vitest, no network
+```
+
+See [`admin/business-mcp/README.md`](../../admin/business-mcp/README.md) for
+Codex, Claude Code, OpenCode configuration and `EBANO_*` variables.
+
 ## Notes
 
-- `npm test` runs the root Vitest suite, then the admin Vitest suite (`vitest run && npm run admin:test`).
+- `npm test` runs three Vitest suites: root (`vitest run`), admin (`npm run admin:test`), and Business MCP (`npm run mcp:test`).
 - Active storefront checks read from `astro-poc/dist/`; run `npm run build` after Astro, data, or shared asset changes.
 - `npm run build` is the only supported storefront build path for local verification.
