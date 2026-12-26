@@ -44,7 +44,7 @@ export default [
   {
     // Registration functions are flat lists of tools; the per-tool callbacks
     // keep their own limits.
-    files: ['src/tools/**/*.ts'],
+    files: ['src/tools/**/*.ts', 'admin/business-mcp/src/tools/**/*.ts'],
     rules: {
       'max-lines-per-function': 'off',
     },
@@ -52,7 +52,7 @@ export default [
   {
     // Test files are table-like by design: long describe blocks, repeated
     // fixture strings and small branchy fake servers are expected.
-    files: ['test/**/*.ts'],
+    files: ['test/**/*.ts', 'admin/business-mcp/test/**/*.ts'],
     rules: {
       complexity: 'off',
       'max-lines-per-function': 'off',

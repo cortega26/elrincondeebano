@@ -100,6 +100,8 @@ data/scheduled-publications.json
 data/.comms/
 # Plan 296: costos, competencia, márgenes y promos — nunca al repo público.
 data/.pricing/
+# Plan 296: business MCP / history snapshot written by the admin.
+data/history.json
 # Backups locales del Content Manager (pueden contener catálogo previo).
 data/backups/
 data/backups-index.json

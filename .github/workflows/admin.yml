@@ -145,8 +145,8 @@ jobs:
           npx tsc -p tsconfig.json --noEmit
           npx tsc -p tsconfig.test.json --noEmit
 
-      - name: Unit tests
-        run: npx vitest run
+      - name: Unit tests (with coverage threshold)
+        run: npx vitest run --coverage
 
       - name: Build
         run: npm run build

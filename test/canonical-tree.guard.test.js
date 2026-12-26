@@ -33,18 +33,20 @@ test('canonical-tree guard passes on the real repository', () => {
   const result = runGuard(ROOT);
   assert.strictEqual(result.status, 0, `guard failed: ${result.stderr || result.stdout}`);
   assert.match(result.stdout, /Canonical Content Manager tree tracked \(\d+ files\)/);
+  assert.match(result.stdout, /Business MCP tree tracked \(\d+ files\)/);
   assert.match(result.stdout, /no committed reports/);
   assert.match(result.stdout, /no stray lockfile/);
   assert.match(result.stdout, /hook concurrency flag present/);
 });
 
-test('canonical-tree guard fails when the canonical tree is untracked', () => {
+test('canonical-tree guard fails when either canonical tree is untracked', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-guard-'));
   try {
     execSync('git init -q', { cwd: tmp, stdio: 'ignore' });
     const result = runGuard(tmp);
     assert.notStrictEqual(result.status, 0);
-    assert.match(result.stderr, /no tracked files/);
+    assert.match(result.stderr, /admin\/content-manager\/.*no tracked files/i);
+    assert.match(result.stderr, /admin\/business-mcp\/.*no tracked files/i);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

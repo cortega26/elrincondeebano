@@ -24,12 +24,19 @@ function tracked(dir) {
 
 const violations = [];
 
-// 1. Canonical tree is committed.
+// 1. Canonical trees are committed (plan 070 + plan 296 business MCP).
 const canonicalFiles = tracked('admin/content-manager');
 if (canonicalFiles.length === 0) {
   violations.push(
     'admin/content-manager/ has no tracked files — the tree was declared canonical ' +
       'but is untracked again. Commit it (see plans/070).'
+  );
+}
+const businessMcpFiles = tracked('admin/business-mcp');
+if (businessMcpFiles.length === 0) {
+  violations.push(
+    'admin/business-mcp/ has no tracked files — the business MCP workspace must stay ' +
+      'committed with the repo (plan 296).'
   );
 }
 
@@ -66,6 +73,7 @@ if (violations.length > 0) {
 }
 
 ok(
-  `Canonical Content Manager tree tracked (${canonicalFiles.length} files), no ` +
+  `Canonical Content Manager tree tracked (${canonicalFiles.length} files), ` +
+    `Business MCP tree tracked (${businessMcpFiles.length} files), no ` +
     `committed reports, no stray lockfile, hook concurrency flag present.`
 );

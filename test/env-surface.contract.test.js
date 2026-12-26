@@ -7,6 +7,7 @@
 // a one-line justification.
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
@@ -15,6 +16,7 @@ const SCAN_ROOTS = [
   'scripts',
   'astro-poc/src',
   'admin/content-manager/src',
+  'admin/business-mcp/src',
   'infra',
   '.github',
 ];
@@ -60,17 +62,24 @@ function walk(dir, files = []) {
   return files;
 }
 
-function collectEnvReads() {
+function collectEnvReads(roots = SCAN_ROOTS) {
   const reads = new Map(); // NAME -> ["file:line", ...]
   const envPattern = /\bprocess\.env\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
-  for (const root of SCAN_ROOTS) {
+  // Plan 296: admin/business-mcp reads config through an injected `env`
+  // parameter (`loadConfig(env = process.env)`); scan those too.
+  const injectedEnvPattern = /(?<!\.)\benv\.([A-Z][A-Z0-9_]*)\b/g;
+  for (const root of roots) {
     for (const file of walk(root)) {
       const lines = fs.readFileSync(file, 'utf8').split('\n');
+      const isTypeScript = /\.(?:ts|tsx)$/.test(file);
       lines.forEach((line, index) => {
-        for (const match of line.matchAll(envPattern)) {
-          const locations = reads.get(match[1]) ?? [];
-          locations.push(`${file}:${index + 1}`);
-          reads.set(match[1], locations);
+        const patterns = isTypeScript ? [envPattern, injectedEnvPattern] : [envPattern];
+        for (const pattern of patterns) {
+          for (const match of line.matchAll(pattern)) {
+            const locations = reads.get(match[1]) ?? [];
+            locations.push(`${file}:${index + 1}`);
+            reads.set(match[1], locations);
+          }
         }
       });
     }
@@ -97,7 +106,7 @@ test('env scan roots exist (guard against silent no-op renames)', () => {
   }
 });
 
-test('every process.env read is documented in .env.example', () => {
+test('every process.env or injected env read is documented in .env.example', () => {
   const reads = collectEnvReads();
   assert.ok(reads.size > 0, 'env scan found no process.env reads — check SCAN_ROOTS');
 
@@ -109,6 +118,21 @@ test('every process.env read is documented in .env.example', () => {
   assert.deepEqual(
     undocumented,
     [],
-    `Undocumented process.env vars — add each to .env.example (plan 204 rule):\n${undocumented.join('\n')}`
+    `Undocumented env vars — add each to .env.example (plan 204/296 rule):\n${undocumented.join('\n')}`
   );
+});
+
+test('injected env parameter reads are detected (negative probe)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'env-surface-probe-'));
+  try {
+    fs.writeFileSync(
+      path.join(tmp, 'probe.ts'),
+      'export function probe(env: NodeJS.ProcessEnv) { return env.EBANO_NEGATIVE_PROBE; }\n'
+    );
+    const reads = collectEnvReads([tmp]);
+    assert.deepEqual([...reads.keys()], ['EBANO_NEGATIVE_PROBE']);
+    assert.equal(documentedEnvNames().has('EBANO_NEGATIVE_PROBE'), false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

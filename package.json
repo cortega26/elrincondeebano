@@ -29,6 +29,7 @@
     "mcp:lint": "npm -w admin/business-mcp run lint",
     "mcp:start": "npm -w admin/business-mcp run start",
     "mcp:test": "npm -w admin/business-mcp run test",
+    "mcp:test:coverage": "npm -w admin/business-mcp run test:coverage",
     "mcp:typecheck": "npm -w admin/business-mcp run typecheck",
     "mcp:validate": "npm run mcp:lint && npm run mcp:typecheck && npm run mcp:test && npm run mcp:build",
     "bootstrap": "npm ci",
@@ -66,7 +67,7 @@
     "prune:backups": "node tools/prune-backups.js",
     "test": "vitest run && npm run admin:test && npm run mcp:test",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage && npm run admin:test:coverage",
+    "test:coverage": "vitest run --coverage && npm run admin:test:coverage && npm run mcp:test:coverage",
     "test:mutation": "stryker run",
     "typecheck:astro": "npm -w astro-poc run typecheck",
     "typecheck:e2e": "tsc --noEmit -p tsconfig.json",
@@ -162,11 +163,11 @@
       "prettier --write"
     ],
     "*.{js,mjs,cjs}": [
-      "eslint --max-warnings=0 --no-warn-ignored --ignore-pattern 'astro-poc/**' --ignore-pattern 'admin/content-manager/**'",
+      "eslint --max-warnings=0 --no-warn-ignored --ignore-pattern 'astro-poc/**' --ignore-pattern 'admin/content-manager/**' --ignore-pattern 'admin/business-mcp/**'",
       "prettier --write"
     ],
     "*.{ts,mts}": [
-      "eslint --max-warnings=0 --no-warn-ignored --ignore-pattern 'astro-poc/**' --ignore-pattern 'admin/content-manager/**'",
+      "eslint --max-warnings=0 --no-warn-ignored --ignore-pattern 'astro-poc/**' --ignore-pattern 'admin/content-manager/**' --ignore-pattern 'admin/business-mcp/**'",
       "prettier --write"
     ],
     "*.{json,md,css,html}": [
