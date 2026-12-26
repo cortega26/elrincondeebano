@@ -143,3 +143,26 @@ Si se acepta una URL remota:
 - **Recomendación final:** construir el núcleo compartido y el adaptador B
   (`workflow_dispatch` → rama + enlace de PR). El CLI queda como herramienta
   local para el operador.
+
+## 8. Decisión de calidad AVIF (2026-12-26, plan 308)
+
+Se midió una foto real del catálogo (`assets/images/despensa/Harina Mont Blanc 1Kg.webp`,
+800×800, WebP) recodificando con `sharp` effort 4 a las dos calidades
+existentes, sin ampliar (`withoutEnlargement`):
+
+|                     Ancho | q50 (build, `sync-avif-assets.js`) | q60 (upload admin, `mediaJobs.ts`) | Diferencia |
+| ------------------------: | ---------------------------------: | ---------------------------------: | ---------: |
+|                     480px |                           10 227 B |                           13 994 B |     +36.8% |
+|                     640px |                           13 728 B |                           18 555 B |     +35.2% |
+| 800px (fuente; tope 1280) |                           18 469 B |                           25 873 B |     +40.1% |
+
+**Decisión:** q60 del admin queda como calidad canónica de los **uploads**
+(`MEDIA_AVIF_QUALITY = 60` en `admin/content-manager/src/server/services/mediaJobs.ts`),
+porque es el pipeline por el que ya pasa la ingesta de fotos del MCP (plan 308)
+y mantiene el resultado alineado con el uploader del admin. Es un **default
+reversible** mientras el dueño no fije una preferencia explícita: si el ahorro
+de bytes de q50 manda, se cambia la constante en un commit separado con
+regeneración declarada. El build (`tools/sync-avif-assets.js`, q50) queda como
+está; la divergencia build/upload es deliberada y queda visible acá en vez de
+oculta. No se amplía q60 al build por este plan; la unificación es un cambio
+aparte si se decide (ver `DEFERRALS` y plan 300).
