@@ -194,7 +194,6 @@ h1 {
   order: 8;
 }
 
-.home-entry,
 .home-section {
   margin-bottom: 1rem;
   border: 1px solid rgba(0, 0, 0, 0.08);
@@ -203,119 +202,11 @@ h1 {
   padding: 1rem 1.1rem;
 }
 
-/* Plan 216: hero sin tarjeta — banda plana con aire, sin beige ni brillos. */
-.home-entry {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0.55rem 0.25rem 0.35rem;
-  background: transparent;
-  border: 0;
-}
-
-.home-entry__copy {
-  display: grid;
-  gap: 0.3rem;
-}
-
-.home-entry h1 {
-  margin: 0;
-  max-width: 42rem;
-  text-align: left;
-  font-size: clamp(2rem, 5vw, 3.35rem);
-  line-height: 0.98;
-  letter-spacing: -0.04em;
-}
-
-.home-entry__lead {
-  color: var(--text-muted);
-  font-size: 1rem;
-  max-width: 42rem;
-}
-
-.home-entry__eyebrow {
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--primary-color);
-}
-
-.home-entry__search {
-  width: min(100%, 50rem);
-}
-
-.home-entry__search .input-group {
-  box-shadow: 0 8px 26px rgba(16, 39, 35, 0.08);
-  border-radius: 12px;
-}
-
-.home-entry__search .form-control {
-  min-height: 54px;
-  border-color: rgba(0, 91, 79, 0.24);
-  font-size: 1rem;
-}
-
-.home-entry__search .form-control:focus {
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 0.2rem rgba(0, 91, 79, 0.12);
-}
-
-.home-entry__search .btn {
-  min-width: 7rem;
-  font-weight: 700;
-}
-
-.home-entry__signals {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.75rem;
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  line-height: 1.35;
-}
-
-.home-entry__signal {
-  position: relative;
-}
-
-.home-entry__signal + .home-entry__signal::before {
-  content: '·';
-  position: absolute;
-  left: -0.5rem;
-  color: rgba(0, 0, 0, 0.32);
-}
-
-.home-entry__signal--status-open {
-  color: var(--primary-color);
-  font-weight: 700;
-}
-
-.home-entry__status-dot {
-  display: inline-block;
-  width: 0.48rem;
-  height: 0.48rem;
-  margin-inline-end: 0.38rem;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: 0.05em;
-}
-
 .home-profile-strip__repeat {
   width: auto;
   min-height: 44px;
   padding-inline: 1.1rem;
   margin-top: 0;
-}
-
-.home-entry__help-link {
-  min-height: 32px;
-  margin: 0;
-  padding: 0;
-  font-size: 0.82rem;
-  /* Plan 273: el enlace heredaba --bs-link-color (#0d6efd, 4.27:1 sobre
-     #faf9f6). Token primario: 7.64:1, AA para texto normal. */
-  color: var(--primary-color);
 }
 
 .service-guide-trigger {
@@ -2040,93 +1931,12 @@ body.service-dialog-open {
     padding-top: var(--storefront-header-height);
   }
 
-  .home-entry,
   .home-section {
     padding: 0.6rem 0.7rem;
   }
 
-  .home-entry {
-    gap: 0.4rem;
-    padding: 0.6rem 0.7rem;
-  }
-
-  .home-entry__copy,
-  .home-entry__main {
-    gap: 0.3rem;
-  }
-
-  .home-entry__lead {
-    font-size: 0.88rem;
-  }
-
-  .home-entry__eyebrow {
-    display: none;
-  }
-
-  .home-entry__meta {
-    display: none;
-  }
-
-  /* Plan 215: en móvil la lista de servicio pasa a chips compactos de una
-     sola fila (no interactivos: sin requisito de 44px) en vez de ocultarse.
-     Presupuesto: +~36px sobre .home-entry (visual spec exige <400px). */
-  .home-entry__service-list {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0.1rem 0 0.2rem;
-    list-style: none;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .home-entry__service-list::-webkit-scrollbar {
-    display: none;
-  }
-
-  .home-entry__service-item {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    min-width: 0;
-    min-height: 0;
-    padding: 0.28rem 0.6rem;
-    border: 1px solid rgba(0, 91, 79, 0.16);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.78);
-  }
-
-  .home-entry__service-label {
-    display: none;
-  }
-
-  .home-entry__service-value {
-    font-size: 0.74rem;
-    font-weight: 600;
-    line-height: 1.25;
-    white-space: nowrap;
-  }
-
   .catalog-controls {
     padding: 0.5rem 0.65rem;
-  }
-
-  .home-entry__actions {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.5rem;
-  }
-
-  .home-entry__cta {
-    width: 100%;
-    min-width: 0;
-    min-height: 46px;
-  }
-
-  .home-entry__help-link {
-    margin-inline-start: 0;
-    align-self: center;
   }
 
   .home-section__header {
@@ -3211,49 +3021,8 @@ body.service-dialog-open {
   color: #fff;
 }
 
-/* Conversion-first home command surface */
 @media (max-width: 767px) {
-  .home-entry {
-    gap: 0.48rem;
-    padding-top: 0.25rem;
-  }
-
-  .home-entry h1 {
-    font-size: clamp(2rem, 10vw, 2.6rem);
-  }
-
-  .home-entry__lead {
-    font-size: 0.9rem;
-    line-height: 1.3;
-  }
-
-  .home-entry__search .form-control {
-    min-width: 0;
-    min-height: 50px;
-    font-size: 1rem;
-  }
-
-  .home-entry__search .btn {
-    min-width: 5.8rem;
-    padding-inline: 0.85rem;
-  }
-
-  .home-entry__signals {
-    gap: 0.2rem 0.6rem;
-    font-size: 0.74rem;
-  }
-
-  .home-entry__signal + .home-entry__signal::before {
-    left: -0.43rem;
-  }
-
   .home-profile-strip {
     padding: 0.7rem 0.75rem;
-  }
-}
-
-@media (min-width: 768px) {
-  .home-entry__signals {
-    max-width: 64rem;
   }
 }
