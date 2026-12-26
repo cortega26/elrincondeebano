@@ -105,11 +105,68 @@ Lee `mediaUploadRoutes.ts` entero: método, content-type esperado (multipart vs 
 
 ## Done criteria
 
-- [ ] `product_image_upload` + `AdminClient.uploadMedia` delegando a la ruta admin; cero generación de variantes en el MCP
-- [ ] Decisión q50/q60 registrada con tabla de tamaños en `CATALOG_OPS.md`
-- [ ] Tests de los 4 casos del Step 3 verdes; `mcp:validate` + `lint:images` exit 0
-- [ ] La ingesta por URL queda explícitamente fuera (sin código de fetch URL en el diff: `grep -rn "fetch(" admin/business-mcp/src/tools/catalog.ts` sin hits nuevos de URL remota)
-- [ ] Fila 308 en `plans/README.md`
+- [x] `product_image_upload` + `AdminClient.uploadMedia` delegando a la ruta admin; cero generación de variantes en el MCP
+- [x] Decisión q50/q60 registrada con tabla de tamaños en `CATALOG_OPS.md`
+- [x] Tests de los 4 casos del Step 3 verdes; `mcp:validate` + `lint:images` exit 0
+- [x] La ingesta por URL queda explícitamente fuera (sin código de fetch URL en el diff: `grep -rn "fetch(" admin/business-mcp/src/tools/catalog.ts` sin hits nuevos de URL remota)
+- [x] Fila 308 en `plans/README.md`
+
+## Resultado de ejecución (2026-12-26)
+
+- **Step 0 / STOP reportado y decisión A**: `POST /api/v1/media/upload` es
+  JSON base64 (no multipart, tope 10 MB, sniffing por magic bytes) y **solo
+  escribe staging** (`data/.media-staging/<sha256>.<ext>`); no devuelve path
+  canónico ni genera variantes. El path canónico aparece tras el pipeline
+  asíncrono de intents (`POST /media/intents` → `run` → poll de `GET /media`
+  porque no hay `GET /media/intents/:id` → `apply`, que tampoco devuelve el
+  path final). Se activó el STOP 2; el dueño eligió la opción **A**:
+  `AdminClient.uploadMedia` orquesta el flujo canónico igual que
+  `ProductImageUploader.tsx`, sin tocar el server ni escribir/generar imágenes
+  en el MCP.
+- **Decisión AVIF** (`c4866caa`): nota fechada §8 en
+  `docs/architecture/CATALOG_OPS.md` con la tabla medida sobre una foto real
+  (`Harina Mont Blanc 1Kg.webp`, 800×800, effort 4): 480px 10 227 → 13 994 B
+  (+36.8%), 640px 13 728 → 18 555 B (+35.2%), 800px 18 469 → 25 873 B
+  (+40.1%). Se adopta **q60 del admin** como canónico de upload, default
+  reversible declarado; el build (q50) queda intacto y la divergencia
+  documentada.
+- **Implementación** (`36525229`): `AdminClient.uploadMedia(bytes, filename)`
+  (vía input con `categoryKey`/`productId`) hace upload → intents
+  `variant`+`avif` (o solo `avif` si el archivo es AVIF) con
+  `category_key` para que el servidor decida la carpeta → run → poll acotado
+  de `/media` (180 ms / 30 s, mismos intervalos que el uploader admin) → apply.
+  El placement (`intent.target_path`) viene del server y el rename final
+  replica exactamente `canonicalTargetFor` de `mediaApplyRoutes.ts`
+  (`-480.webp` / `.avif`). No se envía `product_id` al intent (evita que
+  `apply` mute el catálogo por su cuenta): si sólo se pasa `product_id`, se
+  consulta el producto para derivar `category_key` y el upload queda solo de
+  assets. Devuelve `image_path`, `image_avif_path`, `content_type`, `size` y
+  `sha256`. Tool nueva `product_image_upload` con `filename` (basename,
+  extensiones png/jpg/jpeg/webp/avif; gif excluido porque el apply AVIF del
+  admin no lo promueve), `content_base64` (validación sintáctica y tope de
+  10 MB antes de decodificar, espejo de `MEDIA_UPLOAD_MAX_BYTES`),
+  `category_key` o `product_id` obligatorio, `requireWrites` antes de
+  decodificar, sin reintentos y sin escritura de archivos ni generación de
+  variantes en el MCP. Descripciones de `product_create`/`product_update` y
+  README del MCP actualizados con el flujo upload→create/update.
+- **Tests**: `FakeAdmin.uploadMedia` registra bytes y devuelve paths bajo
+  `assets/images/<categoría>/`; `catalogTools.test.ts` cubre flujo
+  upload→`product_create`, AVIF, base64 corrupto sin llamar al admin,
+  traversal de filename, falta de categoría/producto y writes-off antes de
+  decodificar; `adminClient.test.ts` cubre la orquestación HTTP completa,
+  resolución de categoría vía `product_id`, AVIF con un solo intent,
+  propagación de 415 `CONTENT_MISMATCH`, `JOB_FAILED` del intent y rechazo
+  defensivo de filename/extensión. Sin test de integración nuevo (la ruta
+  admin ya la cubren sus tests de media, como pide el plan); se verificó a
+  mano contra `createApp` real en repo temporal: `uploadMedia` promovió
+  `assets/images/aseo/Prueba Imagen-480.webp` y `.avif`, y `createProduct`
+  aceptó ambos paths. MCP: 106 tests (antes 94); cobertura 83.99% stmts /
+  75.86% branches / 80.82% funcs / 86.3% lines (umbrales 77/66/70/80).
+- **Verificación**: `npm run mcp:validate`, `npm run admin:test` (134
+  archivos/1078 tests), `npm run typecheck`, `npm run lint` (0 errores),
+  `npm run lint:images` y `npm run lint:md` en verde;
+  `grep -rn "fetch(" admin/business-mcp/src/tools/catalog.ts` sin hits; URL
+  ingestion queda explícitamente fuera (Deferred).
 
 ## STOP conditions
 
