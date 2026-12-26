@@ -153,10 +153,10 @@ opencode mcp add ebano --env EBANO_ALLOW_WRITES=1 -- \
 | `product_bulk_update` | escritura | Preview/apply de cambios masivos (máx. 100; apply exige `confirm`).  |
 | `product_archive`     | escritura | `is_archived=true`.                                                  |
 | `product_restore`     | escritura | `is_archived=false`.                                                 |
-| `product_delete`      | escritura | Purga con `confirm: true`; exige archivado previo salvo `force`.     |
+| `product_delete`      | escritura | Purga con `confirm: true`; exige archivado previo (sin bypass).      |
 | `publish`             | escritura | Commit + push opcional; exige `confirm` y prohíbe push a `main`.     |
 | `git_sync`            | escritura | `git pull --rebase` por el admin; exige `confirm`.                   |
-| `git_push_pending`    | escritura | Empuja commits pendientes; exige `confirm`.                          |
+| `git_push_pending`    | escritura | Empuja commits pendientes; `confirm` y prohíbe `main`/`master`.      |
 | `merge_pr`            | escritura | Merge por `gh` con checks verdes y `--match-head-commit`; `confirm`. |
 
 ### Flujo recomendado
@@ -179,7 +179,8 @@ opencode mcp add ebano --env EBANO_ALLOW_WRITES=1 -- \
 - **Purga irreversible por API.** `DELETE /products/:id` no persiste el change
   set, así que `/change-sets/:id/undo` no puede revertirla. El snapshot `before`
   queda en el historial; los backups locales solo cuentan si se crearon aparte.
-- **Sin push a `main`.** `publish` rechaza `push: true` en ramas protegidas.
+- **Sin push a `main`.** `publish` rechaza `push: true` en ramas protegidas y
+  `git_push_pending` rechaza operar sobre `main`/`master`.
 - **Merge disciplinado.** `merge_pr` exige PR abierto, `MERGEABLE`, `CLEAN`,
   sin cambios solicitados, checks verdes y fija el SHA del head. No usa
   `--force` ni `--admin`.
@@ -191,6 +192,7 @@ opencode mcp add ebano --env EBANO_ALLOW_WRITES=1 -- \
 
 ```bash
 npm run mcp:test         # vitest, sin red
+npm run mcp:test:coverage # umbrales de cobertura del workspace
 npm run mcp:lint
 npm run mcp:typecheck
 npm run mcp:build

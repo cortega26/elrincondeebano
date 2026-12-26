@@ -115,6 +115,14 @@ function friendlyAdminMessage(status: number, message: string): string {
   return message;
 }
 
+function withRequestId(details: unknown, requestId: string | undefined): unknown {
+  if (!requestId) return details;
+  if (details && typeof details === 'object' && !Array.isArray(details)) {
+    return { ...details, request_id: requestId };
+  }
+  return { ...(details !== undefined ? { cause: details } : {}), request_id: requestId };
+}
+
 export class AdminClient implements AdminApi {
   private readonly apiBase: URL;
   private readonly adminUrl: string;
@@ -281,23 +289,56 @@ export class AdminClient implements AdminApi {
     const hasBody = options.body !== undefined;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
-    let response: Response;
 
     try {
-      response = await this.fetchImpl(url, {
-        method: options.method ?? 'GET',
-        headers: this.buildHeaders(hasBody),
-        ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
-        signal: controller.signal,
-      });
-    } catch (error) {
-      throw this.connectionError(error, controller.signal.aborted);
+      let response: Response;
+      try {
+        response = await this.raceWithAbort(
+          this.fetchImpl(url, {
+            method: options.method ?? 'GET',
+            headers: this.buildHeaders(hasBody),
+            ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
+            signal: controller.signal,
+          }),
+          controller.signal
+        );
+      } catch (error) {
+        if (error instanceof EbanoError) throw error;
+        throw this.connectionError(error, controller.signal.aborted);
+      }
+
+      if (!response.ok) {
+        throw await this.raceWithAbort(this.httpError(response), controller.signal);
+      }
+      return await this.raceWithAbort(this.parseBody<T>(response), controller.signal);
     } finally {
       clearTimeout(timer);
     }
+  }
 
-    if (!response.ok) throw await this.httpError(response);
-    return this.parseBody<T>(response);
+  private async raceWithAbort<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
+    if (signal.aborted) throw this.timeoutError();
+    return await new Promise<T>((resolve, reject) => {
+      const onAbort = () => reject(this.timeoutError());
+      signal.addEventListener('abort', onAbort, { once: true });
+      operation.then(
+        (value) => {
+          signal.removeEventListener('abort', onAbort);
+          resolve(value);
+        },
+        (error: unknown) => {
+          signal.removeEventListener('abort', onAbort);
+          reject(error);
+        }
+      );
+    });
+  }
+
+  private timeoutError(): EbanoError {
+    return new EbanoError(
+      'ADMIN_UNAVAILABLE',
+      `El Content Manager no respondió en ${this.timeoutMs} ms (${this.adminUrl}).`
+    );
   }
 
   private async parseBody<T>(response: Response): Promise<T> {
@@ -308,12 +349,7 @@ export class AdminClient implements AdminApi {
   }
 
   private connectionError(error: unknown, aborted: boolean): EbanoError {
-    if (aborted) {
-      return new EbanoError(
-        'ADMIN_UNAVAILABLE',
-        `El Content Manager no respondió en ${this.timeoutMs} ms (${this.adminUrl}).`
-      );
-    }
+    if (aborted) return this.timeoutError();
     const cause = (error as { cause?: { code?: string } }).cause;
     const code = cause?.code;
     const hint =
@@ -332,11 +368,13 @@ export class AdminClient implements AdminApi {
     const payload = parseErrorPayload(raw);
     const baseMessage =
       payload?.error?.message ?? `HTTP ${response.status}: ${response.statusText}`;
+    const requestId = response.headers.get('x-request-id')?.trim();
+    const details = withRequestId(payload?.error?.details, requestId);
     return new AdminApiError(
       response.status,
       payload?.error?.code ?? 'HTTP_ERROR',
       friendlyAdminMessage(response.status, baseMessage),
-      payload?.error?.details
+      details
     );
   }
 }

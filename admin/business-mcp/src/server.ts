@@ -17,7 +17,7 @@ export function createEbanoServer(
     instructions: [
       'Servidor MCP de El Rincón de Ébano. Es cliente del Content Manager local; no escribe JSON ni ejecuta git por su cuenta.',
       'Empieza con system_status. Las tools de escritura exigen EBANO_ALLOW_WRITES=1 en el entorno del servidor.',
-      'Antes de publicar usa publish_preview. No publiques con push a main: crea una rama y abre un PR.',
+      'Antes de publicar usa publish_preview. No publiques con push a main ni uses git_push_pending en main/master: crea una rama y abre un PR.',
       'Las purgas no tienen undo por API; archiva primero y usa confirm: true solo con intención explícita.',
     ].join(' '),
   });

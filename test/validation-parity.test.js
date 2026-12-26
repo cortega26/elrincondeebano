@@ -1,3 +1,4 @@
+/* eslint-disable max-lines-per-function -- synthetic parity corpus is a single table */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -77,6 +78,42 @@ test('parity root: synthetic corpus agreement', () => {
         stock: true,
         category: 'abarrotes',
         image_path: 'assets/images/abarrotes/raster.webp',
+        image_avif_path: '',
+        order: 0,
+        is_archived: false,
+        rev: 0,
+        field_last_modified: {},
+      },
+      valid: false,
+    },
+    {
+      name: 'image traversal',
+      product: {
+        name: 'Image traversal',
+        description: 'ok',
+        price: 1000,
+        discount: 0,
+        stock: true,
+        category: 'abarrotes',
+        image_path: 'assets/images/../escape.avif',
+        image_avif_path: '',
+        order: 0,
+        is_archived: false,
+        rev: 0,
+        field_last_modified: {},
+      },
+      valid: false,
+    },
+    {
+      name: 'image backslash',
+      product: {
+        name: 'Image backslash',
+        description: 'ok',
+        price: 1000,
+        discount: 0,
+        stock: true,
+        category: 'abarrotes',
+        image_path: 'assets\\images\\escape.avif',
         image_avif_path: '',
         order: 0,
         is_archived: false,

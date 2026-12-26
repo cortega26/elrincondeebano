@@ -111,6 +111,28 @@ describe('tools MCP de catálogo', () => {
     expect(history.json.entries).toHaveLength(1);
   });
 
+  it('product_history devuelve las entradas descendentes más recientes primero sin invertir', async () => {
+    const rig = makeRig();
+    rig.admin.history = {
+      total_products: 1,
+      products_with_history: 1,
+      entries: [
+        { product_id: 'p1', product_name: 'Toalla Nova', field: 'price', rev: 5, after: 2100 },
+        { product_id: 'p1', product_name: 'Toalla Nova', field: 'stock', rev: 4, after: true },
+        { product_id: 'p1', product_name: 'Toalla Nova', field: 'name', rev: 3, after: 'Toalla' },
+      ],
+    };
+    harness = await startHarness(rig.ctx);
+
+    const history = await callJson(harness.client, 'product_history', {
+      product_id: 'p1',
+      limit: 2,
+    });
+
+    const entries = history.json.entries as Array<{ rev: number; field: string }>;
+    expect(entries.map((entry) => `${entry.rev}:${entry.field}`)).toEqual(['5:price', '4:stock']);
+  });
+
   it('bloquea escrituras sin EBANO_ALLOW_WRITES', async () => {
     const rig = makeRig({ allowWrites: false });
     harness = await startHarness(rig.ctx);
@@ -192,6 +214,36 @@ describe('tools MCP de catálogo', () => {
     expect(applied.json).toMatchObject({ mode: 'apply', changed: 1 });
   });
 
+  it('product_bulk_update maneja replay deduplicado sin changes/changed/skipped', async () => {
+    const rig = makeRig({ allowWrites: true });
+    rig.admin.bulkApply = async (input) => ({
+      command_id: input.command_id,
+      status: 'ok',
+      resulting_revision: 7,
+      deduplicated: true,
+    });
+    harness = await startHarness(rig.ctx);
+
+    const result = await callJson(harness.client, 'product_bulk_update', {
+      action: 'set_stock',
+      value: true,
+      product_ids: ['p1'],
+      mode: 'apply',
+      confirm: true,
+    });
+
+    expect(result.isError).toBe(false);
+    expect(result.json).toMatchObject({
+      mode: 'apply',
+      deduplicated: true,
+      changed: 0,
+      skipped: 0,
+      changes: [],
+      truncated: false,
+    });
+    expect(result.text).toContain('ya estaba aplicado');
+  });
+
   it('product_bulk_update valida el tipo de value', async () => {
     const rig = makeRig({ allowWrites: true });
     harness = await startHarness(rig.ctx);
@@ -247,9 +299,15 @@ describe('tools MCP de catálogo', () => {
     expect(call?.args).toEqual(['p1', 4]);
   });
 
-  it('product_delete permite force explícito sin archivar', async () => {
+  it('product_delete rechaza force: no permite purgar sin archivar antes', async () => {
     const rig = makeRig({ allowWrites: true });
     harness = await startHarness(rig.ctx);
+
+    const listed = await harness.client.listTools();
+    const deleteTool = listed.tools.find((tool) => tool.name === 'product_delete');
+    expect((deleteTool?.inputSchema as { properties?: Record<string, unknown> })?.properties).not.toHaveProperty(
+      'force'
+    );
 
     const result = await callJson(harness.client, 'product_delete', {
       id: 'p1',
@@ -257,7 +315,76 @@ describe('tools MCP de catálogo', () => {
       force: true,
     });
 
-    expect(result.isError).toBe(false);
-    expect(result.json).toMatchObject({ deleted: true, force: true });
+    expect(result.isError).toBe(true);
+    expect(result.json.error).toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(rig.admin.calls.some((call) => call.method === 'deleteProduct')).toBe(false);
+  });
+
+  it('product_create/update rechazan rutas de imagen con .. o barra invertida', async () => {
+    const rig = makeRig({ allowWrites: true });
+    harness = await startHarness(rig.ctx);
+
+    const badPaths = [
+      ['assets/images/../secret.webp', 'assets/images/../secret.avif'],
+      ['assets\\images\\secret.webp', 'assets/images/secret.avif'],
+      ['assets/images/secret.avif', 'assets\\images\\secret.avif'],
+    ];
+    for (const [imagePath, avifPath] of badPaths) {
+      const result = await harness.client.callTool({
+        name: 'product_create',
+        arguments: {
+          name: 'Inseguro',
+          price: 1000,
+          category: 'aseo',
+          image_path: imagePath,
+          image_avif_path: avifPath,
+        },
+      });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toMatch(/image_(avif_)?path|Invalid arguments/);
+    }
+    const update = await harness.client.callTool({
+      name: 'product_update',
+      arguments: { id: 'p1', image_path: 'assets/images/../x.webp' },
+    });
+    expect(update.isError).toBe(true);
+    expect(rig.admin.calls.some((call) => call.method === 'createProduct')).toBe(false);
+    expect(rig.admin.calls.some((call) => call.method === 'updateProduct')).toBe(false);
+  });
+
+  it('job_status consulta un job por id y lista los activos', async () => {
+    const rig = makeRig();
+    rig.admin.jobs = [
+      {
+        id: 'job-done',
+        type: 'publication',
+        status: 'completed',
+        progress: 100,
+        result: { commit: 'abc1234' },
+      },
+      {
+        id: 'job-running',
+        type: 'git-pull',
+        status: 'running',
+        progress: 45,
+        started_at: '2026-12-03T00:00:00.000Z',
+      },
+    ];
+    harness = await startHarness(rig.ctx);
+
+    const byId = await callJson(harness.client, 'job_status', { job_id: 'job-running' });
+    expect(byId.isError).toBe(false);
+    expect(byId.json).toMatchObject({
+      id: 'job-running',
+      type: 'git-pull',
+      status: 'running',
+      progress: 45,
+    });
+
+    const listed = await callJson(harness.client, 'job_status');
+    expect(listed.isError).toBe(false);
+    expect((listed.json.active as Array<{ id: string }>).map((job) => job.id)).toEqual([
+      'job-running',
+    ]);
   });
 });

@@ -15,6 +15,24 @@ import {
 const IMAGE_PATH = /^assets\/images\/.+\.(?:webp|jpg|jpeg|png|avif|gif)$/i;
 const AVIF_PATH = /^assets\/images\/.+\.avif$/i;
 
+// Plan 296 Fase 1.5: reject traversal/Windows separators in image paths,
+// matching the admin schema and product-contract validators.
+const hasUnsafeImagePath = (value: string): boolean =>
+  value.includes('..') || value.includes('\\');
+
+const imagePathInput = z
+  .string()
+  .regex(IMAGE_PATH, 'image_path debe estar bajo assets/images/ con extensión webp/jpg/png/avif/gif')
+  .refine((value) => !hasUnsafeImagePath(value), 'image_path no puede contener ".." ni "\\".');
+
+const avifPathInput = z
+  .string()
+  .regex(AVIF_PATH, 'image_avif_path debe estar bajo assets/images/ con extensión .avif')
+  .refine(
+    (value) => !hasUnsafeImagePath(value),
+    'image_avif_path no puede contener ".." ni "\\".'
+  );
+
 const productSearchInput = z.object({
   q: z
     .string()
@@ -48,8 +66,8 @@ const productCreateInput = z.object({
   description: z.string().max(1000).optional(),
   discount: z.number().int().nonnegative().optional(),
   stock: z.boolean().optional(),
-  image_path: z.string().regex(IMAGE_PATH).optional(),
-  image_avif_path: z.string().regex(AVIF_PATH).optional(),
+  image_path: imagePathInput.optional(),
+  image_avif_path: avifPathInput.optional(),
 });
 
 const productUpdateInput = z.object({
@@ -61,8 +79,8 @@ const productUpdateInput = z.object({
   discount: z.number().int().nonnegative().optional(),
   stock: z.boolean().optional(),
   category: z.string().trim().min(1).max(50).optional(),
-  image_path: z.string().regex(IMAGE_PATH).optional(),
-  image_avif_path: z.string().regex(AVIF_PATH).optional(),
+  image_path: imagePathInput.optional(),
+  image_avif_path: avifPathInput.optional(),
 });
 
 const BULK_ACTIONS = [
@@ -87,7 +105,6 @@ const productIdInput = z.object({ id: z.string().min(1).max(100) });
 const productDeleteInput = z.object({
   id: z.string().min(1).max(100),
   confirm: z.boolean().default(false),
-  force: z.boolean().default(false).describe('Permite purgar sin archivar antes (no recomendado).'),
 });
 
 function validateBulkValue(
@@ -215,7 +232,7 @@ export function registerCatalogTools(server: McpServer, ctx: ToolContext): void 
         if (byName && !entry.product_name?.toLowerCase().includes(byName)) return false;
         return true;
       });
-      const entries = filtered.slice(-args.limit).reverse();
+      const entries = filtered.slice(0, args.limit);
       return jsonResult(
         {
           total_products: history.total_products,
@@ -329,17 +346,24 @@ export function registerCatalogTools(server: McpServer, ctx: ToolContext): void 
       }
 
       const applied = await ctx.admin.bulkApply(input);
+      const deduplicated = applied.deduplicated === true;
+      const changes = applied.changes ?? [];
+      const changed = applied.changed ?? 0;
+      const skipped = applied.skipped ?? 0;
       return jsonResult(
         {
           mode: 'apply',
           command_id: applied.command_id,
           resulting_revision: applied.resulting_revision,
-          changed: applied.changed,
-          skipped: applied.skipped,
-          changes: applied.changes.slice(0, 20),
-          truncated: applied.changes.length > 20,
+          changed,
+          skipped,
+          changes: changes.slice(0, 20),
+          truncated: changes.length > 20,
+          deduplicated,
         },
-        `Aplicado: ${applied.changed} producto(s) cambiados, ${applied.skipped} omitidos.`
+        deduplicated
+          ? 'El comando ya estaba aplicado; no se volvió a aplicar.'
+          : `Aplicado: ${changed} producto(s) cambiados, ${skipped} omitidos.`
       );
     })
   );
@@ -394,7 +418,7 @@ export function registerCatalogTools(server: McpServer, ctx: ToolContext): void 
     {
       title: 'Purgar producto',
       description:
-        'Purga un producto del catálogo. Exige confirm: true y, por defecto, que esté archivado antes. La purga NO tiene undo por API: el snapshot before queda en el historial y la recuperación es manual.',
+        'Purga un producto del catálogo. Exige confirm: true y que esté archivado antes (product_archive). La purga NO tiene undo por API: el snapshot before queda en el historial y la recuperación es manual.',
       inputSchema: productDeleteInput,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
@@ -408,10 +432,10 @@ export function registerCatalogTools(server: McpServer, ctx: ToolContext): void 
       }
 
       const product = await ctx.admin.getProduct(args.id);
-      if (!product.is_archived && !args.force) {
+      if (!product.is_archived) {
         throw new EbanoError(
           'VALIDATION_ERROR',
-          `El producto "${product.name}" no está archivado. Usa product_archive primero, o force: true si de verdad quieres purgarlo.`
+          `El producto "${product.name}" no está archivado. Usa product_archive antes de purgar; no hay purga forzada.`
         );
       }
 
@@ -423,7 +447,6 @@ export function registerCatalogTools(server: McpServer, ctx: ToolContext): void 
           product_id: args.id,
           product: productSummary(product),
           operation_id: operationId,
-          force: args.force && !product.is_archived,
           recovery: {
             undo_api: false,
             history: operationId

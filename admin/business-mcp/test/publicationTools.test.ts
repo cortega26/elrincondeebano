@@ -102,8 +102,9 @@ describe('tools MCP de publicación y git', () => {
     expect(result.json.error).toMatchObject({ code: 'CONFLICT' });
   });
 
-  it('git_sync y git_push_pending exigen confirm y escriben por el admin', async () => {
+  it('git_sync y git_push_pending exigen confirm y escriben por el admin en rama de trabajo', async () => {
     const rig = makeRig({ allowWrites: true });
+    rig.admin.git.branch = 'catalog/precios';
     harness = await startHarness(rig.ctx);
 
     const noConfirm = await callJson(harness.client, 'git_sync');
@@ -115,7 +116,27 @@ describe('tools MCP de publicación y git', () => {
 
     const pushed = await callJson(harness.client, 'git_push_pending', { confirm: true });
     expect(pushed.isError).toBe(false);
-    expect(pushed.json).toMatchObject({ branch: 'main', ahead: 1, job_id: 'job-push' });
+    expect(pushed.json).toMatchObject({
+      branch: 'catalog/precios',
+      ahead: 1,
+      job_id: 'job-push',
+    });
+  });
+
+  it('git_push_pending rechaza ramas protegidas main/master (plan 296 F1.5)', async () => {
+    for (const branch of ['main', 'master']) {
+      const rig = makeRig({ allowWrites: true });
+      rig.admin.git.branch = branch;
+      harness = await startHarness(rig.ctx);
+
+      const result = await callJson(harness.client, 'git_push_pending', { confirm: true });
+      expect(result.isError).toBe(true);
+      expect(result.json.error).toMatchObject({ code: 'VALIDATION_ERROR' });
+      expect((result.json.error as { message: string }).message).toMatch(/push directo/);
+      expect(rig.admin.calls.some((call) => call.method === 'pushPending')).toBe(false);
+      await harness.close();
+      harness = undefined;
+    }
   });
 
   it('git_push_pending rechaza cuando no hay commits adelante', async () => {

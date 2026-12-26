@@ -98,9 +98,10 @@ export interface BulkApplyResponse {
   command_id: string;
   status: string;
   resulting_revision: number;
-  changed: number;
-  skipped: number;
-  changes: unknown[];
+  changed?: number;
+  skipped?: number;
+  changes?: unknown[];
+  deduplicated?: boolean;
 }
 
 export interface DeleteProductResponse {

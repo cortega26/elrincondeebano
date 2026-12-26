@@ -1,7 +1,9 @@
 // stdout belongs to the MCP stdio transport. Any diagnostic must go to
-// stderr or it corrupts the JSON-RPC stream.
+// stderr or it corrupts the JSON-RPC stream. Mirror the tools logger shape
+// (one JSON line with ISO timestamp) but always on stderr.
 function write(level: string, message: string): void {
-  process.stderr.write(`[ebano-mcp] ${level} ${message}\n`);
+  const line = JSON.stringify({ level, message, timestamp: new Date().toISOString() });
+  process.stderr.write(`${line}\n`);
 }
 
 export const logger = {

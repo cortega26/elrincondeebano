@@ -9,10 +9,14 @@ interface FetchCall {
   init: RequestInit;
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {}
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...extraHeaders },
   });
 }
 
@@ -118,6 +122,26 @@ describe('AdminClient', () => {
     });
   });
 
+  it('conserva x-request-id como request_id en los details del error', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(
+        { error: { code: 'STALE_REV', message: 'La revisión cambió', details: { current: 5 } } },
+        409,
+        { 'x-request-id': 'req-abc-123' }
+      )
+    ) as unknown as typeof fetch;
+
+    const error = await makeClient(fetchImpl)
+      .updateProduct('p1', 4, { price: 1 })
+      .catch((reason: unknown) => reason);
+
+    expect(error).toMatchObject({
+      status: 409,
+      adminCode: 'STALE_REV',
+      details: { current: 5, request_id: 'req-abc-123' },
+    });
+  });
+
   it('hace accionable un 403 de admin en modo read-only', async () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(
@@ -166,5 +190,38 @@ describe('AdminClient', () => {
     const error = await client.health().catch((reason: unknown) => reason);
     expect(error).toMatchObject({ code: 'ADMIN_UNAVAILABLE' });
     expect((error as Error).message).toContain('no respondió');
+  });
+
+  it('mantiene el timeout hasta consumir el body y falla si text() queda colgado', async () => {
+    let aborted = false;
+    const hangingResponse = {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: new Headers(),
+      text: () => new Promise<string>(() => {}),
+    } as unknown as Response;
+    const fetchImpl = vi.fn(async (_input: FetchInput, init?: RequestInit) => {
+      init?.signal?.addEventListener('abort', () => {
+        aborted = true;
+      });
+      return hangingResponse;
+    }) as unknown as typeof fetch;
+
+    const client = new AdminClient({ adminUrl: 'http://127.0.0.1:3000', timeoutMs: 10 }, fetchImpl);
+    const error = await client.health().catch((reason: unknown) => reason);
+
+    expect(error).toMatchObject({ code: 'ADMIN_UNAVAILABLE' });
+    expect((error as Error).message).toContain('no respondió');
+    expect(aborted).toBe(true);
+  });
+
+  it('limpia el timer tras consumir el body de una respuesta exitosa', async () => {
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+    const fetchImpl = vi.fn(async () => jsonResponse({ status: 'ok' })) as unknown as typeof fetch;
+
+    await makeClient(fetchImpl).health();
+
+    expect(clearSpy).toHaveBeenCalled();
   });
 });

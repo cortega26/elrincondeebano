@@ -156,6 +156,40 @@ test('parity: synthetic corpus — admin and tools agree on accept/reject', () =
       },
       shouldBeValid: false,
     },
+    {
+      product: {
+        name: 'Image traversal',
+        description: 'ok',
+        price: 1000,
+        discount: 0,
+        stock: true,
+        category: 'abarrotes',
+        image_path: 'assets/images/../escape.avif',
+        image_avif_path: '',
+        order: 0,
+        is_archived: false,
+        rev: 0,
+        field_last_modified: {},
+      },
+      shouldBeValid: false,
+    },
+    {
+      product: {
+        name: 'Image backslash',
+        description: 'ok',
+        price: 1000,
+        discount: 0,
+        stock: true,
+        category: 'abarrotes',
+        image_path: 'assets\\images\\escape.avif',
+        image_avif_path: '',
+        order: 0,
+        is_archived: false,
+        rev: 0,
+        field_last_modified: {},
+      },
+      shouldBeValid: false,
+    },
   ];
 
   for (const { product, shouldBeValid } of cases) {

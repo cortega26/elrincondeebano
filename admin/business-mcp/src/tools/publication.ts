@@ -172,7 +172,7 @@ export function registerPublicationTools(server: McpServer, ctx: ToolContext): v
     {
       title: 'Empujar commits pendientes',
       description:
-        'Recupera commits locales que quedaron sin push tras una publicación fallida. Exige confirm: true. No crea ni fusiona PRs.',
+        'Recupera commits locales que quedaron sin push tras una publicación fallida. Exige confirm: true y rechaza ramas protegidas (main/master). No crea ni fusiona PRs.',
       inputSchema: gitActionInput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -180,6 +180,12 @@ export function registerPublicationTools(server: McpServer, ctx: ToolContext): v
       requireWrites(ctx);
       requireConfirm(args.confirm, 'git_push_pending');
       const git = await ctx.admin.gitStatus();
+      if (isProtectedBranch(git.branch)) {
+        throw new EbanoError(
+          'VALIDATION_ERROR',
+          `No se hace push directo desde "${git.branch}". Crea una rama de trabajo, publica ahí y abre un PR; el merge se hace con merge_pr o en GitHub.`
+        );
+      }
       if (git.ahead <= 0) {
         throw new EbanoError('VALIDATION_ERROR', 'No hay commits pendientes de push.');
       }

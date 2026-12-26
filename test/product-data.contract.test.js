@@ -108,6 +108,44 @@ test('product contract rejects invalid product fields and unknown categories', (
   );
 });
 
+test('product contract rejects traversal and backslash image paths (plan 296 F1.5)', () => {
+  const knownCategoryKeys = new Set(['abarrotes']);
+  const base = {
+    name: 'Ruta insegura',
+    description: 'ok',
+    price: 1000,
+    discount: 0,
+    stock: true,
+    category: 'abarrotes',
+    order: 0,
+    is_archived: false,
+    rev: 0,
+    field_last_modified: {},
+  };
+  for (const [imagePath, avifPath] of [
+    ['assets/images/../x.avif', ''],
+    ['assets\\images\\x.avif', ''],
+    ['assets/images/x.webp', 'assets/images/../x.avif'],
+    ['assets/images/x.webp', 'assets\\images\\x.avif'],
+  ]) {
+    const result = validateProductDataContract(
+      {
+        version: 'v1',
+        last_updated: '2026-12-26T00:00:00.000Z',
+        rev: 0,
+        products: [{ ...base, image_path: imagePath, image_avif_path: avifPath }],
+      },
+      { knownCategoryKeys }
+    );
+    assert.equal(result.isValid, false, `${imagePath} / ${avifPath} should be rejected`);
+    assert.equal(
+      result.errors.some((error) => /image_(avif_)?path/.test(error)),
+      true,
+      result.errors.join('\n')
+    );
+  }
+});
+
 test('product contract requires image_avif_path for raster product images', () => {
   const knownCategoryKeys = new Set(['abarrotes']);
   const result = validateProductDataContract(

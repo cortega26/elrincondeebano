@@ -91,15 +91,17 @@ const productReadSchema = z.object({
     .string()
     .default('')
     .refine(
-      (v) => v === '' || /^assets\/images\/.+\.(?:webp|jpg|jpeg|png|avif|gif)$/i.test(v),
-      'image_path debe estar bajo assets/images/ con extensión webp/jpg/png/avif/gif'
+      (v) =>
+        v === '' ||
+        (isSafeLocalAssetPath(v) && /^assets\/images\/.+\.(?:webp|jpg|jpeg|png|avif|gif)$/i.test(v)),
+      'image_path debe estar bajo assets/images/ con extensión webp/jpg/png/avif/gif, sin ".." ni "\\"'
     ),
   image_avif_path: z
     .string()
     .default('')
     .refine(
-      (v) => v === '' || /^assets\/images\/.+\.avif$/i.test(v),
-      'image_avif_path debe estar bajo assets/images/ con extensión .avif'
+      (v) => v === '' || (isSafeLocalAssetPath(v) && /^assets\/images\/.+\.avif$/i.test(v)),
+      'image_avif_path debe estar bajo assets/images/ con extensión .avif, sin ".." ni "\\"'
     ),
   order: z.number().int().default(0),
   is_archived: z.boolean().default(false),

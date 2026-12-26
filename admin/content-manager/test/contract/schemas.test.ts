@@ -271,6 +271,31 @@ test('productSchema validates image paths', () => {
   expect(
     productSchema.safeParse({ ...base, image_avif_path: 'assets/images/a.webp' }).success
   ).toBe(false);
+  // Plan 296 F1.5: reject traversal and Windows separators.
+  expect(
+    productSchema.safeParse({
+      ...base,
+      image_path: 'assets/images/../a.webp',
+      image_avif_path: 'assets/images/../a.avif',
+    }).success
+  ).toBe(false);
+  expect(
+    productSchema.safeParse({
+      ...base,
+      image_path: 'assets\\images\\a.webp',
+      image_avif_path: 'assets/images/a.avif',
+    }).success
+  ).toBe(false);
+  expect(
+    productSchema.safeParse({
+      ...base,
+      image_path: 'assets/images/a.webp',
+      image_avif_path: 'assets/images/../a.avif',
+    }).success
+  ).toBe(false);
+  expect(
+    productSchema.safeParse({ ...base, image_avif_path: 'assets\\images\\a.avif' }).success
+  ).toBe(false);
 });
 
 test('productSchema requires AVIF companion for raster images (plan 154)', () => {
