@@ -14,7 +14,7 @@ const setupRepo = () => {
   return dir;
 };
 
-test('responses carry x-request-id and 500s are correlated in the log', async () => {
+test('responses carry x-request-id; 404s are not logged as unhandled errors', async () => {
   const dir = setupRepo();
   const lines: string[] = [];
   const stream = {
@@ -37,12 +37,18 @@ test('responses carry x-request-id and 500s are correlated in the log', async ()
     expect(typeof reqId).toBe('string');
     expect(reqId!.length).toBeGreaterThan(0);
 
-    // A route that throws -> 500 with a generic body.
+    // A missing route is a 404, not a 500: it carries a request id but must
+    // not emit an unhandled-error log line. The real 500 correlation is
+    // covered by the test below.
     const boom = await app.inject({ method: 'GET', url: '/api/v1/nonexistent-route-xyz' });
     expect(boom.statusCode).toBe(404);
+    const boomReqId = boom.headers['x-request-id'] as string | undefined;
+    expect(typeof boomReqId).toBe('string');
+    expect(boomReqId!.length).toBeGreaterThan(0);
+    expect(lines.filter((line) => line.includes('unhandled error'))).toEqual([]);
+    expect(lines.some((line) => line.includes(boomReqId!))).toBe(false);
 
     await app.close();
-    expect(true).toBe(true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
