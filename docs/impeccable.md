@@ -8,12 +8,20 @@ From the repository root:
 
 ```sh
 git submodule update --init --recursive
-test -f .opencode/skills/impeccable/SKILL.md
-test -f .agents/skills/impeccable/SKILL.md
-test -f .claude/skills/impeccable/SKILL.md
-test -f .hermes/skills/impeccable/SKILL.md
+test -f .opencode/skills/impeccable
+test -f .agents/skills/impeccable
+test -f .claude/skills/impeccable
+test -f .hermes/skills/impeccable
 test -f .opencode/commands/impeccable.md
+test -f vendor/impeccable/.opencode/skills/impeccable/SKILL.md
 ```
+
+Los stubs de `.opencode|.agents|.claude|.hermes/skills/impeccable` están
+registrados como symlinks en Git (`120000`) y en checkouts sin soporte de
+symlinks aparecen como archivos regulares con el destino relativo
+(`../../vendor/impeccable/...`); este check verifica su presencia sin asumir el
+contrato de resolución de cada loader. El `SKILL.md` upstream se consulta en
+`vendor/impeccable/`.
 
 Reload the agent. Use `/impeccable` in OpenCode/Claude Code, or `$impeccable` in Codex. Hermes may require explicit project-skill trust (`hermes skills trust`); do not enable hooks or trust automatically. The skill can bootstrap its own engine when invoked; review the upstream engine and network behavior first. Project telemetry is disabled in `.impeccable/config.json`.
 

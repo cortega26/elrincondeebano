@@ -16,14 +16,14 @@ Gemini acts as a dynamic agent capable of fulfilling multiple roles defined in t
 Gemini must prioritize these verified commands from the
 [command matrix](./operations/RUNBOOK.md#matriz-de-comandos-por-agente):
 
-| Purpose           | Command                    | Success Criteria                                                  |
-| ----------------- | -------------------------- | ----------------------------------------------------------------- |
-| **Discovery**     | `node -v`                  | Version must match `24.x`                                         |
-| **Build**         | `npm run build`            | Exit code 0, no critical warnings, artifacts in `astro-poc/dist/` |
-| **Test (Full)**   | `npm test`                 | Exit code 0, all tests passed                                     |
-| **Test (Single)** | `node test/<name>.test.js` | Exit code 0                                                       |
-| **Lint**          | `npm run lint`             | Exit code 0                                                       |
-| **Security**      | `npm audit --omit=dev`     | No high/critical production vulnerabilities                       |
+| Purpose           | Command                 | Success Criteria                                                  |
+| ----------------- | ----------------------- | ----------------------------------------------------------------- |
+| **Discovery**     | `node -v`               | Version must match `24.x`                                         |
+| **Build**         | `npm run build`         | Exit code 0, no critical warnings, artifacts in `astro-poc/dist/` |
+| **Test (Full)**   | `npm test`              | Exit code 0, all tests passed                                     |
+| **Test (Single)** | `npx vitest run <path>` | Exit code 0                                                       |
+| **Lint**          | `npm run lint`          | Exit code 0                                                       |
+| **Security**      | `npm audit --omit=dev`  | No high/critical production vulnerabilities                       |
 
 ## Guardrails (Checklist)
 

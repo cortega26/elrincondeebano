@@ -1,3 +1,5 @@
+> **Histórico (2026-04, cart UX).** Superado: no ejecutar. Diseño vivo: `astro-poc/src/styles/global.css` (`.offscreen-scroll-area`); tests vivos: `test/e2e-astro/cart-ux.spec.ts`. Ver `AGENTS.md` §Método de trabajo.
+
 # Cart UX Redesign — Todo
 
 ## Status Legend

@@ -59,8 +59,8 @@ directorio.
 ```toml
 [mcp_servers.ebano]
 command = "node"
-args = ["/home/carlos/VS_Code_Projects/products/el-rincon-de-ebano/admin/business-mcp/dist/index.js"]
-cwd = "/home/carlos/VS_Code_Projects/products/el-rincon-de-ebano"
+args = ["<repo>/admin/business-mcp/dist/index.js"]
+cwd = "<repo>"
 startup_timeout_sec = 20
 tool_timeout_sec = 120
 default_tools_approval_mode = "writes"   # pide aprobación para tools no read-only
@@ -81,7 +81,7 @@ Comando:
 
 ```bash
 claude mcp add --transport stdio ebano -- \
-  node /home/carlos/VS_Code_Projects/products/el-rincon-de-ebano/admin/business-mcp/dist/index.js
+  node <repo>/admin/business-mcp/dist/index.js
 ```
 
 O `.mcp.json` en la raíz del repo:
@@ -92,9 +92,7 @@ O `.mcp.json` en la raíz del repo:
     "ebano": {
       "type": "stdio",
       "command": "node",
-      "args": [
-        "/home/carlos/VS_Code_Projects/products/el-rincon-de-ebano/admin/business-mcp/dist/index.js"
-      ],
+      "args": ["<repo>/admin/business-mcp/dist/index.js"],
       "env": {
         "EBANO_ALLOW_WRITES": "1",
         "EBANO_GH_REPO": "cortega26/elrincondeebano"
@@ -115,11 +113,8 @@ O `.mcp.json` en la raíz del repo:
     "servers": {
       "ebano": {
         "type": "local",
-        "command": [
-          "node",
-          "/home/carlos/VS_Code_Projects/products/el-rincon-de-ebano/admin/business-mcp/dist/index.js",
-        ],
-        "cwd": "/home/carlos/VS_Code_Projects/products/el-rincon-de-ebano",
+        "command": ["node", "<repo>/admin/business-mcp/dist/index.js"],
+        "cwd": "<repo>",
         "environment": {
           "EBANO_ALLOW_WRITES": "1",
           "EBANO_GH_REPO": "cortega26/elrincondeebano",
@@ -134,7 +129,7 @@ También puedes usar el CLI:
 
 ```bash
 opencode mcp add ebano --env EBANO_ALLOW_WRITES=1 -- \
-  node /home/carlos/VS_Code_Projects/products/el-rincon-de-ebano/admin/business-mcp/dist/index.js
+  node <repo>/admin/business-mcp/dist/index.js
 ```
 
 ## Tools
