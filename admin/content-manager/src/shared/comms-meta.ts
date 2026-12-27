@@ -35,6 +35,7 @@ export const COMMS_STATUSES = [
   'chat_abierto',
   'compartir_iniciado',
   'enviado_manual',
+  'repeticion_bloqueada',
 ] as const;
 
 export const COMMS_STATUS_LABELS: Record<(typeof COMMS_STATUSES)[number], string> = {
@@ -42,6 +43,7 @@ export const COMMS_STATUS_LABELS: Record<(typeof COMMS_STATUSES)[number], string
   chat_abierto: 'Chat abierto',
   compartir_iniciado: 'Compartir iniciado',
   enviado_manual: 'Envío confirmado manualmente',
+  repeticion_bloqueada: 'Repetición bloqueada (guardia de 7 días)',
 };
 
 // Máximo de entradas de actividad conservadas en el documento.

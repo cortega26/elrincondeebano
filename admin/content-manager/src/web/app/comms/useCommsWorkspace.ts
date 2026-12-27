@@ -382,6 +382,22 @@ export function useCommsWorkspace(): CommsWorkspace {
     return saved ? entry : null;
   };
 
+  // Plan 311: señal local de demanda de recordatorio. Un hit de la guardia
+  // de repetición (mismo texto + destino dentro de 7 días) se persiste una
+  // vez en data/.comms/ con los metadatos que el log ya guarda (sin texto
+  // del mensaje); la clave evita escribir de nuevo en cada render.
+  const lastRepeatHitRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!repeat || !template) {
+      lastRepeatHitRef.current = null;
+      return;
+    }
+    const key = `${template.id}|${repeatDestinationId ?? 'adhoc'}|${hash}|${repeat.id}`;
+    if (lastRepeatHitRef.current === key) return;
+    lastRepeatHitRef.current = key;
+    void logActivity('repeticion_bloqueada');
+  }, [repeat, template, repeatDestinationId, hash, logActivity]);
+
   const buildFiles = async (type: 'image/jpeg' | 'image/png'): Promise<File[]> => {
     const files: File[] = [];
     for (const option of chosenImages) {
@@ -510,7 +526,12 @@ export function useCommsWorkspace(): CommsWorkspace {
     URL.revokeObjectURL(option.src);
   };
 
-  const list = doc ? searchTemplates(doc.templates.filter((t) => t.kind === kind), query) : [];
+  const list = doc
+    ? searchTemplates(
+        doc.templates.filter((t) => t.kind === kind),
+        query
+      )
+    : [];
 
   return {
     doc,

@@ -15,6 +15,7 @@ import {
   EMPTY_DRAFT,
 } from '@web/app/comms/useCommsWorkspace.ts';
 import { ApiRequestError } from '@web/api/requestCore.ts';
+import { textHash } from '@shared/comms.ts';
 
 const baseCommsDoc = {
   schema_version: 1,
@@ -196,5 +197,68 @@ describe('CommsPage (component)', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockApi.saveComms).toHaveBeenCalled());
     expect(await screen.findByRole('status')).toHaveTextContent('Plantilla guardada.');
+  });
+
+  test('persists a local repeat-guard hit without message text or extra PII', async () => {
+    const user = userEvent.setup();
+    const finalText = 'Hola Ana, atendemos hasta las 21:00.';
+    const repeatedDoc = {
+      ...structuredClone(baseCommsDoc),
+      destinations: [
+        {
+          id: 'dest-2',
+          kind: 'contacto',
+          alias: 'María',
+          name: 'Ana',
+          phone: '56912345678',
+        },
+      ],
+      activity: [
+        {
+          id: 'act-repeat',
+          at: new Date().toISOString(),
+          template_id: 'tpl-2',
+          template_title: 'Respuesta horario',
+          destination_id: 'dest-2',
+          destination_alias: 'María',
+          status: 'enviado_manual',
+          text_hash: textHash(finalText),
+        },
+      ],
+    };
+    mockApi.getComms.mockResolvedValue(repeatedDoc);
+    renderWithRouter(<CommsPage />);
+    await screen.findByRole('heading', { name: 'Mensajes de WhatsApp' });
+
+    await user.click(screen.getByRole('tab', { name: 'Responder a vecino' }));
+    await user.click(screen.getByRole('button', { name: 'Usar' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Destino' }), 'dest-2');
+
+    await waitFor(() => expect(mockApi.saveComms).toHaveBeenCalled());
+    expect(mockApi.saveComms).toHaveBeenCalledTimes(1);
+    const saved = mockApi.saveComms.mock.calls[0][0] as {
+      activity: Array<Record<string, unknown>>;
+    };
+    const hit = saved.activity.find((entry) => entry.status === 'repeticion_bloqueada');
+    expect(hit).toMatchObject({
+      template_id: 'tpl-2',
+      template_title: 'Respuesta horario',
+      destination_id: 'dest-2',
+      destination_alias: 'María',
+      status: 'repeticion_bloqueada',
+      text_hash: textHash(finalText),
+    });
+    expect(Object.keys(hit!).sort()).toEqual([
+      'at',
+      'destination_alias',
+      'destination_id',
+      'id',
+      'status',
+      'template_id',
+      'template_title',
+      'text_hash',
+    ]);
+    expect(JSON.stringify(hit)).not.toContain('atendemos hasta');
+    expect(JSON.stringify(hit)).not.toContain('56912345678');
   });
 });
