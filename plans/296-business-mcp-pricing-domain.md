@@ -16,7 +16,7 @@
 - **Depends on**: 095 (purga reversible), 217 (precedente `data/.comms/`), 284 (copias generadas), 288 (runbook de catálogo), 291 (pull/push honestos)
 - **Category**: operations / business tooling
 - **Planned at**: commit `8958d656`, 2026-12-03
-- **Estado**: IN PROGRESS — Fases 1, 1.5, 2 y 3a (ofertas/gate de publish) verdes; Fase 3b (scraper Líder/snapshots/sync) BLOCKED por Akamai/Queue-it + captcha PerimeterX (ver DEFERRALS); Fase 4 pendiente.
+- **Estado**: IN PROGRESS — Fases 1, 1.5, 2 y 3a verdes; Fase 3b (scraper Líder/snapshots/sync) BLOCKED por Akamai/Queue-it + captcha PerimeterX; Fase 4a (dashboard por categoría + recordatorios UI) en ejecución; Fase 4b (superficie extendida) DEFERRED (ver DEFERRALS).
 
 ## Why this matters
 
@@ -326,10 +326,38 @@ oferta con su riesgo) queda pendiente hasta desbloquear Líder.
 
 ## Fase 4 — Pulido
 
-- [ ] CSV avanzado, imágenes, categorías, bundles/destacados.
-- [ ] Programación de ofertas y recordatorios de reversión.
-- [ ] Dashboard de cobertura/margen por categoría.
-- [ ] Notificaciones en UI; WhatsApp sigue manual (ADR 0011).
+La Fase 4 se divide en dos alcances separables (enmienda 2026-12-27):
+
+### Fase 4a — Dashboard por categoría + recordatorios en UI (sin estado nuevo)
+
+- [ ] Dashboard de cobertura/margen por categoría: `GET /api/v1/pricing/coverage`
+      añade `by_category: [{ category, summary }]` agrupado sobre las mismas
+      evaluaciones (bucket `(sin categoría)`; `with_cost === 0` se muestra como
+      «Sin cobertura», nunca margen 0% falso; totales cuadran con el summary
+      global). Tabla/panel en `/pricing` (pestaña Dashboard).
+- [ ] Recordatorios derivados de ofertas: `offerReminders(offers, now, 72h)` →
+      `vencidas_sin_revertir` + `por_vencer` (excluye `reverted`/`failed`;
+      `expires_at` nulo no alerta); panel de notificaciones + contador en
+      cabecera de `/pricing` con botones existentes Revertir/Reconciliar en
+      Ajustes. Sin persistencia, sin scheduler y sin auto-reversión (DEFERRALS
+      línea de auto-reversión intacta; v1 = recordatorio + botón).
+- [ ] Notificaciones derivadas de auditoría en `/pricing` (bajo costo/bajo piso
+      con enlace a Auditoría); WhatsApp sigue manual (ADR 0011), sin canales
+      externos.
+- **Non-goals 4a**: sin cambios a `PricingDocument`/settings/`routePolicy`/gate
+  de publish; sin programación activa (`starts_at`), sin reloj/scheduler, sin
+  «leídas» persistentes, sin email/WhatsApp.
+
+### Fase 4b — Superficie extendida (BLOCKED/DEFERRED)
+
+- [ ] CSV avanzado, imágenes, categorías, bundles/destacados: sin spec ni
+      demanda medida; bundles/destacados congelados por el deferral del motor
+      de bundles (plan 312). Reabrir solo con pedido concreto del operador
+      (caso de uso + datos).
+- [ ] Programación activa de ofertas (inicio/fin automático y auto-reversión):
+      requiere scheduler y contradice el deferral de auto-reversión vigente
+      (trigger: incidente de oferta vencida). En 4a solo hay vencimiento
+      programado (`expires_at` ya existente) + recordatorio manual.
 
 ## Seguridad y privacidad
 
