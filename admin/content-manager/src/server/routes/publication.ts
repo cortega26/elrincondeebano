@@ -13,6 +13,8 @@ import { ValidationAdapter } from '../adapters/validationAdapter.ts';
 import { RecoveryJournal } from '../services/publicationRecovery.ts';
 import type { PersistentIdempotencyStore } from '../services/persistentIdempotencyStore.ts';
 import { scrubSensitiveText } from '../services/doctor.ts';
+import { PricingRepository } from '../repositories/pricingRepository.ts';
+import { evaluatePricingOfferGate } from '../services/pricingOfferGate.ts';
 import {
   FIRE_LATE_MAX_HOURS,
   ScheduledPublications,
@@ -87,6 +89,7 @@ interface PublicationDeps {
   repoRoot: string;
   scheduledPublications: ScheduledPublications;
   idempotencyStore: PersistentIdempotencyStore;
+  pricing: PricingRepository;
 }
 
 interface PublicationJobParams {
@@ -136,6 +139,13 @@ async function runPublicationJob(
   try {
     jobRunner.updateProgress(jobId, 10);
     checkCancel();
+
+    // Plan 296 Fase 3a: re-chequeo al ejecutar (incluye programadas que
+    // expiraron entre el agendamiento y el disparo).
+    const offerGate = evaluatePricingOfferGate(deps.pricing, new Date(deps.jobRunner.now()));
+    if (!offerGate.ok) {
+      throw new Error(`Preflight failed: ${offerGate.errors.join('; ')}`);
+    }
 
     const gitChanges = await git.getChanges();
     checkCancel();
@@ -413,6 +423,7 @@ export async function publicationRoutes(
     repoRoot,
     scheduledPublications: options.scheduledPublications,
     idempotencyStore: options.idempotencyStore,
+    pricing: new PricingRepository(repoRoot),
   };
 
   app.get('/git/status', async () => {
@@ -526,6 +537,12 @@ export async function publicationRoutes(
     const changes = await git.getChanges();
     const manifest = createDefaultManifest();
     const preflight = runPreflight(manifest, changes);
+    const offerGate = evaluatePricingOfferGate(deps.pricing, new Date(jobRunner.now()));
+    preflight.checks.push(offerGate.check);
+    if (!offerGate.ok) {
+      preflight.errors.push(...offerGate.errors);
+      preflight.ok = false;
+    }
 
     const schemaResults = {
       products: validation.validateProducts(repoRoot),
@@ -556,6 +573,18 @@ export async function publicationRoutes(
     if (!productService.isEnabled) {
       return reply.status(403).send({
         error: { code: 'FORBIDDEN', message: 'Write operations are disabled' },
+      });
+    }
+
+    // Plan 296 Fase 3a: bloqueo temprano; el job re-chequea al ejecutar.
+    const offerGate = evaluatePricingOfferGate(deps.pricing, new Date(jobRunner.now()));
+    if (!offerGate.ok) {
+      return reply.status(offerGate.code === 'PRICING_UNREADABLE' ? 500 : 409).send({
+        error: {
+          code: offerGate.code,
+          message: offerGate.errors.join(' '),
+          ...(offerGate.offers ? { details: { offers: offerGate.offers } } : {}),
+        },
       });
     }
 

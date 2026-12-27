@@ -9,6 +9,8 @@ import {
 import {
   effectivePrice,
   evaluateProductPricing,
+  findBlockingExpiredOffers,
+  findAppliedOffer,
   minimumFloor,
   summarizePricingEvaluations,
 } from '../../src/shared/pricing-math.ts';
@@ -61,12 +63,12 @@ describe('pricing schema (plan 296 Fase 2)', () => {
   });
 
   test('rechaza valores fuera de rango y fechas inválidas', () => {
-    expect(
-      pricingProductSchema.safeParse({ product_id: 'p1', manual_cost: -1 }).success
-    ).toBe(false);
-    expect(
-      pricingProductSchema.safeParse({ product_id: 'p1', pack_quantity: 0 }).success
-    ).toBe(false);
+    expect(pricingProductSchema.safeParse({ product_id: 'p1', manual_cost: -1 }).success).toBe(
+      false
+    );
+    expect(pricingProductSchema.safeParse({ product_id: 'p1', pack_quantity: 0 }).success).toBe(
+      false
+    );
     expect(
       pricingProductSchema.safeParse({ product_id: 'p1', promo_ends_at: 'mañana' }).success
     ).toBe(false);
@@ -85,9 +87,7 @@ describe('pricing math (plan 296 Fase 2)', () => {
   });
 
   test('minimumFloor respeta settings personalizados y effectivePrice clampa a 0', () => {
-    expect(
-      minimumFloor(1000, { min_markup_percent: 10, fixed_fee_clp: 0 })
-    ).toBe(1100);
+    expect(minimumFloor(1000, { min_markup_percent: 10, fixed_fee_clp: 0 })).toBe(1100);
     expect(effectivePrice(1000, 1500)).toBe(0);
     expect(effectivePrice(1000)).toBe(1000);
   });
@@ -175,10 +175,7 @@ describe('pricing math (plan 296 Fase 2)', () => {
       risk_end_of_promo: true,
       state: 'riesgo_fin_promo',
     });
-    expect(evaluation.warnings).toEqual([
-      'precio_bajo_piso_regular',
-      'sin_oferta_sostenible',
-    ]);
+    expect(evaluation.warnings).toEqual(['precio_bajo_piso_regular', 'sin_oferta_sostenible']);
   });
 
   test('promo vencida usa regular_price y no marca riesgo_fin_promo', () => {
@@ -259,6 +256,112 @@ describe('pricing math (plan 296 Fase 2)', () => {
         NOW
       ).state
     ).toBe('sin_mapeo');
+  });
+
+  test('riesgo_fin_promo contra la oferta aplicada, no solo la tentativa (plan 296 F3a)', () => {
+    const entry = item({
+      cost_source: 'manual',
+      manual_cost: 500,
+      competitor_source: 'manual',
+      competitor_regular_price: 2000,
+      competitor_promo_price: 1500,
+      promo_ends_at: '2027-01-02T00:00:00.000Z',
+    });
+    const tentative = evaluateProductPricing(
+      { id: 'p1', name: 'Producto', price: 3200, discount: 0 },
+      entry,
+      DEFAULT_PRICING_SETTINGS,
+      NOW
+    );
+    expect(tentative.offer_aggressive).toBe(2700);
+    expect(tentative.regular_floor).toBe(2900);
+    expect(tentative.risk_end_of_promo).toBe(true);
+    expect(tentative.state).toBe('riesgo_fin_promo');
+
+    const appliedOffer = {
+      offer_id: 'offer-1',
+      product_id: 'p1',
+      status: 'applied',
+      discount: 200,
+      expires_at: null,
+    };
+    const appliedSafe = evaluateProductPricing(
+      { id: 'p1', name: 'Producto', price: 3200, discount: 200 },
+      entry,
+      DEFAULT_PRICING_SETTINGS,
+      NOW,
+      [appliedOffer]
+    );
+    expect(appliedSafe.effective_price).toBe(3000);
+    expect(appliedSafe.risk_end_of_promo).toBe(false);
+    expect(appliedSafe.state).toBe('ok');
+
+    const appliedRisky = evaluateProductPricing(
+      { id: 'p1', name: 'Producto', price: 3200, discount: 600 },
+      entry,
+      DEFAULT_PRICING_SETTINGS,
+      NOW,
+      [{ ...appliedOffer, discount: 600 }]
+    );
+    expect(appliedRisky.effective_price).toBe(2600);
+    expect(appliedRisky.risk_end_of_promo).toBe(true);
+    expect(appliedRisky.state).toBe('riesgo_fin_promo');
+
+    // Una oferta cuyo descuento ya no coincide con el catálogo no cuenta como
+    // aplicada: se evalúa la tentativa.
+    expect(findAppliedOffer([appliedOffer], 'p1', 600)).toBeNull();
+    const mismatched = evaluateProductPricing(
+      { id: 'p1', name: 'Producto', price: 3200, discount: 600 },
+      entry,
+      DEFAULT_PRICING_SETTINGS,
+      NOW,
+      [appliedOffer]
+    );
+    expect(mismatched.risk_end_of_promo).toBe(true);
+  });
+
+  test('findBlockingExpiredOffers bloquea applied vencida por reloj y expired sin revertir', () => {
+    const offers = [
+      {
+        offer_id: 'future',
+        product_id: 'p1',
+        status: 'applied',
+        discount: 100,
+        expires_at: '2027-01-01T00:00:00.000Z',
+      },
+      {
+        offer_id: 'past',
+        product_id: 'p2',
+        status: 'applied',
+        discount: 100,
+        expires_at: '2026-12-26T00:00:00.000Z',
+      },
+      {
+        offer_id: 'expired',
+        product_id: 'p3',
+        status: 'expired',
+        discount: 100,
+        expires_at: null,
+      },
+      {
+        offer_id: 'reverted',
+        product_id: 'p4',
+        status: 'reverted',
+        discount: 100,
+        expires_at: '2026-12-26T00:00:00.000Z',
+      },
+      {
+        offer_id: 'open',
+        product_id: 'p5',
+        status: 'applied',
+        discount: 100,
+        expires_at: null,
+      },
+    ];
+    expect(findBlockingExpiredOffers(offers, NOW).map((offer) => offer.offer_id)).toEqual([
+      'past',
+      'expired',
+    ]);
   });
 
   test('summary agrega cobertura, frescura, estados y margen promedio', () => {

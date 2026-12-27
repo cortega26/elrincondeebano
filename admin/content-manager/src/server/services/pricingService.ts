@@ -375,7 +375,7 @@ export class PricingService {
     const byId = new Map(doc.products.map((item) => [item.product_id, item]));
     const now = this.clock();
     const evaluations = source.map((product) =>
-      evaluateProductPricing(product, byId.get(productIdOf(product)), doc.settings, now)
+      evaluateProductPricing(product, byId.get(productIdOf(product)), doc.settings, now, doc.offers)
     );
     const summary = summarizePricingEvaluations(evaluations);
     const filtered = evaluations.filter(
@@ -407,7 +407,7 @@ export class PricingService {
     const byId = new Map(doc.products.map((item) => [item.product_id, item]));
     const now = this.clock();
     const evaluations = active.map((product) =>
-      evaluateProductPricing(product, byId.get(productIdOf(product)), doc.settings, now)
+      evaluateProductPricing(product, byId.get(productIdOf(product)), doc.settings, now, doc.offers)
     );
     return {
       rev: doc.rev,
@@ -435,6 +435,7 @@ export class PricingService {
     );
     if (!product) return failure(404, 'NOT_FOUND', `Producto "${productId}" no encontrado`);
     const item = doc.products.find((entry) => entry.product_id === productIdOf(product)) ?? null;
+    const now = this.clock();
     return {
       ok: true,
       rev: doc.rev,
@@ -449,7 +450,7 @@ export class PricingService {
         is_archived: product.is_archived,
       },
       pricing: item,
-      evaluation: evaluateProductPricing(product, item, doc.settings, this.clock()),
+      evaluation: evaluateProductPricing(product, item, doc.settings, now, doc.offers),
       offers: doc.offers.filter((offer) => offer.product_id === productIdOf(product)),
     };
   }

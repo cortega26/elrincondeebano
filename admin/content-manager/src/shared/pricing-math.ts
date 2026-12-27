@@ -93,11 +93,72 @@ export function productIdOf(product: PricingCatalogProductLike): string {
   return product.id ?? product.sku ?? product.name;
 }
 
+export interface PricingOfferLike {
+  offer_id: string;
+  product_id: string;
+  status: string;
+  discount: number;
+  expires_at: string | null;
+}
+
+export interface BlockingPricingOffer {
+  offer_id: string;
+  product_id: string;
+  status: string;
+  expires_at: string | null;
+}
+
+/**
+ * Ofertas que bloquean `publish` (plan 296 Fase 3a): una oferta marcada
+ * `expired` sin revertir, o una `applied` cuya vigencia ya venció según reloj
+ * (aunque todavía no se haya reconciliado el estado persistido).
+ */
+export function findBlockingExpiredOffers(
+  offers: PricingOfferLike[],
+  now: Date
+): BlockingPricingOffer[] {
+  return offers
+    .filter(
+      (offer) =>
+        offer.status === 'expired' ||
+        (offer.status === 'applied' &&
+          offer.expires_at !== null &&
+          Date.parse(offer.expires_at) <= now.getTime())
+    )
+    .map(({ offer_id, product_id, status, expires_at }) => ({
+      offer_id,
+      product_id,
+      status,
+      expires_at,
+    }));
+}
+
+/**
+ * Oferta efectivamente aplicada al catálogo: su descuento coincide con el
+ * `discount` actual del producto y sigue en estado applied/expired (sin
+ * revertir). Se usa para evaluar `riesgo_fin_promo` contra el precio aplicado.
+ */
+export function findAppliedOffer(
+  offers: PricingOfferLike[],
+  productId: string,
+  catalogDiscount: number
+): PricingOfferLike | null {
+  for (let index = offers.length - 1; index >= 0; index -= 1) {
+    const offer = offers[index];
+    if (offer.product_id !== productId) continue;
+    if (offer.status !== 'applied' && offer.status !== 'expired') continue;
+    if (offer.discount !== catalogDiscount) continue;
+    return offer;
+  }
+  return null;
+}
+
 export function evaluateProductPricing(
   product: PricingCatalogProductLike,
   item: PricingProduct | null | undefined,
   settings: PricingSettings,
-  now: Date = new Date()
+  now: Date = new Date(),
+  offers: PricingOfferLike[] = []
 ): PricingEvaluation {
   const discount = nonNegativeNumber(product.discount) ?? 0;
   const effective = effectivePrice(product.price, discount);
@@ -160,11 +221,15 @@ export function evaluateProductPricing(
   const offerAggressive = floor !== null ? Math.max(offer100, floor) : null;
   const offerSustainable =
     regularFloor !== null ? Math.max(effective - competitorSavings, regularFloor) : null;
+  const appliedOffer = findAppliedOffer(offers, base.product_id, discount);
+  // Plan 296 Fase 3a: si hay oferta aplicada al catálogo, el riesgo se mide
+  // contra su precio efectivo real; si no, contra la oferta agresiva tentativa.
   const riskEndOfPromo =
     promoActive &&
-    offerAggressive !== null &&
     regularFloor !== null &&
-    offerAggressive < regularFloor;
+    (appliedOffer !== null
+      ? effective < regularFloor
+      : offerAggressive !== null && offerAggressive < regularFloor);
 
   const updatedAt = item.competitor_updated_at ? Date.parse(item.competitor_updated_at) : NaN;
   const comparable = mapped && regularPrice !== null && cost !== null;
