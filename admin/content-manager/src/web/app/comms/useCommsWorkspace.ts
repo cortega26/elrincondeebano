@@ -385,8 +385,11 @@ export function useCommsWorkspace(): CommsWorkspace {
   // Plan 311: señal local de demanda de recordatorio. Un hit de la guardia
   // de repetición (mismo texto + destino dentro de 7 días) se persiste una
   // vez en data/.comms/ con los metadatos que el log ya guarda (sin texto
-  // del mensaje); la clave evita escribir de nuevo en cada render.
+  // del mensaje); la clave evita escribir de nuevo en cada render. El envío
+  // que acaba de confirmarse no cuenta como intento de reenvío hasta que el
+  // operador marca «Enviar de todos modos».
   const lastRepeatHitRef = useRef<string | null>(null);
+  const lastSentActivityIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!repeat || !template) {
       lastRepeatHitRef.current = null;
@@ -394,9 +397,10 @@ export function useCommsWorkspace(): CommsWorkspace {
     }
     const key = `${template.id}|${repeatDestinationId ?? 'adhoc'}|${hash}|${repeat.id}`;
     if (lastRepeatHitRef.current === key) return;
+    if (!repeatAck && repeat.id === lastSentActivityIdRef.current) return;
     lastRepeatHitRef.current = key;
     void logActivity('repeticion_bloqueada');
-  }, [repeat, template, repeatDestinationId, hash, logActivity]);
+  }, [repeat, repeatAck, template, repeatDestinationId, hash, logActivity]);
 
   const buildFiles = async (type: 'image/jpeg' | 'image/png'): Promise<File[]> => {
     const files: File[] = [];
@@ -440,6 +444,7 @@ export function useCommsWorkspace(): CommsWorkspace {
       const outcome = await shareWithFiles(finalText, files);
       if (outcome === 'compartir_iniciado') {
         const entry = await logActivity('compartir_iniciado');
+        if (entry) lastSentActivityIdRef.current = entry.id;
         setPendingConfirm(entry);
         notify('info', 'Compartir iniciado. Confirma abajo solo cuando lo hayas enviado.');
       } else if (outcome === 'cancelado') {
@@ -498,6 +503,7 @@ export function useCommsWorkspace(): CommsWorkspace {
       notify('error', 'No se pudo registrar el envío. Inténtalo de nuevo.');
       return;
     }
+    lastSentActivityIdRef.current = saved.id;
     setPendingConfirm(null);
     notify('success', 'Registrado como enviado (confirmación manual).');
   };
