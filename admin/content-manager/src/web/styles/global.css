@@ -2482,3 +2482,120 @@ table {
     min-width: 140px;
   }
 }
+
+/* Plan 296 Fase 2: página de precios (datos privados). */
+.pricing-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.pricing-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--color-surface);
+}
+
+.pricing-stat--danger {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+}
+
+.pricing-stat--warning {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+
+.pricing-stat__label {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+
+.pricing-stat__value {
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.pricing-stat__meta {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.pricing-tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: var(--space-3);
+}
+
+.pricing-tabs [role='tab'] {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  cursor: pointer;
+}
+
+.pricing-tabs [role='tab'][aria-selected='true'] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-fg);
+}
+
+.pricing-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.pricing-hint {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.pricing-product-name {
+  font-weight: 600;
+}
+
+.pricing-product-meta {
+  font-size: 0.76rem;
+  color: var(--color-muted);
+}
+
+.pricing-mapping-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.pricing-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.65rem 0.85rem;
+}
+
+.pricing-form-wide,
+.pricing-form-actions {
+  grid-column: 1 / -1;
+}
+
+.pricing-form-actions,
+.pricing-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.pricing-page textarea {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}

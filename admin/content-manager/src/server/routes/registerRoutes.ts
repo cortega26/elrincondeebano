@@ -16,6 +16,7 @@ import { previewRoutes } from './previewRoutes.ts';
 import { backupRoutes } from './backup.ts';
 import { diagnosticsRoutes } from './diagnostics.ts';
 import { commsRoutes } from './commsRoutes.ts';
+import { pricingRoutes } from './pricingRoutes.ts';
 import type { Repositories } from './helpers.ts';
 import type { ProductService } from '../../domain/products/productService.ts';
 import type { CategoryService } from '../../domain/categories/categoryService.ts';
@@ -191,6 +192,14 @@ export function registerRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.register(
     async function (instance) {
       await commsRoutes(instance, repoRoot);
+    },
+    { prefix: '/api/v1' }
+  );
+
+  // Plan 296 Fase 2: precios privados (data/.pricing/, gitignored).
+  app.register(
+    async function (instance) {
+      await pricingRoutes(instance, repoRoot, repos, productService);
     },
     { prefix: '/api/v1' }
   );

@@ -2643,6 +2643,1447 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/pricing': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Private pricing document (settings, mappings, offers, outbox) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {number} */
+              schema_version: 1;
+              /** @default 0 */
+              rev: number;
+              /** Format: date-time */
+              updated_at: string;
+              settings: {
+                /** @default 20 */
+                min_markup_percent: number;
+                /** @default 500 */
+                fixed_fee_clp: number;
+                /** @default 7 */
+                stale_after_days: number;
+              };
+              /** @default [] */
+              products: {
+                product_id: string;
+                /**
+                 * @default manual
+                 * @enum {string}
+                 */
+                cost_source: 'manual' | 'lider';
+                /** @default null */
+                manual_cost: number | null;
+                /** @default null */
+                landed_cost: number | null;
+                /** @default true */
+                tax_included: boolean;
+                /** @default 1 */
+                pack_quantity: number;
+                /** @default unidad */
+                unit: string;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                competitor_source: 'none' | 'manual' | 'lider';
+                /** @default null */
+                competitor_name: string | null;
+                /** @default null */
+                competitor_ean: string | null;
+                /** @default null */
+                competitor_sku: string | null;
+                /** @default null */
+                competitor_url: string | null;
+                /** @default null */
+                competitor_regular_price: number | null;
+                /** @default null */
+                competitor_promo_price: number | null;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                promo_type: 'none' | 'price_drop' | 'percent' | 'multi_buy';
+                /** @default null */
+                promo_limit_qty: number | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                promo_ends_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                competitor_updated_at: string | null;
+                /** @default null */
+                notes: string | null;
+              }[];
+              /** @default [] */
+              offers: {
+                offer_id: string;
+                product_id: string;
+                /** @enum {string} */
+                status: 'pending' | 'applied' | 'expired' | 'reverted' | 'failed';
+                discount: number;
+                previous_discount: number;
+                /** @default null */
+                catalog_rev_at_apply: number | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                applied_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                expires_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                reverted_at: string | null;
+                /** @default null */
+                error: string | null;
+              }[];
+              /** @default [] */
+              outbox: {
+                id: string;
+                offer_id: string;
+                /** @enum {string} */
+                action: 'apply_offer' | 'revert_offer';
+                /** @enum {string} */
+                status: 'pending' | 'done' | 'failed';
+                /** @default 0 */
+                attempts: number;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+                /** @default null */
+                error: string | null;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/audit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pricing audit with margin, floors, states and warnings */
+    get: {
+      parameters: {
+        query?: {
+          state?:
+            | 'bajo_costo'
+            | 'bajo_piso'
+            | 'riesgo_fin_promo'
+            | 'dato_vencido'
+            | 'sin_mapeo'
+            | 'no_comparable'
+            | 'ok';
+          category?: string;
+          limit?: number;
+          include_archived?: boolean;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              generated_at: string;
+              settings: {
+                /** @default 20 */
+                min_markup_percent: number;
+                /** @default 500 */
+                fixed_fee_clp: number;
+                /** @default 7 */
+                stale_after_days: number;
+              };
+              summary: {
+                total: number;
+                with_cost: number;
+                mapped: number;
+                comparable: number;
+                fresh: number;
+                stale: number;
+                by_state: {
+                  bajo_costo: number;
+                  bajo_piso: number;
+                  riesgo_fin_promo: number;
+                  dato_vencido: number;
+                  sin_mapeo: number;
+                  no_comparable: number;
+                  ok: number;
+                };
+                average_margin: number | null;
+              };
+              items: {
+                product_id: string;
+                name: string;
+                category: string;
+                price: number;
+                discount: number;
+                effective_price: number;
+                cost: number | null;
+                floor: number | null;
+                regular_floor: number | null;
+                margin: number | null;
+                max_discount: number | null;
+                competitor_savings: number;
+                offer_100: number;
+                offer_aggressive: number | null;
+                offer_sustainable: number | null;
+                promo_active: boolean;
+                risk_end_of_promo: boolean;
+                /** @enum {string} */
+                state:
+                  | 'bajo_costo'
+                  | 'bajo_piso'
+                  | 'riesgo_fin_promo'
+                  | 'dato_vencido'
+                  | 'sin_mapeo'
+                  | 'no_comparable'
+                  | 'ok';
+                warnings: (
+                  | 'vigencia_desconocida'
+                  | 'precio_bajo_piso_regular'
+                  | 'sin_oferta_sostenible'
+                  | 'margen_negativo'
+                )[];
+                mapped: boolean;
+                comparable: boolean;
+                stale: boolean;
+                /** @enum {string|null} */
+                cost_source: 'manual' | 'lider' | null;
+                /** @enum {string|null} */
+                competitor_source: 'none' | 'manual' | 'lider' | null;
+                pack_quantity: number | null;
+                unit: string | null;
+              }[];
+              total_filtered: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/coverage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pricing coverage summary over active catalog products */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              generated_at: string;
+              summary: {
+                total: number;
+                with_cost: number;
+                mapped: number;
+                comparable: number;
+                fresh: number;
+                stale: number;
+                by_state: {
+                  bajo_costo: number;
+                  bajo_piso: number;
+                  riesgo_fin_promo: number;
+                  dato_vencido: number;
+                  sin_mapeo: number;
+                  no_comparable: number;
+                  ok: number;
+                };
+                average_margin: number | null;
+              };
+              active_products: number;
+              total_catalog: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/products/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pricing detail for one catalog product */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              product: {
+                id: string | null;
+                sku: string | null;
+                name: string;
+                category: string;
+                price: number;
+                discount: number;
+                stock: boolean;
+                is_archived: boolean;
+              };
+              pricing: {
+                product_id: string;
+                /**
+                 * @default manual
+                 * @enum {string}
+                 */
+                cost_source: 'manual' | 'lider';
+                /** @default null */
+                manual_cost: number | null;
+                /** @default null */
+                landed_cost: number | null;
+                /** @default true */
+                tax_included: boolean;
+                /** @default 1 */
+                pack_quantity: number;
+                /** @default unidad */
+                unit: string;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                competitor_source: 'none' | 'manual' | 'lider';
+                /** @default null */
+                competitor_name: string | null;
+                /** @default null */
+                competitor_ean: string | null;
+                /** @default null */
+                competitor_sku: string | null;
+                /** @default null */
+                competitor_url: string | null;
+                /** @default null */
+                competitor_regular_price: number | null;
+                /** @default null */
+                competitor_promo_price: number | null;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                promo_type: 'none' | 'price_drop' | 'percent' | 'multi_buy';
+                /** @default null */
+                promo_limit_qty: number | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                promo_ends_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                competitor_updated_at: string | null;
+                /** @default null */
+                notes: string | null;
+              } | null;
+              evaluation: {
+                product_id: string;
+                name: string;
+                category: string;
+                price: number;
+                discount: number;
+                effective_price: number;
+                cost: number | null;
+                floor: number | null;
+                regular_floor: number | null;
+                margin: number | null;
+                max_discount: number | null;
+                competitor_savings: number;
+                offer_100: number;
+                offer_aggressive: number | null;
+                offer_sustainable: number | null;
+                promo_active: boolean;
+                risk_end_of_promo: boolean;
+                /** @enum {string} */
+                state:
+                  | 'bajo_costo'
+                  | 'bajo_piso'
+                  | 'riesgo_fin_promo'
+                  | 'dato_vencido'
+                  | 'sin_mapeo'
+                  | 'no_comparable'
+                  | 'ok';
+                warnings: (
+                  | 'vigencia_desconocida'
+                  | 'precio_bajo_piso_regular'
+                  | 'sin_oferta_sostenible'
+                  | 'margen_negativo'
+                )[];
+                mapped: boolean;
+                comparable: boolean;
+                stale: boolean;
+                /** @enum {string|null} */
+                cost_source: 'manual' | 'lider' | null;
+                /** @enum {string|null} */
+                competitor_source: 'none' | 'manual' | 'lider' | null;
+                pack_quantity: number | null;
+                unit: string | null;
+              };
+              offers: {
+                offer_id: string;
+                product_id: string;
+                /** @enum {string} */
+                status: 'pending' | 'applied' | 'expired' | 'reverted' | 'failed';
+                discount: number;
+                previous_discount: number;
+                /** @default null */
+                catalog_rev_at_apply: number | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                applied_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                expires_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                reverted_at: string | null;
+                /** @default null */
+                error: string | null;
+              }[];
+            };
+          };
+        };
+        /** @description Error */
+        '4XX': {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pricing settings and current revision */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              settings: {
+                /** @default 20 */
+                min_markup_percent: number;
+                /** @default 500 */
+                fixed_fee_clp: number;
+                /** @default 7 */
+                stale_after_days: number;
+              };
+            };
+          };
+        };
+      };
+    };
+    /** Update pricing settings (optimistic rev check) */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          'application/json': {
+            expected_rev: number;
+            /** @default 20 */
+            min_markup_percent?: number;
+            /** @default 500 */
+            fixed_fee_clp?: number;
+            /** @default 7 */
+            stale_after_days?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              settings: {
+                /** @default 20 */
+                min_markup_percent: number;
+                /** @default 500 */
+                fixed_fee_clp: number;
+                /** @default 7 */
+                stale_after_days: number;
+              };
+            };
+          };
+        };
+        /** @description Error */
+        '4XX': {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/map': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Map a catalog product to competitor pricing (optimistic rev check) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          'application/json': {
+            expected_rev: number;
+            product_id: string;
+            /**
+             * @default manual
+             * @enum {string}
+             */
+            cost_source?: 'manual' | 'lider';
+            /** @default null */
+            manual_cost?: number | null;
+            /** @default null */
+            landed_cost?: number | null;
+            /** @default true */
+            tax_included?: boolean;
+            /** @default 1 */
+            pack_quantity?: number;
+            /** @default unidad */
+            unit?: string;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            competitor_source?: 'none' | 'manual' | 'lider';
+            /** @default null */
+            competitor_name?: string | null;
+            /** @default null */
+            competitor_ean?: string | null;
+            /** @default null */
+            competitor_sku?: string | null;
+            /** @default null */
+            competitor_url?: string | null;
+            /** @default null */
+            competitor_regular_price?: number | null;
+            /** @default null */
+            competitor_promo_price?: number | null;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            promo_type?: 'none' | 'price_drop' | 'percent' | 'multi_buy';
+            /** @default null */
+            promo_limit_qty?: number | null;
+            /**
+             * Format: date-time
+             * @default null
+             */
+            promo_ends_at?: string | null;
+            /**
+             * Format: date-time
+             * @default null
+             */
+            competitor_updated_at?: string | null;
+            /** @default null */
+            notes?: string | null;
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              product: {
+                product_id: string;
+                /**
+                 * @default manual
+                 * @enum {string}
+                 */
+                cost_source: 'manual' | 'lider';
+                /** @default null */
+                manual_cost: number | null;
+                /** @default null */
+                landed_cost: number | null;
+                /** @default true */
+                tax_included: boolean;
+                /** @default 1 */
+                pack_quantity: number;
+                /** @default unidad */
+                unit: string;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                competitor_source: 'none' | 'manual' | 'lider';
+                /** @default null */
+                competitor_name: string | null;
+                /** @default null */
+                competitor_ean: string | null;
+                /** @default null */
+                competitor_sku: string | null;
+                /** @default null */
+                competitor_url: string | null;
+                /** @default null */
+                competitor_regular_price: number | null;
+                /** @default null */
+                competitor_promo_price: number | null;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                promo_type: 'none' | 'price_drop' | 'percent' | 'multi_buy';
+                /** @default null */
+                promo_limit_qty: number | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                promo_ends_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                competitor_updated_at: string | null;
+                /** @default null */
+                notes: string | null;
+              } | null;
+            };
+          };
+        };
+        /** @description Error */
+        '4XX': {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/record': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record manual cost or mapping fields for a product */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          'application/json': {
+            expected_rev: number;
+            product_id: string;
+            /**
+             * @default manual
+             * @enum {string}
+             */
+            cost_source?: 'manual' | 'lider';
+            /** @default null */
+            manual_cost?: number | null;
+            /** @default null */
+            landed_cost?: number | null;
+            /** @default true */
+            tax_included?: boolean;
+            /** @default 1 */
+            pack_quantity?: number;
+            /** @default unidad */
+            unit?: string;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            competitor_source?: 'none' | 'manual' | 'lider';
+            /** @default null */
+            competitor_name?: string | null;
+            /** @default null */
+            competitor_ean?: string | null;
+            /** @default null */
+            competitor_sku?: string | null;
+            /** @default null */
+            competitor_url?: string | null;
+            /** @default null */
+            competitor_regular_price?: number | null;
+            /** @default null */
+            competitor_promo_price?: number | null;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            promo_type?: 'none' | 'price_drop' | 'percent' | 'multi_buy';
+            /** @default null */
+            promo_limit_qty?: number | null;
+            /**
+             * Format: date-time
+             * @default null
+             */
+            promo_ends_at?: string | null;
+            /**
+             * Format: date-time
+             * @default null
+             */
+            competitor_updated_at?: string | null;
+            /** @default null */
+            notes?: string | null;
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              product: {
+                product_id: string;
+                /**
+                 * @default manual
+                 * @enum {string}
+                 */
+                cost_source: 'manual' | 'lider';
+                /** @default null */
+                manual_cost: number | null;
+                /** @default null */
+                landed_cost: number | null;
+                /** @default true */
+                tax_included: boolean;
+                /** @default 1 */
+                pack_quantity: number;
+                /** @default unidad */
+                unit: string;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                competitor_source: 'none' | 'manual' | 'lider';
+                /** @default null */
+                competitor_name: string | null;
+                /** @default null */
+                competitor_ean: string | null;
+                /** @default null */
+                competitor_sku: string | null;
+                /** @default null */
+                competitor_url: string | null;
+                /** @default null */
+                competitor_regular_price: number | null;
+                /** @default null */
+                competitor_promo_price: number | null;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                promo_type: 'none' | 'price_drop' | 'percent' | 'multi_buy';
+                /** @default null */
+                promo_limit_qty: number | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                promo_ends_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                competitor_updated_at: string | null;
+                /** @default null */
+                notes: string | null;
+              } | null;
+            };
+          };
+        };
+        /** @description Error */
+        '4XX': {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/unmap': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Remove competitor mapping while preserving cost data */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          'application/json': {
+            expected_rev: number;
+            product_id: string;
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              product: {
+                product_id: string;
+                /**
+                 * @default manual
+                 * @enum {string}
+                 */
+                cost_source: 'manual' | 'lider';
+                /** @default null */
+                manual_cost: number | null;
+                /** @default null */
+                landed_cost: number | null;
+                /** @default true */
+                tax_included: boolean;
+                /** @default 1 */
+                pack_quantity: number;
+                /** @default unidad */
+                unit: string;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                competitor_source: 'none' | 'manual' | 'lider';
+                /** @default null */
+                competitor_name: string | null;
+                /** @default null */
+                competitor_ean: string | null;
+                /** @default null */
+                competitor_sku: string | null;
+                /** @default null */
+                competitor_url: string | null;
+                /** @default null */
+                competitor_regular_price: number | null;
+                /** @default null */
+                competitor_promo_price: number | null;
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                promo_type: 'none' | 'price_drop' | 'percent' | 'multi_buy';
+                /** @default null */
+                promo_limit_qty: number | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                promo_ends_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                competitor_updated_at: string | null;
+                /** @default null */
+                notes: string | null;
+              } | null;
+            };
+          };
+        };
+        /** @description Error */
+        '4XX': {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/import': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Import pricing mappings and manual costs from CSV */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          'application/json': {
+            expected_rev: number;
+            csv: string;
+            replace?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              imported: number;
+            };
+          };
+        };
+        /** @description Error */
+        '4XX': {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/export.csv': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export pricing mappings and manual costs as CSV */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description CSV */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/csv': string;
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/offers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pricing offers and outbox entries */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              offers: {
+                offer_id: string;
+                product_id: string;
+                /** @enum {string} */
+                status: 'pending' | 'applied' | 'expired' | 'reverted' | 'failed';
+                discount: number;
+                previous_discount: number;
+                /** @default null */
+                catalog_rev_at_apply: number | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                applied_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                expires_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                reverted_at: string | null;
+                /** @default null */
+                error: string | null;
+              }[];
+              outbox: {
+                id: string;
+                offer_id: string;
+                /** @enum {string} */
+                action: 'apply_offer' | 'revert_offer';
+                /** @enum {string} */
+                status: 'pending' | 'done' | 'failed';
+                /** @default 0 */
+                attempts: number;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+                /** @default null */
+                error: string | null;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Apply a catalog discount as a pricing offer saga */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          'application/json': {
+            expected_rev: number;
+            product_id: string;
+            discount: number;
+            expires_at?: string | null;
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              offer: {
+                offer_id: string;
+                product_id: string;
+                /** @enum {string} */
+                status: 'pending' | 'applied' | 'expired' | 'reverted' | 'failed';
+                discount: number;
+                previous_discount: number;
+                /** @default null */
+                catalog_rev_at_apply: number | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                applied_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                expires_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                reverted_at: string | null;
+                /** @default null */
+                error: string | null;
+              };
+            };
+          };
+        };
+        /** @description Error */
+        '4XX': {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/offers/reconcile': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark expired offers as expired */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          'application/json': {
+            expected_rev: number;
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              offers: {
+                offer_id: string;
+                product_id: string;
+                /** @enum {string} */
+                status: 'pending' | 'applied' | 'expired' | 'reverted' | 'failed';
+                discount: number;
+                previous_discount: number;
+                /** @default null */
+                catalog_rev_at_apply: number | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                applied_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                expires_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                reverted_at: string | null;
+                /** @default null */
+                error: string | null;
+              }[];
+            };
+          };
+        };
+        /** @description Error */
+        '4XX': {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pricing/offers/{id}/revert': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Revert an applied or expired pricing offer */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          'application/json': {
+            expected_rev: number;
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              rev: number;
+              offer: {
+                offer_id: string;
+                product_id: string;
+                /** @enum {string} */
+                status: 'pending' | 'applied' | 'expired' | 'reverted' | 'failed';
+                discount: number;
+                previous_discount: number;
+                /** @default null */
+                catalog_rev_at_apply: number | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                applied_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                expires_at: string | null;
+                /**
+                 * Format: date-time
+                 * @default null
+                 */
+                reverted_at: string | null;
+                /** @default null */
+                error: string | null;
+              };
+            };
+          };
+        };
+        /** @description Error */
+        '4XX': {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/history': {
     parameters: {
       query?: never;
@@ -4453,6 +5894,296 @@ export interface components {
       change_set_id: string | null;
       /** @default false */
       cancel_requested: boolean;
+    };
+    PricingDocument: {
+      /** @enum {number} */
+      schema_version: 1;
+      /** @default 0 */
+      rev: number;
+      /** Format: date-time */
+      updated_at: string;
+      settings: {
+        /** @default 20 */
+        min_markup_percent: number;
+        /** @default 500 */
+        fixed_fee_clp: number;
+        /** @default 7 */
+        stale_after_days: number;
+      };
+      /** @default [] */
+      products: {
+        product_id: string;
+        /**
+         * @default manual
+         * @enum {string}
+         */
+        cost_source: 'manual' | 'lider';
+        /** @default null */
+        manual_cost: number | null;
+        /** @default null */
+        landed_cost: number | null;
+        /** @default true */
+        tax_included: boolean;
+        /** @default 1 */
+        pack_quantity: number;
+        /** @default unidad */
+        unit: string;
+        /**
+         * @default none
+         * @enum {string}
+         */
+        competitor_source: 'none' | 'manual' | 'lider';
+        /** @default null */
+        competitor_name: string | null;
+        /** @default null */
+        competitor_ean: string | null;
+        /** @default null */
+        competitor_sku: string | null;
+        /** @default null */
+        competitor_url: string | null;
+        /** @default null */
+        competitor_regular_price: number | null;
+        /** @default null */
+        competitor_promo_price: number | null;
+        /**
+         * @default none
+         * @enum {string}
+         */
+        promo_type: 'none' | 'price_drop' | 'percent' | 'multi_buy';
+        /** @default null */
+        promo_limit_qty: number | null;
+        /**
+         * Format: date-time
+         * @default null
+         */
+        promo_ends_at: string | null;
+        /**
+         * Format: date-time
+         * @default null
+         */
+        competitor_updated_at: string | null;
+        /** @default null */
+        notes: string | null;
+      }[];
+      /** @default [] */
+      offers: {
+        offer_id: string;
+        product_id: string;
+        /** @enum {string} */
+        status: 'pending' | 'applied' | 'expired' | 'reverted' | 'failed';
+        discount: number;
+        previous_discount: number;
+        /** @default null */
+        catalog_rev_at_apply: number | null;
+        /** Format: date-time */
+        created_at: string;
+        /** Format: date-time */
+        updated_at: string;
+        /**
+         * Format: date-time
+         * @default null
+         */
+        applied_at: string | null;
+        /**
+         * Format: date-time
+         * @default null
+         */
+        expires_at: string | null;
+        /**
+         * Format: date-time
+         * @default null
+         */
+        reverted_at: string | null;
+        /** @default null */
+        error: string | null;
+      }[];
+      /** @default [] */
+      outbox: {
+        id: string;
+        offer_id: string;
+        /** @enum {string} */
+        action: 'apply_offer' | 'revert_offer';
+        /** @enum {string} */
+        status: 'pending' | 'done' | 'failed';
+        /** @default 0 */
+        attempts: number;
+        /** Format: date-time */
+        created_at: string;
+        /** Format: date-time */
+        updated_at: string;
+        /** @default null */
+        error: string | null;
+      }[];
+    };
+    PricingProduct: {
+      product_id: string;
+      /**
+       * @default manual
+       * @enum {string}
+       */
+      cost_source: 'manual' | 'lider';
+      /** @default null */
+      manual_cost: number | null;
+      /** @default null */
+      landed_cost: number | null;
+      /** @default true */
+      tax_included: boolean;
+      /** @default 1 */
+      pack_quantity: number;
+      /** @default unidad */
+      unit: string;
+      /**
+       * @default none
+       * @enum {string}
+       */
+      competitor_source: 'none' | 'manual' | 'lider';
+      /** @default null */
+      competitor_name: string | null;
+      /** @default null */
+      competitor_ean: string | null;
+      /** @default null */
+      competitor_sku: string | null;
+      /** @default null */
+      competitor_url: string | null;
+      /** @default null */
+      competitor_regular_price: number | null;
+      /** @default null */
+      competitor_promo_price: number | null;
+      /**
+       * @default none
+       * @enum {string}
+       */
+      promo_type: 'none' | 'price_drop' | 'percent' | 'multi_buy';
+      /** @default null */
+      promo_limit_qty: number | null;
+      /**
+       * Format: date-time
+       * @default null
+       */
+      promo_ends_at: string | null;
+      /**
+       * Format: date-time
+       * @default null
+       */
+      competitor_updated_at: string | null;
+      /** @default null */
+      notes: string | null;
+    };
+    PricingOffer: {
+      offer_id: string;
+      product_id: string;
+      /** @enum {string} */
+      status: 'pending' | 'applied' | 'expired' | 'reverted' | 'failed';
+      discount: number;
+      previous_discount: number;
+      /** @default null */
+      catalog_rev_at_apply: number | null;
+      /** Format: date-time */
+      created_at: string;
+      /** Format: date-time */
+      updated_at: string;
+      /**
+       * Format: date-time
+       * @default null
+       */
+      applied_at: string | null;
+      /**
+       * Format: date-time
+       * @default null
+       */
+      expires_at: string | null;
+      /**
+       * Format: date-time
+       * @default null
+       */
+      reverted_at: string | null;
+      /** @default null */
+      error: string | null;
+    };
+    PricingOutboxEntry: {
+      id: string;
+      offer_id: string;
+      /** @enum {string} */
+      action: 'apply_offer' | 'revert_offer';
+      /** @enum {string} */
+      status: 'pending' | 'done' | 'failed';
+      /** @default 0 */
+      attempts: number;
+      /** Format: date-time */
+      created_at: string;
+      /** Format: date-time */
+      updated_at: string;
+      /** @default null */
+      error: string | null;
+    };
+    PricingSettings: {
+      /** @default 20 */
+      min_markup_percent: number;
+      /** @default 500 */
+      fixed_fee_clp: number;
+      /** @default 7 */
+      stale_after_days: number;
+    };
+    PricingEvaluation: {
+      product_id: string;
+      name: string;
+      category: string;
+      price: number;
+      discount: number;
+      effective_price: number;
+      cost: number | null;
+      floor: number | null;
+      regular_floor: number | null;
+      margin: number | null;
+      max_discount: number | null;
+      competitor_savings: number;
+      offer_100: number;
+      offer_aggressive: number | null;
+      offer_sustainable: number | null;
+      promo_active: boolean;
+      risk_end_of_promo: boolean;
+      /** @enum {string} */
+      state:
+        | 'bajo_costo'
+        | 'bajo_piso'
+        | 'riesgo_fin_promo'
+        | 'dato_vencido'
+        | 'sin_mapeo'
+        | 'no_comparable'
+        | 'ok';
+      warnings: (
+        | 'vigencia_desconocida'
+        | 'precio_bajo_piso_regular'
+        | 'sin_oferta_sostenible'
+        | 'margen_negativo'
+      )[];
+      mapped: boolean;
+      comparable: boolean;
+      stale: boolean;
+      /** @enum {string|null} */
+      cost_source: 'manual' | 'lider' | null;
+      /** @enum {string|null} */
+      competitor_source: 'none' | 'manual' | 'lider' | null;
+      pack_quantity: number | null;
+      unit: string | null;
+    };
+    PricingSummary: {
+      total: number;
+      with_cost: number;
+      mapped: number;
+      comparable: number;
+      fresh: number;
+      stale: number;
+      by_state: {
+        bajo_costo: number;
+        bajo_piso: number;
+        riesgo_fin_promo: number;
+        dato_vencido: number;
+        sin_mapeo: number;
+        no_comparable: number;
+        ok: number;
+      };
+      average_margin: number | null;
     };
   };
   responses: never;

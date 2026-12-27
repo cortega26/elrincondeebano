@@ -128,6 +128,22 @@ export const ROUTE_POLICY: RoutePolicyEntry[] = [
   // comms (plan 217) — datos privados, nunca en el bundle público
   { method: 'GET', path: '/api/v1/comms', class: 'read' },
   { method: 'PUT', path: '/api/v1/comms', class: 'mutation' },
+  // pricing (plan 296 Fase 2) — costos/márgenes privados, admin único escritor
+  { method: 'GET', path: '/api/v1/pricing', class: 'read' },
+  { method: 'GET', path: '/api/v1/pricing/audit', class: 'read' },
+  { method: 'GET', path: '/api/v1/pricing/coverage', class: 'read' },
+  { method: 'GET', path: '/api/v1/pricing/products/:id', class: 'read' },
+  { method: 'GET', path: '/api/v1/pricing/settings', class: 'read' },
+  { method: 'PUT', path: '/api/v1/pricing/settings', class: 'mutation' },
+  { method: 'POST', path: '/api/v1/pricing/map', class: 'mutation' },
+  { method: 'POST', path: '/api/v1/pricing/record', class: 'mutation' },
+  { method: 'POST', path: '/api/v1/pricing/unmap', class: 'mutation' },
+  { method: 'POST', path: '/api/v1/pricing/import', class: 'mutation' },
+  { method: 'GET', path: '/api/v1/pricing/export.csv', class: 'read' },
+  { method: 'GET', path: '/api/v1/pricing/offers', class: 'read' },
+  { method: 'POST', path: '/api/v1/pricing/offers', class: 'mutation' },
+  { method: 'POST', path: '/api/v1/pricing/offers/reconcile', class: 'mutation' },
+  { method: 'POST', path: '/api/v1/pricing/offers/:id/revert', class: 'mutation' },
 ];
 
 export interface RouteMatch {

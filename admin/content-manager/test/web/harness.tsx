@@ -78,6 +78,21 @@ const { mockApi } = vi.hoisted(() => {
     triggerPreviewBuild: vi.fn(),
     getComms: vi.fn(),
     saveComms: vi.fn(),
+    getPricing: vi.fn(),
+    getPricingAudit: vi.fn(),
+    getPricingCoverage: vi.fn(),
+    getPricingProduct: vi.fn(),
+    getPricingSettings: vi.fn(),
+    updatePricingSettings: vi.fn(),
+    mapPricingProduct: vi.fn(),
+    recordPricingProduct: vi.fn(),
+    unmapPricingProduct: vi.fn(),
+    importPricingCsv: vi.fn(),
+    exportPricingCsv: vi.fn(),
+    getPricingOffers: vi.fn(),
+    applyPricingOffer: vi.fn(),
+    revertPricingOffer: vi.fn(),
+    reconcilePricingOffers: vi.fn(),
   };
   return { mockApi };
 });
@@ -151,6 +166,21 @@ vi.mock('@web/api/client.ts', async (importOriginal) => {
     triggerPreviewBuild = mockApi.triggerPreviewBuild;
     getComms = mockApi.getComms;
     saveComms = mockApi.saveComms;
+    getPricing = mockApi.getPricing;
+    getPricingAudit = mockApi.getPricingAudit;
+    getPricingCoverage = mockApi.getPricingCoverage;
+    getPricingProduct = mockApi.getPricingProduct;
+    getPricingSettings = mockApi.getPricingSettings;
+    updatePricingSettings = mockApi.updatePricingSettings;
+    mapPricingProduct = mockApi.mapPricingProduct;
+    recordPricingProduct = mockApi.recordPricingProduct;
+    unmapPricingProduct = mockApi.unmapPricingProduct;
+    importPricingCsv = mockApi.importPricingCsv;
+    exportPricingCsv = mockApi.exportPricingCsv;
+    getPricingOffers = mockApi.getPricingOffers;
+    applyPricingOffer = mockApi.applyPricingOffer;
+    revertPricingOffer = mockApi.revertPricingOffer;
+    reconcilePricingOffers = mockApi.reconcilePricingOffers;
   }
   return { ...actual, ContentManagerClient: MockContentManagerClient };
 });

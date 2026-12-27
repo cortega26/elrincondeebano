@@ -74,6 +74,9 @@ The manager writes the authoritative catalog files in `REPO_ROOT`:
 - `data/category_registry.json` (+ `data/categories.json` compatibility form)
 - `astro-poc/src/data/storefront-experience.json` (storefront curation)
 - backup snapshots under `data/backups/`
+- `data/.pricing/pricing.json` (plan 296 Fase 2, gitignored, `0600`): costos,
+  competencia, márgenes y ofertas privadas. La UI está en `/pricing`; nunca se
+  publica en `product_data.json`, `dist/` ni el manifiesto.
 
 `astro-poc/src/data/products.json`, `astro-poc/src/data/categories.json` and
 `public/data/product_data.json` are **generated outputs (gitignored)** produced by

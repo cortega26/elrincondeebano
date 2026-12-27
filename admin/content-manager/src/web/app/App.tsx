@@ -57,6 +57,9 @@ const HelpPage = lazy(() => import('./routes/HelpPage.tsx').then((m) => ({ defau
 const CommsPage = lazy(() =>
   import('./routes/CommsPage.tsx').then((m) => ({ default: m.CommsPage }))
 );
+const PricingPage = lazy(() =>
+  import('./routes/PricingPage.tsx').then((m) => ({ default: m.PricingPage }))
+);
 
 function RoutePending(): React.ReactElement {
   return (
@@ -88,6 +91,7 @@ const router = createBrowserRouter([
       { path: 'diagnostics', element: routePage(<DiagnosticsPage />) },
       { path: 'settings', element: routePage(<SettingsPage />) },
       { path: 'comms', element: routePage(<CommsPage />) },
+      { path: 'pricing', element: routePage(<PricingPage />) },
       { path: 'help', element: routePage(<HelpPage />) },
       { path: '*', element: routePage(<NotFoundPage />) },
     ],
@@ -106,6 +110,7 @@ const GOTO_MAP: Record<string, string> = {
   d: '/diagnostics',
   s: '/settings',
   w: '/comms',
+  r: '/pricing',
   '?': '/help',
 };
 
@@ -130,6 +135,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/publish', label: 'Publicación', icon: 'send', kbd: 'g u' },
       { to: '/import', label: 'Importar', icon: 'upload', kbd: 'g i' },
       { to: '/comms', label: 'Mensajes', icon: 'message', kbd: 'g w' },
+      { to: '/pricing', label: 'Precios', icon: 'sliders', kbd: 'g r' },
     ],
   },
   {

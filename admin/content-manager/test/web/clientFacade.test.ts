@@ -107,6 +107,23 @@ describe('ContentManagerClient facade delegation', () => {
       { rev: 1, templates: [], drafts: [], history: [] } as unknown as CommsDocument,
       1
     );
+
+    await client.getPricing();
+    await client.getPricingAudit({ state: 'bajo_piso', limit: 10 });
+    await client.getPricingCoverage();
+    await client.getPricingProduct('p1');
+    await client.getPricingSettings();
+    await client.updatePricingSettings(1, { min_markup_percent: 25 });
+    await client.mapPricingProduct(1, { product_id: 'p1', competitor_source: 'manual' });
+    await client.recordPricingProduct(1, { product_id: 'p1', manual_cost: 300 });
+    await client.unmapPricingProduct(1, 'p1');
+    await client.importPricingCsv(1, 'product_id,manual_cost\np1,300\n', false);
+    const pricingCsv = await client.exportPricingCsv();
+    expect(pricingCsv).toBeInstanceOf(Response);
+    await client.getPricingOffers();
+    await client.applyPricingOffer(1, { product_id: 'p1', discount: 100 });
+    await client.revertPricingOffer(1, 'offer-1');
+    await client.reconcilePricingOffers(1);
     await client.getDiagnostics();
     await client.getHistory();
     await client.getChangeSets();

@@ -24,6 +24,7 @@ const ROUTE_COMMANDS: Array<{ to: string; label: string; kbd: string; keywords: 
   { to: '/publish', label: 'Publicación', kbd: 'g u', keywords: 'git commit push preview' },
   { to: '/import', label: 'Importar', kbd: 'g i', keywords: 'csv json carga masiva' },
   { to: '/comms', label: 'Mensajes', kbd: 'g w', keywords: 'whatsapp plantillas comms' },
+  { to: '/pricing', label: 'Precios', kbd: 'g r', keywords: 'costos margen competencia ofertas' },
   { to: '/history', label: 'Cambios y recuperación', kbd: 'g h', keywords: 'historial backup' },
   { to: '/conflicts', label: 'Conflictos', kbd: 'g f', keywords: 'merge diff' },
   { to: '/diagnostics', label: 'Diagnósticos', kbd: 'g d', keywords: 'salud doctor estado' },

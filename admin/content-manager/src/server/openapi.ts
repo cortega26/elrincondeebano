@@ -18,6 +18,16 @@ import { changeSetSchema } from '../shared/schemas/changeSet.ts';
 import { conflictSchema } from '../shared/schemas/conflict.ts';
 import { mediaIntentSchema } from '../shared/schemas/mediaIntent.ts';
 import { syncConfigSchema } from './adapters/syncAdapter.ts';
+import {
+  PRICING_COMPETITOR_SOURCES,
+  PRICING_COST_SOURCES,
+  pricingDocumentBaseSchema,
+  pricingOfferSchema,
+  pricingOutboxSchema,
+  pricingProductSchema,
+  pricingSettingsSchema,
+} from '../shared/schemas/pricing.ts';
+import { PRICING_STATES, PRICING_WARNINGS } from '../shared/pricing-math.ts';
 
 const PRODUCT = '/api/v1/products';
 const PRODUCT_ID = '/api/v1/products/{id}';
@@ -52,6 +62,108 @@ const productResponseSchema = productReadSchema.extend({
   discount_percentage: z.number(),
 });
 
+const pricingProductDoc = z.object(pricingProductSchema.shape);
+const pricingOfferDoc = z.object(pricingOfferSchema.shape);
+const pricingOutboxDoc = z.object(pricingOutboxSchema.shape);
+const pricingSettingsDoc = z.object(pricingSettingsSchema.shape);
+const pricingDocumentDoc = z.object(pricingDocumentBaseSchema.shape);
+const pricingCostSourceDoc = z.enum(PRICING_COST_SOURCES);
+const pricingCompetitorSourceDoc = z.enum(PRICING_COMPETITOR_SOURCES);
+const pricingStateDoc = z.enum(PRICING_STATES);
+const pricingWarningDoc = z.enum(PRICING_WARNINGS);
+const pricingEvaluationDoc = z.object({
+  product_id: z.string(),
+  name: z.string(),
+  category: z.string(),
+  price: z.number(),
+  discount: z.number(),
+  effective_price: z.number(),
+  cost: z.number().nullable(),
+  floor: z.number().nullable(),
+  regular_floor: z.number().nullable(),
+  margin: z.number().nullable(),
+  max_discount: z.number().nullable(),
+  competitor_savings: z.number(),
+  offer_100: z.number(),
+  offer_aggressive: z.number().nullable(),
+  offer_sustainable: z.number().nullable(),
+  promo_active: z.boolean(),
+  risk_end_of_promo: z.boolean(),
+  state: pricingStateDoc,
+  warnings: z.array(pricingWarningDoc),
+  mapped: z.boolean(),
+  comparable: z.boolean(),
+  stale: z.boolean(),
+  cost_source: pricingCostSourceDoc.nullable(),
+  competitor_source: pricingCompetitorSourceDoc.nullable(),
+  pack_quantity: z.number().int().nullable(),
+  unit: z.string().nullable(),
+});
+const pricingSummaryDoc = z.object({
+  total: z.number().int(),
+  with_cost: z.number().int(),
+  mapped: z.number().int(),
+  comparable: z.number().int(),
+  fresh: z.number().int(),
+  stale: z.number().int(),
+  by_state: z.object({
+    bajo_costo: z.number().int(),
+    bajo_piso: z.number().int(),
+    riesgo_fin_promo: z.number().int(),
+    dato_vencido: z.number().int(),
+    sin_mapeo: z.number().int(),
+    no_comparable: z.number().int(),
+    ok: z.number().int(),
+  }),
+  average_margin: z.number().nullable(),
+});
+const pricingCatalogProductDoc = z.object({
+  id: z.string().nullable(),
+  sku: z.string().nullable(),
+  name: z.string(),
+  category: z.string(),
+  price: z.number(),
+  discount: z.number(),
+  stock: z.boolean(),
+  is_archived: z.boolean(),
+});
+const pricingPatchShape = pricingProductSchema.omit({ product_id: true }).partial().shape;
+const pricingProductInputDoc = z.object({
+  expected_rev: z.number().int().nonnegative(),
+  product_id: z.string().min(1),
+  ...pricingPatchShape,
+});
+const pricingUnmapInputDoc = z.object({
+  expected_rev: z.number().int().nonnegative(),
+  product_id: z.string().min(1),
+});
+const pricingSettingsUpdateDoc = z.object({
+  expected_rev: z.number().int().nonnegative(),
+  ...pricingSettingsSchema.partial().shape,
+});
+const pricingProductMutationDoc = z.object({
+  rev: z.number().int().nonnegative(),
+  product: pricingProductDoc.nullable(),
+});
+const pricingOfferMutationDoc = z.object({
+  rev: z.number().int().nonnegative(),
+  offer: pricingOfferDoc,
+});
+const pricingImportDoc = z.object({
+  expected_rev: z.number().int().nonnegative(),
+  csv: z.string(),
+  replace: z.boolean().optional(),
+});
+const pricingOfferApplyDoc = z.object({
+  expected_rev: z.number().int().nonnegative(),
+  product_id: z.string().min(1),
+  discount: z.number().int().nonnegative(),
+  expires_at: z.string().nullable().optional(),
+});
+const pricingRevDoc = z.object({
+  expected_rev: z.number().int().nonnegative(),
+});
+
 export function buildOpenApi() {
   const registry = new OpenAPIRegistry();
 
@@ -67,6 +179,13 @@ export function buildOpenApi() {
   registry.register('ChangeSet', z.object(changeSetSchema.shape));
   registry.register('Conflict', z.object(conflictSchema.shape));
   registry.register('MediaIntent', z.object(mediaIntentSchema.shape));
+  registry.register('PricingDocument', pricingDocumentDoc);
+  registry.register('PricingProduct', pricingProductDoc);
+  registry.register('PricingOffer', pricingOfferDoc);
+  registry.register('PricingOutboxEntry', pricingOutboxDoc);
+  registry.register('PricingSettings', pricingSettingsDoc);
+  registry.register('PricingEvaluation', pricingEvaluationDoc);
+  registry.register('PricingSummary', pricingSummaryDoc);
 
   const listProducts = {
     method: 'get' as const,
@@ -761,6 +880,197 @@ export function buildOpenApi() {
     path: '/api/v1/comms',
     summary: 'Replace comms document (optimistic rev check)',
     responses: jsonResponse(z.record(z.string(), z.unknown())),
+  });
+  // Plan 296 Fase 2: dominio privado de precios (data/.pricing/, gitignored).
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/pricing',
+    summary: 'Private pricing document (settings, mappings, offers, outbox)',
+    responses: jsonResponse(pricingDocumentDoc),
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/pricing/audit',
+    summary: 'Pricing audit with margin, floors, states and warnings',
+    request: {
+      query: z.object({
+        state: pricingStateDoc.optional(),
+        category: z.string().optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+        include_archived: z.boolean().optional(),
+      }),
+    },
+    responses: jsonResponse(
+      z.object({
+        rev: z.number().int().nonnegative(),
+        generated_at: z.string(),
+        settings: pricingSettingsDoc,
+        summary: pricingSummaryDoc,
+        items: z.array(pricingEvaluationDoc),
+        total_filtered: z.number().int(),
+      })
+    ),
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/pricing/coverage',
+    summary: 'Pricing coverage summary over active catalog products',
+    responses: jsonResponse(
+      z.object({
+        rev: z.number().int().nonnegative(),
+        generated_at: z.string(),
+        summary: pricingSummaryDoc,
+        active_products: z.number().int(),
+        total_catalog: z.number().int(),
+      })
+    ),
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/pricing/products/{id}',
+    summary: 'Pricing detail for one catalog product',
+    responses: {
+      ...jsonResponse(
+        z.object({
+          rev: z.number().int().nonnegative(),
+          product: pricingCatalogProductDoc,
+          pricing: pricingProductDoc.nullable(),
+          evaluation: pricingEvaluationDoc,
+          offers: z.array(pricingOfferDoc),
+        })
+      ),
+      ...errorResponse(),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/pricing/settings',
+    summary: 'Pricing settings and current revision',
+    responses: jsonResponse(
+      z.object({
+        rev: z.number().int().nonnegative(),
+        settings: pricingSettingsDoc,
+      })
+    ),
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/api/v1/pricing/settings',
+    summary: 'Update pricing settings (optimistic rev check)',
+    request: {
+      body: { content: { 'application/json': { schema: pricingSettingsUpdateDoc } } },
+    },
+    responses: {
+      ...jsonResponse(
+        z.object({
+          rev: z.number().int().nonnegative(),
+          settings: pricingSettingsDoc,
+        })
+      ),
+      ...errorResponse(),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/pricing/map',
+    summary: 'Map a catalog product to competitor pricing (optimistic rev check)',
+    request: {
+      body: { content: { 'application/json': { schema: pricingProductInputDoc } } },
+    },
+    responses: { ...jsonResponse(pricingProductMutationDoc), ...errorResponse() },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/pricing/record',
+    summary: 'Record manual cost or mapping fields for a product',
+    request: {
+      body: { content: { 'application/json': { schema: pricingProductInputDoc } } },
+    },
+    responses: { ...jsonResponse(pricingProductMutationDoc), ...errorResponse() },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/pricing/unmap',
+    summary: 'Remove competitor mapping while preserving cost data',
+    request: {
+      body: { content: { 'application/json': { schema: pricingUnmapInputDoc } } },
+    },
+    responses: { ...jsonResponse(pricingProductMutationDoc), ...errorResponse() },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/pricing/import',
+    summary: 'Import pricing mappings and manual costs from CSV',
+    request: {
+      body: { content: { 'application/json': { schema: pricingImportDoc } } },
+    },
+    responses: {
+      ...jsonResponse(
+        z.object({
+          rev: z.number().int().nonnegative(),
+          imported: z.number().int(),
+        })
+      ),
+      ...errorResponse(),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/pricing/export.csv',
+    summary: 'Export pricing mappings and manual costs as CSV',
+    responses: {
+      '200': {
+        description: 'CSV',
+        content: { 'text/csv': { schema: z.string() } },
+      },
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/pricing/offers',
+    summary: 'Pricing offers and outbox entries',
+    responses: jsonResponse(
+      z.object({
+        rev: z.number().int().nonnegative(),
+        offers: z.array(pricingOfferDoc),
+        outbox: z.array(pricingOutboxDoc),
+      })
+    ),
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/pricing/offers',
+    summary: 'Apply a catalog discount as a pricing offer saga',
+    request: {
+      body: { content: { 'application/json': { schema: pricingOfferApplyDoc } } },
+    },
+    responses: { ...jsonResponse(pricingOfferMutationDoc), ...errorResponse() },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/pricing/offers/reconcile',
+    summary: 'Mark expired offers as expired',
+    request: {
+      body: { content: { 'application/json': { schema: pricingRevDoc } } },
+    },
+    responses: {
+      ...jsonResponse(
+        z.object({
+          rev: z.number().int().nonnegative(),
+          offers: z.array(pricingOfferDoc),
+        })
+      ),
+      ...errorResponse(),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/pricing/offers/{id}/revert',
+    summary: 'Revert an applied or expired pricing offer',
+    request: {
+      body: { content: { 'application/json': { schema: pricingRevDoc } } },
+    },
+    responses: { ...jsonResponse(pricingOfferMutationDoc), ...errorResponse() },
   });
   registry.registerPath({
     method: 'get',

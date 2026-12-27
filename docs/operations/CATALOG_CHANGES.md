@@ -126,3 +126,20 @@ Fusiona solo cuando esté verde; no uses `--no-verify`.
 
 `git revert <sha del merge>` y abre una PR nueva. No edites las copias
 generadas a mano: el siguiente build las regenera desde `data/`.
+
+## 8. Costos, competencia y márgenes (privado)
+
+Los costos de reposición, precios de competencia y márgenes **no** viven en
+`data/product_data.json` (el repo y el sitio son públicos). Se administran en
+la UI `/pricing` del Content Manager o por las tools MCP `pricing_*`, y se
+persisten en `data/.pricing/pricing.json` (gitignored, `0600`, backups en la
+misma carpeta ignorada).
+
+- Fórmula confirmada (markup sobre costo): `piso = ceil(costo × (1 + 20%)) + $500 CLP`
+  (`min_markup_percent` y `fixed_fee_clp` configurables en `/pricing` → Ajustes).
+- Captura manual o CSV de mapeos y costos; los productos no-Líder usan costo
+  manual. El worker de scraping (Fase 3) enviará snapshots al admin, que sigue
+  siendo el único escritor.
+- Las ofertas aplican descuentos al catálogo mediante una saga con outbox y
+  estado (`pending|applied|expired|reverted|failed`); se revierten desde
+  `/pricing` → Ajustes o por la API.

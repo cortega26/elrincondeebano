@@ -25,6 +25,7 @@ import * as publicationsApi from './publications.ts';
 import * as systemApi from './system.ts';
 import * as commsApi from './comms.ts';
 import type { CommsDocument } from '../../shared/schemas/comms.ts';
+import * as pricingApi from './pricing.ts';
 import * as syncApi from './sync.ts';
 import * as changesApi from './changes.ts';
 import * as conflictsApi from './conflicts.ts';
@@ -91,6 +92,27 @@ export type {
   ConflictResolveResponse,
   ConflictRetryResponse,
 } from './conflicts.ts';
+export type {
+  PricingDocumentResponse,
+  PricingAuditResponse,
+  PricingAuditQuery,
+  PricingCoverageResponse,
+  PricingProductDetailResponse,
+  PricingSettingsResponse,
+  PricingSettingsUpdateInput,
+  PricingProductInput,
+  PricingProductMutationResponse,
+  PricingImportResponse,
+  PricingOffersResponse,
+  PricingOfferApplyInput,
+  PricingOfferMutationResponse,
+  PricingReconcileResponse,
+  PricingEvaluation,
+  PricingProductEntry,
+  PricingOffer,
+  PricingOutboxEntry,
+  PricingState,
+} from './pricing.ts';
 
 export interface BootstrapResponse {
   capabilities: {
@@ -494,6 +516,92 @@ export class ContentManagerClient {
 
   async saveComms(document: CommsDocument, expectedRev: number): Promise<CommsDocument> {
     return commsApi.saveComms(this.invoke, document, expectedRev);
+  }
+
+  // ── pricing (plan 296 Fase 2) ─────────────────────────────────────────
+
+  async getPricing(): Promise<pricingApi.PricingDocumentResponse> {
+    return pricingApi.getPricing(this.invoke);
+  }
+
+  async getPricingAudit(
+    query?: pricingApi.PricingAuditQuery
+  ): Promise<pricingApi.PricingAuditResponse> {
+    return pricingApi.getPricingAudit(this.invoke, query);
+  }
+
+  async getPricingCoverage(): Promise<pricingApi.PricingCoverageResponse> {
+    return pricingApi.getPricingCoverage(this.invoke);
+  }
+
+  async getPricingProduct(productId: string): Promise<pricingApi.PricingProductDetailResponse> {
+    return pricingApi.getPricingProduct(this.invoke, productId);
+  }
+
+  async getPricingSettings(): Promise<pricingApi.PricingSettingsResponse> {
+    return pricingApi.getPricingSettings(this.invoke);
+  }
+
+  async updatePricingSettings(
+    expectedRev: number,
+    input: pricingApi.PricingSettingsUpdateInput
+  ): Promise<pricingApi.PricingSettingsResponse> {
+    return pricingApi.updatePricingSettings(this.invoke, expectedRev, input);
+  }
+
+  async mapPricingProduct(
+    expectedRev: number,
+    input: pricingApi.PricingProductInput
+  ): Promise<pricingApi.PricingProductMutationResponse> {
+    return pricingApi.mapPricingProduct(this.invoke, expectedRev, input);
+  }
+
+  async recordPricingProduct(
+    expectedRev: number,
+    input: pricingApi.PricingProductInput
+  ): Promise<pricingApi.PricingProductMutationResponse> {
+    return pricingApi.recordPricingProduct(this.invoke, expectedRev, input);
+  }
+
+  async unmapPricingProduct(
+    expectedRev: number,
+    productId: string
+  ): Promise<pricingApi.PricingProductMutationResponse> {
+    return pricingApi.unmapPricingProduct(this.invoke, expectedRev, productId);
+  }
+
+  async importPricingCsv(
+    expectedRev: number,
+    csv: string,
+    replace = false
+  ): Promise<pricingApi.PricingImportResponse> {
+    return pricingApi.importPricingCsv(this.invoke, expectedRev, csv, replace);
+  }
+
+  async exportPricingCsv(): Promise<Response> {
+    return pricingApi.exportPricingCsv(this.invoke);
+  }
+
+  async getPricingOffers(): Promise<pricingApi.PricingOffersResponse> {
+    return pricingApi.getPricingOffers(this.invoke);
+  }
+
+  async applyPricingOffer(
+    expectedRev: number,
+    input: pricingApi.PricingOfferApplyInput
+  ): Promise<pricingApi.PricingOfferMutationResponse> {
+    return pricingApi.applyPricingOffer(this.invoke, expectedRev, input);
+  }
+
+  async revertPricingOffer(
+    expectedRev: number,
+    offerId: string
+  ): Promise<pricingApi.PricingOfferMutationResponse> {
+    return pricingApi.revertPricingOffer(this.invoke, expectedRev, offerId);
+  }
+
+  async reconcilePricingOffers(expectedRev: number): Promise<pricingApi.PricingReconcileResponse> {
+    return pricingApi.reconcilePricingOffers(this.invoke, expectedRev);
   }
 
   async getDiagnostics(): Promise<systemApi.DiagnosticsReport> {
