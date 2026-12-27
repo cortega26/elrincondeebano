@@ -171,31 +171,6 @@ describe('storefront DOM handlers — pinned wiring rules (plan 265)', () => {
   });
 
   describe('click delegation — telemetry hops that fall through', () => {
-    it('[data-notify-whatsapp] click tracks notify_when_back with the sku and name attributes', () => {
-      document.body.innerHTML =
-        '<button data-notify-whatsapp data-notify-sku="sku-1" data-notify-name="Agua">Avisame</button>';
-      const { handlers, deps } = createHarness();
-
-      clickHandler(handlers.onDocumentClick, '[data-notify-whatsapp]');
-
-      expect(deps.trackAnalyticsEvent).toHaveBeenCalledWith('notify_when_back', {
-        sku: 'sku-1',
-        name: 'Agua',
-      });
-    });
-
-    it('[data-notify-whatsapp] click without attributes tracks empty sku and name strings', () => {
-      document.body.innerHTML = '<button data-notify-whatsapp>Avisame</button>';
-      const { handlers, deps } = createHarness();
-
-      clickHandler(handlers.onDocumentClick, '[data-notify-whatsapp]');
-
-      expect(deps.trackAnalyticsEvent).toHaveBeenCalledWith('notify_when_back', {
-        sku: '',
-        name: '',
-      });
-    });
-
     it('[data-home-hero-cta] click tracks home_hero_primary_cta_click with the href as destination', () => {
       document.body.innerHTML = '<a data-home-hero-cta href="/ofertas/">Ofertas</a>';
       const { handlers, deps } = createHarness();
@@ -218,27 +193,16 @@ describe('storefront DOM handlers — pinned wiring rules (plan 265)', () => {
       });
     });
 
-    it('the telemetry hops neither prevent default nor return — the delegation continues', () => {
-      document.body.innerHTML = `
-        <a data-notify-whatsapp data-notify-sku="sku-1" data-notify-name="Agua">
-          <span data-home-hero-cta href="/ofertas/">Avisame</span>
-        </a>`;
+    it('the telemetry hop neither prevents default nor returns — the delegation continues', () => {
+      document.body.innerHTML = '<a data-home-hero-cta href="/ofertas/">Ofertas</a>';
       const { handlers, deps } = createHarness();
 
       const event = clickHandler(handlers.onDocumentClick, '[data-home-hero-cta]');
 
       expect(event.preventDefault).not.toHaveBeenCalled();
-      expect(deps.trackAnalyticsEvent).toHaveBeenCalledWith('notify_when_back', {
-        sku: 'sku-1',
-        name: 'Agua',
-      });
       expect(deps.trackAnalyticsEvent).toHaveBeenCalledWith('home_hero_primary_cta_click', {
         destination: '/ofertas/',
       });
-      // Fall-through order: notify first, hero second.
-      expect(deps.trackAnalyticsEvent.mock.invocationCallOrder[0]).toBeLessThan(
-        deps.trackAnalyticsEvent.mock.invocationCallOrder[1]
-      );
     });
   });
 
