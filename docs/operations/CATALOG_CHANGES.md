@@ -142,4 +142,10 @@ misma carpeta ignorada).
   siendo el único escritor.
 - Las ofertas aplican descuentos al catálogo mediante una saga con outbox y
   estado (`pending|applied|expired|reverted|failed`); se revierten desde
-  `/pricing` → Ajustes o por la API.
+  `/pricing` → Ajustes, por las tools MCP `pricing_apply_offer` /
+  `pricing_revert_offer` o por la API.
+- `publish` (y `publish_preview`) queda bloqueado mientras exista una oferta
+  vencida sin revertir: una oferta `applied` con `expires_at <= ahora` o una
+  `expired`. El bloqueo es global, falla cerrado si `pricing.json` está
+  corrupto y solo nombra `offer_id`/`product_id` (nunca costos); las
+  publicaciones programadas re-chequean el gate al dispararse.

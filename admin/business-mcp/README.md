@@ -150,6 +150,9 @@ opencode mcp add ebano --env EBANO_ALLOW_WRITES=1 -- \
 | `pricing_map`          | escritura | Mapea competencia/precios (regular, promo, fin) y costo; `expected_rev` opcional.               |
 | `pricing_record`       | escritura | Registra costo manual/puesto en tienda, pack/unidad y campos de competencia.                    |
 | `pricing_unmap`        | escritura | Quita la competencia de un producto y conserva su costo manual.                                 |
+| `pricing_promos`       | lectura   | Lista productos con promo/riesgo/oferta y las ofertas/outbox del dominio.                       |
+| `pricing_apply_offer`  | escritura | Aplica un descuento al catálogo por la saga de oferta; exige `confirm: true`.                   |
+| `pricing_revert_offer` | escritura | Revierte una oferta aplicada/expirada y restaura el descuento; exige `confirm: true`.           |
 | `product_create`       | escritura | Crea un producto con `command_id` idempotente.                                                  |
 | `product_update`       | escritura | Edita campos; reintenta una vez si hay `409`.                                                   |
 | `product_image_upload` | escritura | Sube una imagen por el pipeline canónico del admin y devuelve `image_path` + `image_avif_path`. |
@@ -162,20 +165,23 @@ opencode mcp add ebano --env EBANO_ALLOW_WRITES=1 -- \
 | `git_push_pending`     | escritura | Empuja commits pendientes; `confirm` y prohíbe `main`/`master`.                                 |
 | `merge_pr`             | escritura | Merge por `gh` con checks verdes y `--match-head-commit`; `confirm`.                            |
 
-### Precios privados (plan 296 Fase 2)
+### Precios privados (plan 296 Fases 2 y 3a)
 
 Costos, competencia, márgenes y ofertas viven **solo** en el dominio privado
 del admin (`data/.pricing/pricing.json`, gitignored, `0600`); nunca se copian a
 `data/product_data.json`, `dist/` ni al manifiesto de publicación. El MCP lee
-la API (`pricing_audit`, `pricing_coverage`, `pricing_product`) y escribe solo
-con `EBANO_ALLOW_WRITES=1` (`pricing_map`, `pricing_record`, `pricing_unmap`,
-`pricing_settings`). `expected_rev` es opcional en las escrituras: si se omite,
-el MCP lee la revisión actual y reintenta una vez ante `409`.
+la API (`pricing_audit`, `pricing_coverage`, `pricing_product`, `pricing_promos`)
+y escribe solo con `EBANO_ALLOW_WRITES=1` (`pricing_map`, `pricing_record`,
+`pricing_unmap`, `pricing_settings`, `pricing_apply_offer`,
+`pricing_revert_offer`). `expected_rev` es opcional en las escrituras: si se
+omite, el MCP lee la revisión actual y reintenta una vez ante `409`.
+`pricing_apply_offer` y `pricing_revert_offer` además exigen `confirm: true`.
 
 La fórmula confirmada es markup sobre costo:
 `piso = ceil(costo × (1 + min_markup_percent/100)) + fixed_fee_clp` (default
 20% + $500 CLP). La UI del admin está en `/pricing` (Auditoría, Mapeo, Ajustes)
-y también funciona en modo read-only para consulta.
+y también funciona en modo read-only para consulta. `publish` y
+`publish_preview` quedan bloqueados si una oferta venció y no se revirtió.
 
 ### Flujo recomendado
 
@@ -204,6 +210,9 @@ y también funciona en modo read-only para consulta.
 - **Merge disciplinado.** `merge_pr` exige PR abierto, `MERGEABLE`, `CLEAN`,
   sin cambios solicitados, checks verdes y fija el SHA del head. No usa
   `--force` ni `--admin`.
+- **Precios privados y publish.** `publish`/`publish_preview` se bloquean (y las
+  publicaciones programadas re-chequean al dispararse) si hay una oferta de
+  precio vencida sin revertir; el error solo nombra `offer_id`/`product_id`.
 - **Confirmación no es aprobación humana.** `confirm: true` evita accidentes,
   no prompt injection. Para operar con LLM en producción, usa la aprobación de
   escrituras del cliente (Codex `writes`, permisos de OpenCode/Claude).

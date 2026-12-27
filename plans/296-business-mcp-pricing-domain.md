@@ -16,7 +16,7 @@
 - **Depends on**: 095 (purga reversible), 217 (precedente `data/.comms/`), 284 (copias generadas), 288 (runbook de catálogo), 291 (pull/push honestos)
 - **Category**: operations / business tooling
 - **Planned at**: commit `8958d656`, 2026-12-03
-- **Estado**: IN PROGRESS — Fases 1, 1.5, 2 y 3a (ofertas/gate de publish) en ejecución; Fase 3b (scraper Líder/snapshots/sync) BLOCKED por Akamai/Queue-it (ver DEFERRALS); Fase 4 pendiente.
+- **Estado**: IN PROGRESS — Fases 1, 1.5, 2 y 3a (ofertas/gate de publish) verdes; Fase 3b (scraper Líder/snapshots/sync) BLOCKED por Akamai/Queue-it + captcha PerimeterX (ver DEFERRALS); Fase 4 pendiente.
 
 ## Why this matters
 
@@ -259,15 +259,18 @@ La Fase 3 se divide en dos alcances separables (enmienda 2026-12-27):
 
 - [x] Ciclo de oferta/saga/outbox, endpoints `/pricing/offers*` y UI
       (revertir/reconciliar) ya entregados en Fase 2 (`d2bf3296`).
-- [ ] Extracción de `promo_price`/`promo_ends_at`; ofertas agresiva/sostenible;
-      `riesgo_fin_promo` contra la oferta aplicada, no solo la tentativa (test
-      de tabla primero).
-- [ ] Tools `pricing_promos`, `pricing_apply_offer`, `pricing_revert_offer`
+- [x] Extracción de `promo_price`/`promo_ends_at` (campos Fase 2);
+      ofertas agresiva/sostenible; `riesgo_fin_promo` contra la oferta
+      aplicada, no solo la tentativa (test de tabla primero): si hay oferta
+      aplicada con descuento coincidente se evalúa `efectivo < piso_regular`;
+      si no, la tentativa `oferta_agresiva < piso_regular`.
+- [x] Tools `pricing_promos`, `pricing_apply_offer`, `pricing_revert_offer`
       (escrituras con `EBANO_ALLOW_WRITES=1` y `confirm: true`).
-- [ ] Bloqueo de `publish` si una oferta venció y no se revirtió: preview,
-      rechazo al agendar y re-chequeo al ejecutar publicaciones programadas;
-      `pricing.json` ausente = no-op, ilegible = fail-closed con mensaje
-      accionable (solo `offer_id`/`product_id`, sin costos).
+- [x] Bloqueo de `publish` si una oferta venció y no se revirtió: preview,
+      rechazo al agendar (409 `PRICING_OFFERS_EXPIRED`) y re-chequeo al
+      ejecutar publicaciones programadas; `pricing.json` ausente = no-op,
+      ilegible = fail-closed (`PRICING_UNREADABLE`) con mensaje accionable
+      (solo `offer_id`/`product_id`, sin costos).
 
 ### Fase 3b — Scraper Líder + snapshots + sync (BLOCKED)
 
@@ -291,6 +294,35 @@ La Fase 3 se divide en dos alcances separables (enmienda 2026-12-27):
 y MCP/UI muestran ofertas con su riesgo; 3b (corrida real que actualiza
 productos mapeados, registra fallos sin romper el admin y UI/MCP muestran la
 oferta con su riesgo) queda pendiente hasta desbloquear Líder.
+
+### Resultado de ejecución Fase 3a (2026-12-27)
+
+- **Commits**: `6375dbc3` (split spec 3a/3b), `d7cf2b6d` (admin: gate de
+  publish + `riesgo_fin_promo` contra oferta aplicada), `079fe78e` (MCP: tools
+  de ofertas).
+- **Gate de publish**: helper puro `findBlockingExpiredOffers` (bloquea
+  `applied` con `expires_at <= ahora` y `expired` sin revertir; ignora
+  `reverted`/`failed` y ofertas futuras/abiertas) + `evaluatePricingOfferGate`
+  (sin `pricing.json` = seed/pass; corrupto = fail-closed `PRICING_UNREADABLE`;
+  bloqueo = `PRICING_OFFERS_EXPIRED` con `offer_id`/`product_id` y sin costos).
+  Integrado en `POST /publications/preview`, `POST /publications` (409) y
+  `runPublicationJob` (re-chequeo de programadas al disparar).
+- **Riesgo fin de promo**: `findAppliedOffer` (oferta applied/expired cuyo
+  descuento coincide con el catálogo) y `evaluateProductPricing(..., offers)`
+  evalúan la oferta aplicada real; sin oferta aplicada se conserva la fórmula
+  tentativa. Audit/coverage/detalle pasan `doc.offers`.
+- **MCP**: `pricing_promos` (lectura: promos/riesgo/ofertas/outbox),
+  `pricing_apply_offer` y `pricing_revert_offer` (escritura con
+  `EBANO_ALLOW_WRITES=1` + `confirm: true` + `expected_rev` opcional con
+  reintento); 28 tools en total; integración real MCP→admin aplica y revierte
+  descuento en catálogo.
+- **Pruebas**: `pricingOfferGate.test.ts` (4), `publicationPricingGate.test.ts`
+  (5; incluye sin pricing, vencida por reloj, revertir, corrupto, programada
+  que dispara vencida sin commit), tabla de oferta aplicada en `pricing.test.ts`
+  y tools MCP. Admin **140 archivos / 1138 tests**, MCP **12 / 116**.
+- **Pendiente**: Fase 3b (scraper Líder/snapshots/sync/worker/UI Sync/
+  `pricing_sync`) sigue BLOCKED: `curl` da `307 /blocked` y Chromium cae en
+  captcha PerimeterX. Fase 4 pendiente.
 
 ## Fase 4 — Pulido
 
