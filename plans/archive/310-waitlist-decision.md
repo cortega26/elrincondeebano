@@ -129,10 +129,41 @@ Sin cambios de código. Actualiza SOLO la fila de `DEFERRALS.md:19`: nueva fecha
 
 ## Done criteria
 
-- [ ] Spot-check de 5 SKUs con respuesta del dueño registrada; rama elegida textual en el PR
-- [ ] Código consistente con la rama (E2E sin skips / wiring borrado con grep vacío / solo docs)
-- [ ] `DEFERRALS.md` actualizado en el mismo commit; ninguna fila "due" vencida sin decisión
-- [ ] Fila 310 en `plans/README.md` con la rama tomada
+- [x] Spot-check de 5 SKUs con respuesta del dueño registrada; rama elegida textual en el PR
+- [x] Código consistente con la rama (E2E sin skips / wiring borrado con grep vacío / solo docs)
+- [x] `DEFERRALS.md` actualizado en el mismo commit; ninguna fila "due" vencida sin decisión
+- [x] Fila 310 en `plans/README.md` con la rama tomada
+
+## Resultado de ejecución (2026-12-26)
+
+- **Step 0**: baseline `npx vitest run test/storefront.dom-handlers.spec.js`
+  verde (67 tests). Re-cuento en `data/product_data.json`: 206 productos,
+  **88 con `stock:false`** (54 activos no archivados, 34 archivados). Muestra
+  aleatoria de 5 **AGOTADOS activos** con semilla fija `310` (PRNG xorshift):
+  `p-58e7888c7427` Marco Polo • Maní sin Sal (SnacksSalados); `p-f8d9b71c0cc5`
+  McKay • Galletas de Coco (SnacksDulces); `p-7e3e83089448` Espumante Demisec
+  • Misiones de Rengo (Espumantes); `p-7074cf17e641` Concha y Toro •
+  Ensamblaje Devil's Collection (Vinos); `p-380be586b05d` Coca-Cola 2L
+  (Bebidas).
+- **Step 1 — spot-check del dueño**: los 5 SKUs fueron respondidos
+  **"Fuenteable (puede volver)"** (5/5 fuenteables).
+- **Step 2 — decisión del dueño**: pese al spot-check fuenteable, el dueño
+  eligió textualmente la rama **Retirar** (no re-habilitar la waitlist).
+- **Step 3B — rama Retirar** (`908995b7`): se eliminó el bloque del handler
+  `[data-notify-whatsapp]` / `notify_when_back` en
+  `astro-poc/src/scripts/storefront/dom-handlers.js`, sus dos casos unitarios
+  y el caso de fall-through que dependía del nodo notify en
+  `test/storefront.dom-handlers.spec.js` (ajustado a
+  `[data-home-hero-cta]`), y se borró `test/e2e-astro/notify-when-back.spec.ts`.
+  `grep -rn "notify_when_back\|notify-when-back\|data-notify" astro-poc/src test`
+  vacío (la mención histórica del emisor en ADR 0010 queda como registro).
+- **Step 4** (`908995b7` + cierre): fila "Waitlist re-enable" movida a
+  Resolved en `DEFERRALS.md` con la decisión, el spot-check 5/5 y el landing
+  ref; fila 310 en `plans/README.md`.
+- **Verificación**: `storefront.dom-handlers.spec.js` 65 tests; root vitest
+  95 archivos / 669 tests; E2E completa 97 passed (sin el spec retirado);
+  `npm run build:fast`, `npm run typecheck`, `npm run lint` (0 errores),
+  `npm run lint:md` y `check-plan-archive` verdes.
 
 ## STOP conditions
 
