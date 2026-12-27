@@ -37,6 +37,9 @@ import type {
   PricingEvaluation,
   PricingMappingInput,
   PricingOffer,
+  PricingOfferApplyInput,
+  PricingOfferMutationResponse,
+  PricingOffersResponse,
   PricingOutboxEntry,
   PricingProduct,
   PricingProductMutationResponse,
@@ -802,6 +805,110 @@ export class FakeAdmin implements AdminApi {
     }
     this.pricingRev += 1;
     return { rev: this.pricingRev, product: product ? structuredClone(product) : null };
+  }
+
+  async getPricingOffers(): Promise<PricingOffersResponse> {
+    this.record('getPricingOffers');
+    return {
+      rev: this.pricingRev,
+      offers: structuredClone(this.pricingOffers),
+      outbox: structuredClone(this.pricingOutbox),
+    };
+  }
+
+  async applyPricingOffer(
+    expectedRev: number,
+    input: PricingOfferApplyInput
+  ): Promise<PricingOfferMutationResponse> {
+    this.record('applyPricingOffer', expectedRev, input);
+    this.requirePricingRev(expectedRev);
+    const product = this.find(input.product_id);
+    const canonical = product.id ?? product.sku ?? product.name;
+    if (!Number.isInteger(input.discount) || input.discount < 0 || input.discount > product.price) {
+      throw new AdminApiError(422, 'VALIDATION_ERROR', 'Descuento inválido');
+    }
+    if (input.expires_at !== undefined && input.expires_at !== null) {
+      const expiresMs = Date.parse(input.expires_at);
+      if (!Number.isFinite(expiresMs) || expiresMs <= Date.parse(PRICING_NOW)) {
+        throw new AdminApiError(
+          422,
+          'VALIDATION_ERROR',
+          'expires_at debe ser una fecha ISO futura de la oferta'
+        );
+      }
+    }
+    const offerId = `offer-${this.pricingOffers.length + 1}`;
+    const offer: PricingOffer = {
+      offer_id: offerId,
+      product_id: canonical,
+      status: 'applied',
+      discount: input.discount,
+      previous_discount: product.discount,
+      catalog_rev_at_apply: 1,
+      created_at: PRICING_NOW,
+      updated_at: PRICING_NOW,
+      applied_at: PRICING_NOW,
+      expires_at: input.expires_at ?? null,
+      reverted_at: null,
+      error: null,
+    };
+    product.discount = input.discount;
+    Object.assign(product, withDerived(product));
+    this.pricingOffers.push(offer);
+    this.pricingOutbox.push({
+      id: `outbox-${offerId}`,
+      offer_id: offerId,
+      action: 'apply_offer',
+      status: 'done',
+      attempts: 1,
+      created_at: PRICING_NOW,
+      updated_at: PRICING_NOW,
+      error: null,
+    });
+    this.pricingRev += 1;
+    return { rev: this.pricingRev, offer: structuredClone(offer) };
+  }
+
+  async revertPricingOffer(
+    expectedRev: number,
+    offerId: string
+  ): Promise<PricingOfferMutationResponse> {
+    this.record('revertPricingOffer', expectedRev, offerId);
+    this.requirePricingRev(expectedRev);
+    const offer = this.pricingOffers.find((entry) => entry.offer_id === offerId);
+    if (!offer) throw new AdminApiError(404, 'NOT_FOUND', `Oferta "${offerId}" no encontrada`);
+    if (offer.status !== 'applied' && offer.status !== 'expired') {
+      throw new AdminApiError(
+        409,
+        'OFFER_STATE',
+        `Solo una oferta aplicada/expirada puede revertirse (estado: ${offer.status})`
+      );
+    }
+    const product = this.find(offer.product_id);
+    if (product.discount !== offer.discount) {
+      throw new AdminApiError(
+        409,
+        'OFFER_CONFLICT',
+        `El descuento actual (${product.discount}) no coincide con la oferta (${offer.discount})`
+      );
+    }
+    product.discount = offer.previous_discount;
+    Object.assign(product, withDerived(product));
+    offer.status = 'reverted';
+    offer.reverted_at = PRICING_NOW;
+    offer.updated_at = PRICING_NOW;
+    this.pricingOutbox.push({
+      id: `outbox-revert-${offerId}`,
+      offer_id: offerId,
+      action: 'revert_offer',
+      status: 'done',
+      attempts: 1,
+      created_at: PRICING_NOW,
+      updated_at: PRICING_NOW,
+      error: null,
+    });
+    this.pricingRev += 1;
+    return { rev: this.pricingRev, offer: structuredClone(offer) };
   }
 
   async uploadMedia(input: UploadMediaInput): Promise<UploadedMediaResult> {

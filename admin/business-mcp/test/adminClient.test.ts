@@ -455,7 +455,13 @@ describe('AdminClient', () => {
       if (url.pathname === '/api/v1/pricing/audit' || url.pathname === '/api/v1/pricing/coverage') {
         return jsonResponse({ rev: 1, summary: {}, items: [] });
       }
-      return jsonResponse({ rev: 1, product: null, settings: {} });
+      if (url.pathname === '/api/v1/pricing/offers' && (init?.method ?? 'GET') === 'GET') {
+        return jsonResponse({ rev: 1, offers: [], outbox: [] });
+      }
+      if (url.pathname.endsWith('/revert')) {
+        return jsonResponse({ rev: 2, offer: {} });
+      }
+      return jsonResponse({ rev: 1, product: null, settings: {}, offer: {} });
     }) as unknown as typeof fetch;
 
     const client = makeClient(fetchImpl);
@@ -472,6 +478,13 @@ describe('AdminClient', () => {
     });
     await client.recordPricingProduct(1, { product_id: 'p1', manual_cost: 800 });
     await client.unmapPricingProduct(1, 'p1');
+    await client.getPricingOffers();
+    await client.applyPricingOffer(1, {
+      product_id: 'p1',
+      discount: 200,
+      expires_at: '2027-01-10T00:00:00.000Z',
+    });
+    await client.revertPricingOffer(2, 'offer-1');
 
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
       'GET /api/v1/pricing',
@@ -483,6 +496,9 @@ describe('AdminClient', () => {
       'POST /api/v1/pricing/map',
       'POST /api/v1/pricing/record',
       'POST /api/v1/pricing/unmap',
+      'GET /api/v1/pricing/offers',
+      'POST /api/v1/pricing/offers',
+      'POST /api/v1/pricing/offers/offer-1/revert',
     ]);
     expect(calls[1].query).toContain('state=bajo_piso');
     expect(calls[1].query).toContain('limit=5');
@@ -495,5 +511,12 @@ describe('AdminClient', () => {
     });
     expect(calls[7].body).toEqual({ expected_rev: 1, product_id: 'p1', manual_cost: 800 });
     expect(calls[8].body).toEqual({ expected_rev: 1, product_id: 'p1' });
+    expect(calls[10].body).toEqual({
+      expected_rev: 1,
+      product_id: 'p1',
+      discount: 200,
+      expires_at: '2027-01-10T00:00:00.000Z',
+    });
+    expect(calls[11].body).toEqual({ expected_rev: 2 });
   });
 });

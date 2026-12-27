@@ -177,9 +177,18 @@ export type PricingRecordRequest = NonNullable<
 
 export type PricingProductMutationResponse = Json200<paths['/api/v1/pricing/map']['post']>;
 
+export type PricingOffersResponse = Json200<paths['/api/v1/pricing/offers']['get']>;
+
+export type PricingOfferApplyRequest = NonNullable<
+  paths['/api/v1/pricing/offers']['post']['requestBody']
+>['content']['application/json'];
+
+export type PricingOfferMutationResponse = Json200<paths['/api/v1/pricing/offers']['post']>;
+
 export type PricingSettingsPatch = Omit<PricingSettingsUpdateRequest, 'expected_rev'>;
 export type PricingMappingInput = Omit<PricingMapRequest, 'expected_rev'>;
 export type PricingRecordInput = Omit<PricingRecordRequest, 'expected_rev'>;
+export type PricingOfferApplyInput = Omit<PricingOfferApplyRequest, 'expected_rev'>;
 
 export type PricingDocument = PricingDocumentResponse;
 export type PricingProduct = PricingDocumentResponse['products'][number];

@@ -123,6 +123,8 @@ describe('tools MCP de precios (plan 296 Fase 2)', () => {
       ['pricing_record', { product_id: 'p1', manual_cost: 800 }],
       ['pricing_unmap', { product_id: 'p1' }],
       ['pricing_settings', { action: 'update', min_markup_percent: 25 }],
+      ['pricing_apply_offer', { product_id: 'p1', discount: 100, confirm: true }],
+      ['pricing_revert_offer', { offer_id: 'offer-1', confirm: true }],
     ] as const) {
       const result = await callJson(harness.client, name, args as Record<string, unknown>);
       expect(result.isError, name).toBe(true);
@@ -132,6 +134,107 @@ describe('tools MCP de precios (plan 296 Fase 2)', () => {
     expect(rig.admin.calls.some((call) => call.method === 'recordPricingProduct')).toBe(false);
     expect(rig.admin.calls.some((call) => call.method === 'unmapPricingProduct')).toBe(false);
     expect(rig.admin.calls.some((call) => call.method === 'updatePricingSettings')).toBe(false);
+    expect(rig.admin.calls.some((call) => call.method === 'applyPricingOffer')).toBe(false);
+    expect(rig.admin.calls.some((call) => call.method === 'revertPricingOffer')).toBe(false);
+  });
+
+  it('pricing_promos lista promos/riesgo/ofertas y filtra por producto', async () => {
+    const rig = rigWithPricing();
+    rig.admin.pricingProducts[0] = {
+      ...rig.admin.pricingProducts[0],
+      competitor_promo_price: 600,
+      promo_ends_at: null,
+    };
+    rig.admin.pricingOffers = [
+      {
+        offer_id: 'offer-p2',
+        product_id: 'p2',
+        status: 'applied',
+        discount: 100,
+        previous_discount: 0,
+        catalog_rev_at_apply: 1,
+        created_at: '2026-12-27T12:00:00.000Z',
+        updated_at: '2026-12-27T12:00:00.000Z',
+        applied_at: '2026-12-27T12:00:00.000Z',
+        expires_at: '2027-01-10T00:00:00.000Z',
+        reverted_at: null,
+        error: null,
+      },
+    ];
+    harness = await startHarness(rig.ctx);
+
+    const all = await callJson(harness.client, 'pricing_promos', { limit: 10 });
+    expect(all.isError).toBe(false);
+    const items = all.json.items as Array<Record<string, unknown>>;
+    expect(items.map((entry) => entry.product_id).sort()).toEqual(['p1', 'p2']);
+    expect(all.json.offers).toHaveLength(1);
+    expect(all.json.outbox).toEqual([]);
+
+    const filtered = await callJson(harness.client, 'pricing_promos', { product_id: 'p2' });
+    expect(
+      (filtered.json.items as Array<Record<string, unknown>>).map((entry) => entry.product_id)
+    ).toEqual(['p2']);
+    expect(
+      (filtered.json.offers as Array<Record<string, unknown>>).map((entry) => entry.offer_id)
+    ).toEqual(['offer-p2']);
+  });
+
+  it('pricing_apply_offer y pricing_revert_offer exigen confirm y revierten el descuento', async () => {
+    const rig = rigWithPricing({ allowWrites: true });
+    harness = await startHarness(rig.ctx);
+
+    const noConfirm = await callJson(harness.client, 'pricing_apply_offer', {
+      product_id: 'SKU-1',
+      discount: 200,
+    });
+    expect(noConfirm.isError).toBe(true);
+    expect(noConfirm.json.error).toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+
+    const applied = await callJson(harness.client, 'pricing_apply_offer', {
+      product_id: 'SKU-1',
+      discount: 200,
+      expires_at: '2027-01-10T00:00:00.000Z',
+      confirm: true,
+    });
+    expect(applied.isError).toBe(false);
+    expect(applied.json.offer).toMatchObject({
+      product_id: 'p1',
+      status: 'applied',
+      discount: 200,
+      previous_discount: 0,
+      expires_at: '2027-01-10T00:00:00.000Z',
+    });
+    const offerId = (applied.json.offer as { offer_id: string }).offer_id;
+    expect(rig.admin.products[0].discount).toBe(200);
+
+    const pastExpiry = await callJson(harness.client, 'pricing_apply_offer', {
+      product_id: 'p1',
+      discount: 100,
+      expires_at: '2020-01-01T00:00:00.000Z',
+      confirm: true,
+    });
+    expect(pastExpiry.isError).toBe(true);
+
+    const revertNoConfirm = await callJson(harness.client, 'pricing_revert_offer', {
+      offer_id: offerId,
+    });
+    expect(revertNoConfirm.isError).toBe(true);
+    expect(revertNoConfirm.json.error).toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+
+    const reverted = await callJson(harness.client, 'pricing_revert_offer', {
+      offer_id: offerId,
+      confirm: true,
+    });
+    expect(reverted.isError).toBe(false);
+    expect(reverted.json.offer).toMatchObject({ offer_id: offerId, status: 'reverted' });
+    expect(rig.admin.products[0].discount).toBe(0);
+
+    const again = await callJson(harness.client, 'pricing_revert_offer', {
+      offer_id: offerId,
+      confirm: true,
+    });
+    expect(again.isError).toBe(true);
+    expect((again.json.error as { message?: string }).message).toContain('revertirse');
   });
 
   it('pricing_map resuelve SKU, aplica default manual y reintenta una vez tras 409', async () => {

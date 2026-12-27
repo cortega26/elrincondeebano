@@ -36,6 +36,9 @@ import type {
   PricingCoverageResponse,
   PricingDocumentResponse,
   PricingMappingInput,
+  PricingOfferApplyInput,
+  PricingOfferMutationResponse,
+  PricingOffersResponse,
   PricingProductMutationResponse,
   PricingProductResponse,
   PricingRecordInput,
@@ -132,6 +135,12 @@ export interface AdminApi {
     expectedRev: number,
     productId: string
   ): Promise<PricingProductMutationResponse>;
+  getPricingOffers(): Promise<PricingOffersResponse>;
+  applyPricingOffer(
+    expectedRev: number,
+    input: PricingOfferApplyInput
+  ): Promise<PricingOfferMutationResponse>;
+  revertPricingOffer(expectedRev: number, offerId: string): Promise<PricingOfferMutationResponse>;
 }
 
 // El admin acepta estas extensiones para imágenes de producto (mismo set que
@@ -419,6 +428,27 @@ export class AdminClient implements AdminApi {
     return this.request('/pricing/unmap', {
       method: 'POST',
       body: { expected_rev: expectedRev, product_id: productId },
+    });
+  }
+
+  getPricingOffers(): Promise<PricingOffersResponse> {
+    return this.request('/pricing/offers');
+  }
+
+  applyPricingOffer(
+    expectedRev: number,
+    input: PricingOfferApplyInput
+  ): Promise<PricingOfferMutationResponse> {
+    return this.request('/pricing/offers', {
+      method: 'POST',
+      body: { expected_rev: expectedRev, ...input },
+    });
+  }
+
+  revertPricingOffer(expectedRev: number, offerId: string): Promise<PricingOfferMutationResponse> {
+    return this.request(`/pricing/offers/${encodeURIComponent(offerId)}/revert`, {
+      method: 'POST',
+      body: { expected_rev: expectedRev },
     });
   }
 

@@ -10,7 +10,7 @@ afterEach(async () => {
 });
 
 describe('tools MCP de catálogo', () => {
-  it('lista las 25 tools del MCP', async () => {
+  it('lista las 28 tools del MCP', async () => {
     const rig = makeRig();
     harness = await startHarness(rig.ctx);
 
@@ -24,11 +24,14 @@ describe('tools MCP de catálogo', () => {
         'git_sync',
         'job_status',
         'merge_pr',
+        'pricing_apply_offer',
         'pricing_audit',
         'pricing_coverage',
         'pricing_map',
         'pricing_product',
+        'pricing_promos',
         'pricing_record',
+        'pricing_revert_offer',
         'pricing_settings',
         'pricing_unmap',
         'product_archive',

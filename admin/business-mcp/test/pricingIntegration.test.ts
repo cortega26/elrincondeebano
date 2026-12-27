@@ -199,5 +199,50 @@ describe('integración MCP + admin: dominio de precios (plan 296 Fase 2)', () =>
       competitor_source: 'none',
       manual_cost: 900,
     });
+
+    const noConfirm = await callJson(harness.client, 'pricing_apply_offer', {
+      product_id: 'p1',
+      discount: 300,
+    });
+    expect(noConfirm.isError).toBe(true);
+    expect(noConfirm.json.error).toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+
+    const applied = await callJson(harness.client, 'pricing_apply_offer', {
+      product_id: 'p1',
+      discount: 300,
+      expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      confirm: true,
+    });
+    expect(applied.isError).toBe(false);
+    const offerId = (applied.json.offer as { offer_id: string }).offer_id;
+    expect(applied.json.offer).toMatchObject({
+      product_id: 'p1',
+      status: 'applied',
+      discount: 300,
+      previous_discount: 0,
+    });
+    const catalogAfterOffer = JSON.parse(
+      readFileSync(resolve(dir, 'data', 'product_data.json'), 'utf8')
+    );
+    expect(catalogAfterOffer.products[0].discount).toBe(300);
+
+    const promos = await callJson(harness.client, 'pricing_promos', { product_id: 'p1' });
+    expect(promos.isError).toBe(false);
+    expect(
+      (promos.json.offers as Array<Record<string, unknown>>).some(
+        (offer) => offer.offer_id === offerId && offer.status === 'applied'
+      )
+    ).toBe(true);
+
+    const reverted = await callJson(harness.client, 'pricing_revert_offer', {
+      offer_id: offerId,
+      confirm: true,
+    });
+    expect(reverted.isError).toBe(false);
+    expect(reverted.json.offer).toMatchObject({ offer_id: offerId, status: 'reverted' });
+    const catalogAfterRevert = JSON.parse(
+      readFileSync(resolve(dir, 'data', 'product_data.json'), 'utf8')
+    );
+    expect(catalogAfterRevert.products[0].discount).toBe(0);
   });
 });
