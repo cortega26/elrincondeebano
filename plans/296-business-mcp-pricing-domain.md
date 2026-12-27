@@ -16,7 +16,7 @@
 - **Depends on**: 095 (purga reversible), 217 (precedente `data/.comms/`), 284 (copias generadas), 288 (runbook de catálogo), 291 (pull/push honestos)
 - **Category**: operations / business tooling
 - **Planned at**: commit `8958d656`, 2026-12-03
-- **Estado**: IN PROGRESS — Fase 1 en construcción.
+- **Estado**: IN PROGRESS — Fases 1, 1.5 y 2 verdes; Fase 3 bloqueada por acceso a Líder (Akamai/Queue-it, ver DEFERRALS); Fase 4 pendiente.
 
 ## Why this matters
 
@@ -178,26 +178,72 @@ bloquea escrituras sin flag.
 
 ## Fase 2 — Dominio de precios + UI + captura manual
 
-- [ ] **Spike 2.0**: 20 productos de Líder online Macul; validar precio
+- [x] **Spike 2.0**: 20 productos de Líder online Macul; validar precio
       regular, promo, fin de promo, pack y EAN/SKU antes de congelar el schema.
-- [ ] `shared/schemas/pricing.ts`, `shared/pricing-math.ts` y tests de tabla;
+      **Resultado (2026-12-27)**: `curl -sSI https://www.lider.cl/` devuelve
+      `HTTP/2 307` con `location: /blocked?...` y `x-queueit-connector: akamai`
+      (bloqueo Akamai/Queue-it). Se aplica el fallback previsto: captura
+      manual/CSV como camino primario; el schema Fase 2 ya contempla
+      `pack_quantity`, `unit`, `promo_type`, `promo_limit_qty`, `landed_cost`,
+      `tax_included`, EAN/SKU. Fase 3 queda bloqueada (ver `DEFERRALS.md`).
+- [x] `shared/schemas/pricing.ts`, `shared/pricing-math.ts` y tests de tabla;
       `cost_source`/`competitor_source`, `pack_quantity`, `unit`,
       `promo_type`, `promo_limit_qty`, `landed_cost`, `tax_included`.
-- [ ] `PricingRepository` sobre `data/.pricing/pricing.json`, backups atómicos,
+- [x] `PricingRepository` sobre `data/.pricing/pricing.json`, backups atómicos,
       `rev`, lock y `.gitignore`.
-- [ ] Ciclo de oferta (`offer.status`, `offer_id`, `catalog_rev_at_apply`,
+- [x] Ciclo de oferta (`offer.status`, `offer_id`, `catalog_rev_at_apply`,
       `previous_discount`) y saga/outbox catálogo↔pricing.
-- [ ] Rutas `/api/v1/pricing/*` + `ROUTE_POLICY` + OpenAPI + contrato.
-- [ ] UI `/pricing`: Auditoría, Mapeo, Ajustes; modo read-only.
-- [ ] Import/export CSV de mapeo y costos manuales.
-- [ ] Tools MCP `pricing_audit`, `pricing_coverage`, `pricing_product`,
+- [x] Rutas `/api/v1/pricing/*` + `ROUTE_POLICY` + OpenAPI + contrato.
+- [x] UI `/pricing`: Auditoría, Mapeo, Ajustes; modo read-only.
+- [x] Import/export CSV de mapeo y costos manuales.
+- [x] Tools MCP `pricing_audit`, `pricing_coverage`, `pricing_product`,
       `pricing_map`, `pricing_unmap`, `pricing_record`, `pricing_settings`.
-- [ ] Guardrail: `.pricing` ignorado, fuera del manifest, sin campos de costo
+- [x] Guardrail: `.pricing` ignorado, fuera del manifest, sin campos de costo
       en el schema de producto; escanear JSON crudo y backups.
-- [ ] `data/backups/` y `data/backups-index.json` en `.gitignore`.
+- [x] `data/backups/` y `data/backups-index.json` en `.gitignore`.
 
 **Criterio de aceptación**: con datos manuales, UI y MCP muestran bajo costo,
 bajo piso, cobertura y margen; el mapeo persiste; no hay datos privados en git.
+
+### Resultado de ejecución Fase 2 (2026-12-27)
+
+- **Commits**: `d2bf3296` (admin: dominio/API/UI/CSV) y `22bbe65a` (MCP:
+  tools de precios + integración real).
+- **Spike 2.0**: bloqueado por Akamai/Queue-it (`HTTP/2 307` → `/blocked`,
+  `x-queueit-connector: akamai`); se activó el fallback manual/CSV sin
+  congelar promesas de scraping. Fila `BLOCKED (plan 296 F3)` en
+  `docs/operations/DEFERRALS.md`.
+- **Dominio**: `shared/schemas/pricing.ts`, `shared/pricing-math.ts`,
+  `shared/pricing-csv.ts`; fórmula confirmada markup sobre costo
+  (`piso = ceil(costo × (1 + min_markup_percent/100)) + fixed_fee_clp`,
+  defaults 20% + $500 CLP); estados por prioridad y advertencias; tests de
+  tabla de piso/estado/CSV/round-trip.
+- **Persistencia**: `PricingRepository` sobre
+  `data/.pricing/pricing.json` (gitignored, `0600`, backups atómicos
+  `pricing.json.backup_*`, `rev` optimista y lock de servicio); SKU
+  canonicalizado a id; import/export CSV; saga de oferta con outbox
+  (`offer.status`, `offer_id`, `catalog_rev_at_apply`, `previous_discount`)
+  y reversión/reconciliación.
+- **API/UI**: 15 rutas `/api/v1/pricing/*` en `ROUTE_POLICY` + OpenAPI
+  (snapshot `openapi.d.ts` regenerado) con `Cache-Control: no-store`; UI
+  `/pricing` (Auditoría, Mapeo, Ajustes) con modo read-only y CSV; nav/atajo
+  `g r`; E2E `pricing.spec.ts` (2/2).
+- **MCP**: tools `pricing_audit`, `pricing_coverage`, `pricing_product`,
+  `pricing_map`, `pricing_unmap`, `pricing_record`, `pricing_settings`;
+  escrituras bloqueadas sin `EBANO_ALLOW_WRITES=1`; `expected_rev` opcional
+  con un reintento ante 409; tipos derivados del OpenAPI; integración real
+  MCP→AdminClient→Fastify persiste en `data/.pricing/`.
+- **Guardrail**: `data/.pricing/` y backups ignorados/fuera del manifiesto;
+  test `pricingPrivacy.test.ts` escanea `product_data.json` crudo, backups
+  locales y claves de `productReadSchema`/`productSchema`; `data/backups/` y
+  `data/backups-index.json` ya cubiertos por `.gitignore`.
+- **Verificación**: `npm test` root **95/669**, admin **138/1127**, MCP
+  **12/114**; `npm run mcp:validate`, `npm run lint`, `npm run typecheck`,
+  `npm run lint:md`, `npm run guardrails`, `npm run check:plans`,
+  `npm run admin:build` y E2E de precios en verde; guardrail de privacidad
+  sin datos privados en git.
+- **Pendiente**: Fases 3–4. La Fase 3 (scraper Líder) queda bloqueada por el
+  mismo `307 /blocked`; la Fase 4 (pulido) no está iniciada.
 
 ## Fase 3 — Scraper Líder + promos
 
@@ -384,7 +430,6 @@ en limpio; la evidencia (salidas + conteo de `npm audit`) va en la fila
 del plan 296. Fuera de esta fase, por diseño: contrato de tipos generado
 (plan 306 de la Auditoría 14), ingest de imagen (plan 308), y todo el
 dominio de precios de las fases siguientes.
-
 
 ### Resultado de ejecución Fase 1.5 (2026-12-26)
 
