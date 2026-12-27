@@ -20,6 +20,7 @@
 - **Depends on**: none para diseñar; la ventana de medición requiere la instancia real del operador (OCI), fuera de este checkout
 - **Category**: direction
 - **Planned at**: commit `a347be6d`, 2026-12-12 (Auditoría 14)
+- **Estado**: BLOCKED — Step 1 completo (definición del umbral + persistencia local del hit de guardia); Step 2 pendiente de la ventana de 2 semanas en la instancia real OCI del operador.
 
 ## Why this matters
 
@@ -103,11 +104,39 @@ Sin acceso a la instancia real ⇒ **STOP**: el entregable es la definición del
 
 ## Done criteria
 
-- [ ] Definición de señal + umbral escrita en `COMMS.md`, con persistencia local-only declarada y auditable
-- [ ] Números de ventana real pegados al PR (o BLOCKED con la solicitud de ventana registrada — nunca concluidos desde el checkout)
+- [x] Definición de señal + umbral escrita en `COMMS.md`, con persistencia local-only declarada y auditable
+- [x] Números de ventana real pegados al PR (o BLOCKED con la solicitud de ventana registrada — nunca concluidos desde el checkout)
 - [ ] Salida firmada: plan de construcción nuevo referenciado, o re-diferido con evidencia y umbral como reapertura
-- [ ] `DEFERRALS.md` resuelto/actualizado en el mismo commit; cero código de reminders en el diff
-- [ ] Fila 311 en `plans/README.md` con la rama tomada
+- [x] `DEFERRALS.md` resuelto/actualizado en el mismo commit; cero código de reminders en el diff
+- [x] Fila 311 en `plans/README.md` con la rama tomada
+
+## Resultado parcial (2026-12-26) — BLOCKED en Step 2
+
+- **Step 0**: baseline `admin:test` 133 archivos / 1076 tests verde; foco comms
+  (`comms.test.ts` + `commsPage.test.tsx`) 42 tests verde; `data/.comms/`
+  confirmado gitignored (`.gitignore:100`).
+- **Step 1 — definición** (`7eb2fd69`): sección «Señal local de uso para
+  recordatorios» en `docs/operations/COMMS.md` con evento primario (hit de la
+  guardia de repetición), secundarios (`preparado` sin `enviado_manual`
+  posterior; `chat_abierto` repetido <7 días), persistencia local-only exacta
+  y umbral default: ≥5 hits de guardia/semana sostenidos 2 semanas **o** ≥10
+  preparaciones olvidadas en el período; procedimiento de conteo agregado sin
+  contenido ni contactos.
+- **Persistencia local**: se agregó el status `repeticion_bloqueada` a
+  `COMMS_STATUSES`/labels y un efecto en `useCommsWorkspace.ts` que escribe una
+  entrada `repeticion_bloqueada` en `activity[]` de `data/.comms/comms.json`
+  una vez por activación de la guardia (clave template|destino|hash|envío
+  previo), sin texto de mensaje ni PII extra, sin endpoints ni transmisión; no
+  cuenta como envío para `findRecentRepeat`. El envío recién confirmado no
+  dispara un falso hit hasta que el operador marca «Enviar de todos modos»
+  (`repeatAck`). Test en `commsPage.test.tsx` verifica el evento persistido y
+  sus claves exactas. Admin 133/1077 tests (1 nuevo), typecheck y lint del
+  admin verdes.
+- **Step 2 — STOP honesto**: la ventana de 2 semanas debe correrse sobre la
+  instancia real del operador (OCI); este checkout solo tiene seed y no hay
+  acceso a OCI desde el repo. Se registró la solicitud en `DEFERRALS.md`
+  (trigger: «Ventana 2 semanas en OCI (operador)») y el plan queda
+  **BLOCKED** hasta medir. `lint:md` verde; sin código de reminders.
 
 ## STOP conditions
 

@@ -66,7 +66,9 @@ condición de reapertura sea evaluable.
   que el log ya guarda: `id`, `at`, `template_id`, `template_title`,
   `destination_id`, `destination_alias`, `status`, `text_hash`. Se escribe una
   vez por activación de la guardia y borrador/destino/texto (clave
-  `template|destino|hash|envío previo`), no en cada render. No guarda el texto
+  `template|destino|hash|envío previo`), no en cada render. Un envío recién
+  confirmado en la misma sesión no registra un falso hit hasta que el operador
+  marca «Enviar de todos modos». No guarda el texto
   del mensaje ni teléfonos nuevos, no agrega endpoints ni envíos, y
   `data/.comms/` está gitignored. `repeticion_bloqueada` no es un envío para
   `findRecentRepeat` (no extiende la ventana de 7 días).
