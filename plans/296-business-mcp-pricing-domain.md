@@ -16,7 +16,7 @@
 - **Depends on**: 095 (purga reversible), 217 (precedente `data/.comms/`), 284 (copias generadas), 288 (runbook de catálogo), 291 (pull/push honestos)
 - **Category**: operations / business tooling
 - **Planned at**: commit `8958d656`, 2026-12-03
-- **Estado**: IN PROGRESS — Fases 1, 1.5 y 2 verdes; Fase 3 bloqueada por acceso a Líder (Akamai/Queue-it, ver DEFERRALS); Fase 4 pendiente.
+- **Estado**: IN PROGRESS — Fases 1, 1.5, 2 y 3a (ofertas/gate de publish) en ejecución; Fase 3b (scraper Líder/snapshots/sync) BLOCKED por Akamai/Queue-it (ver DEFERRALS); Fase 4 pendiente.
 
 ## Why this matters
 
@@ -242,29 +242,55 @@ bajo piso, cobertura y margen; el mapeo persiste; no hay datos privados en git.
   `npm run lint:md`, `npm run guardrails`, `npm run check:plans`,
   `npm run admin:build` y E2E de precios en verde; guardrail de privacidad
   sin datos privados en git.
-- **Pendiente**: Fases 3–4. La Fase 3 (scraper Líder) queda bloqueada por el
-  mismo `307 /blocked`; la Fase 4 (pulido) no está iniciada.
+- **Pendiente**: Fases 3b y 4. La Fase 3b (scraper Líder/snapshots/sync) está
+  bloqueada por Akamai/Queue-it (también en Chromium: captcha PerimeterX); la
+  Fase 4 (pulido) no está iniciada.
 
-## Fase 3 — Scraper Líder + promos
+## Fase 3 — Ofertas, gate de publish y scraper Líder
 
-- [ ] Alinear/verificar Playwright 1.65 y Chromium antes de la fase.
+La Fase 3 se divide en dos alcances separables (enmienda 2026-12-27):
+
+- **3a — Ofertas y bloqueo de publish (sin red, ejecutable ya)**: cierra los
+  invariantes de oferta que no dependen de acceder a Líder.
+- **3b — Scraper Líder + snapshots + sync (BLOCKED)**: requiere extracción
+  real de Líder; snapshots/worker/fixtures no se inventan sin spike.
+
+### Fase 3a — Ofertas y bloqueo de publish (sin red)
+
+- [x] Ciclo de oferta/saga/outbox, endpoints `/pricing/offers*` y UI
+      (revertir/reconciliar) ya entregados en Fase 2 (`d2bf3296`).
+- [ ] Extracción de `promo_price`/`promo_ends_at`; ofertas agresiva/sostenible;
+      `riesgo_fin_promo` contra la oferta aplicada, no solo la tentativa (test
+      de tabla primero).
+- [ ] Tools `pricing_promos`, `pricing_apply_offer`, `pricing_revert_offer`
+      (escrituras con `EBANO_ALLOW_WRITES=1` y `confirm: true`).
+- [ ] Bloqueo de `publish` si una oferta venció y no se revirtió: preview,
+      rechazo al agendar y re-chequeo al ejecutar publicaciones programadas;
+      `pricing.json` ausente = no-op, ilegible = fail-closed con mensaje
+      accionable (solo `offer_id`/`product_id`, sin costos).
+
+### Fase 3b — Scraper Líder + snapshots + sync (BLOCKED)
+
+- [x] Alinear/verificar Playwright y Chromium antes de la fase: el repo usa
+      `@playwright/test@1.66.1` (posterior al pin 1.65 del plan) y Chromium
+      headless abre; la prueba de Líder en navegador llegó a captcha
+      PerimeterX («Robot or human?»), no a producto.
 - [ ] Spike de Líder online Macul (si no se cerró en Fase 2.0): JSON, DOM,
-      JSON-LD, promo, vigencia, pack y límites de compra.
+      JSON-LD, promo, vigencia, pack y límites de compra. **Bloqueado**:
+      `curl` da `307 /blocked` (Akamai/Queue-it) y Chromium cae en captcha.
 - [ ] `liderAdapter` con fixtures y tests sin red.
 - [ ] Worker `pricing-sync` con lock, rate limit 3–8 s, máximo 50, caché 12 h,
       backoff y parada ante captcha/429. **El worker no escribe el archivo**:
       envía snapshots al admin.
 - [ ] `POST /pricing/sync` y `POST /pricing/snapshots`, UI Sync y tool MCP
       `pricing_sync`.
-- [ ] Extracción de `promo_price`/`promo_ends_at`; ofertas agresiva/sostenible;
-      `riesgo_fin_promo` contra la oferta aplicada, no solo la tentativa.
-- [ ] Tools `pricing_promos`, `pricing_apply_offer`, `pricing_revert_offer`.
-- [ ] Bloqueo de `publish` si una oferta venció y no se revirtió.
 - [ ] Smoke manual y cron/systemd documentado; cobertura 196 productos con
       oldest-first o varias corridas/día.
 
-**Criterio de aceptación**: una corrida actualiza productos mapeados, registra
-fallos sin romper el admin, y UI/MCP muestran la oferta con su riesgo.
+**Criterio de aceptación**: 3a deja `publish` bloqueado ante ofertas vencidas
+y MCP/UI muestran ofertas con su riesgo; 3b (corrida real que actualiza
+productos mapeados, registra fallos sin romper el admin y UI/MCP muestran la
+oferta con su riesgo) queda pendiente hasta desbloquear Líder.
 
 ## Fase 4 — Pulido
 
