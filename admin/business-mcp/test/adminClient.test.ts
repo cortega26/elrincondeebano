@@ -438,4 +438,62 @@ describe('AdminClient', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  it('métodos de pricing hablan con /api/v1/pricing/* y envían expected_rev', async () => {
+    const calls: Array<{ method: string; path: string; query: string; body: unknown }> = [];
+    const fetchImpl = vi.fn(async (input: FetchInput, init?: RequestInit) => {
+      const url = new URL(String(input));
+      calls.push({
+        method: (init?.method ?? 'GET').toUpperCase(),
+        path: url.pathname,
+        query: url.search,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      if (url.pathname === '/api/v1/pricing/products/p1') {
+        return jsonResponse({ rev: 1, product: {}, pricing: null, evaluation: {}, offers: [] });
+      }
+      if (url.pathname === '/api/v1/pricing/audit' || url.pathname === '/api/v1/pricing/coverage') {
+        return jsonResponse({ rev: 1, summary: {}, items: [] });
+      }
+      return jsonResponse({ rev: 1, product: null, settings: {} });
+    }) as unknown as typeof fetch;
+
+    const client = makeClient(fetchImpl);
+    await client.getPricing();
+    await client.getPricingAudit({ state: 'bajo_piso', limit: 5 });
+    await client.getPricingCoverage();
+    await client.getPricingProduct('p1');
+    await client.getPricingSettings();
+    await client.updatePricingSettings(1, { min_markup_percent: 25 });
+    await client.mapPricingProduct(1, {
+      product_id: 'p1',
+      competitor_source: 'manual',
+      competitor_regular_price: 1500,
+    });
+    await client.recordPricingProduct(1, { product_id: 'p1', manual_cost: 800 });
+    await client.unmapPricingProduct(1, 'p1');
+
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      'GET /api/v1/pricing',
+      'GET /api/v1/pricing/audit',
+      'GET /api/v1/pricing/coverage',
+      'GET /api/v1/pricing/products/p1',
+      'GET /api/v1/pricing/settings',
+      'PUT /api/v1/pricing/settings',
+      'POST /api/v1/pricing/map',
+      'POST /api/v1/pricing/record',
+      'POST /api/v1/pricing/unmap',
+    ]);
+    expect(calls[1].query).toContain('state=bajo_piso');
+    expect(calls[1].query).toContain('limit=5');
+    expect(calls[5].body).toEqual({ expected_rev: 1, min_markup_percent: 25 });
+    expect(calls[6].body).toEqual({
+      expected_rev: 1,
+      product_id: 'p1',
+      competitor_source: 'manual',
+      competitor_regular_price: 1500,
+    });
+    expect(calls[7].body).toEqual({ expected_rev: 1, product_id: 'p1', manual_cost: 800 });
+    expect(calls[8].body).toEqual({ expected_rev: 1, product_id: 'p1' });
+  });
 });

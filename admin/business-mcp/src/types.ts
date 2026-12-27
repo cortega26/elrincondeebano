@@ -132,7 +132,7 @@ export interface PreflightResult {
   warnings: string[];
 }
 
-export interface PublicationPreviewResponse {
+export type PublicationPreviewResponse = {
   preflight: PreflightResult & {
     validations?: Record<string, unknown>;
   };
@@ -146,4 +146,45 @@ export interface PublicationPreviewResponse {
     behind: number;
     hasConflicts: boolean;
   };
-}
+};
+
+// Plan 296 Fase 2: dominio privado de precios (API del admin).
+export type PricingDocumentResponse = Json200<paths['/api/v1/pricing']['get']>;
+
+export type PricingAuditResponse = Json200<paths['/api/v1/pricing/audit']['get']>;
+
+export type PricingAuditQuery = NonNullable<
+  paths['/api/v1/pricing/audit']['get']['parameters']['query']
+>;
+
+export type PricingCoverageResponse = Json200<paths['/api/v1/pricing/coverage']['get']>;
+
+export type PricingProductResponse = Json200<paths['/api/v1/pricing/products/{id}']['get']>;
+
+export type PricingSettingsResponse = Json200<paths['/api/v1/pricing/settings']['get']>;
+
+export type PricingSettingsUpdateRequest = NonNullable<
+  paths['/api/v1/pricing/settings']['put']['requestBody']
+>['content']['application/json'];
+
+export type PricingMapRequest = NonNullable<
+  paths['/api/v1/pricing/map']['post']['requestBody']
+>['content']['application/json'];
+
+export type PricingRecordRequest = NonNullable<
+  paths['/api/v1/pricing/record']['post']['requestBody']
+>['content']['application/json'];
+
+export type PricingProductMutationResponse = Json200<paths['/api/v1/pricing/map']['post']>;
+
+export type PricingSettingsPatch = Omit<PricingSettingsUpdateRequest, 'expected_rev'>;
+export type PricingMappingInput = Omit<PricingMapRequest, 'expected_rev'>;
+export type PricingRecordInput = Omit<PricingRecordRequest, 'expected_rev'>;
+
+export type PricingDocument = PricingDocumentResponse;
+export type PricingProduct = PricingDocumentResponse['products'][number];
+export type PricingSettings = PricingDocumentResponse['settings'];
+export type PricingOffer = PricingDocumentResponse['offers'][number];
+export type PricingOutboxEntry = PricingDocumentResponse['outbox'][number];
+export type PricingEvaluation = PricingAuditResponse['items'][number];
+export type PricingSummary = PricingAuditResponse['summary'];

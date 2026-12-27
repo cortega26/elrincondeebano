@@ -30,6 +30,22 @@ import type {
   ProductsPage,
   PublicationPreviewResponse,
   RevisionResponse,
+  PricingAuditQuery,
+  PricingAuditResponse,
+  PricingCoverageResponse,
+  PricingDocumentResponse,
+  PricingEvaluation,
+  PricingMappingInput,
+  PricingOffer,
+  PricingOutboxEntry,
+  PricingProduct,
+  PricingProductMutationResponse,
+  PricingProductResponse,
+  PricingRecordInput,
+  PricingSettings,
+  PricingSettingsPatch,
+  PricingSettingsResponse,
+  PricingSummary,
 } from '../src/types.js';
 import type { GhApi, MergeOptions, PrView } from '../src/ghClient.js';
 
@@ -72,6 +88,152 @@ export function makeJob(overrides: Partial<JobResponse> = {}): JobResponse {
     progress: 100,
     result: { commit: 'abc1234', pushed: false },
     ...overrides,
+  };
+}
+
+const PRICING_NOW = '2026-12-27T12:00:00.000Z';
+const PRICING_STATES = [
+  'bajo_costo',
+  'bajo_piso',
+  'riesgo_fin_promo',
+  'dato_vencido',
+  'sin_mapeo',
+  'no_comparable',
+  'ok',
+] as const;
+
+function fakeFloor(cost: number, settings: PricingSettings): number {
+  return Math.ceil((cost * (100 + settings.min_markup_percent)) / 100) + settings.fixed_fee_clp;
+}
+
+function fakeEvaluation(
+  product: ProductResponse,
+  item: PricingProduct | undefined,
+  settings: PricingSettings
+): PricingEvaluation {
+  const effective = Math.max(0, product.price - product.discount);
+  const mapped = Boolean(item && item.competitor_source !== 'none');
+  const regularPrice = mapped ? (item?.competitor_regular_price ?? null) : null;
+  const promoPrice = mapped ? (item?.competitor_promo_price ?? null) : null;
+  const promoEnd = item?.promo_ends_at ? Date.parse(item.promo_ends_at) : NaN;
+  const promoActive =
+    promoPrice !== null &&
+    (!item?.promo_ends_at || !Number.isFinite(promoEnd) || promoEnd > Date.parse(PRICING_NOW));
+  let cost: number | null = null;
+  if (item) {
+    cost =
+      item.cost_source === 'lider'
+        ? promoActive
+          ? promoPrice
+          : regularPrice
+        : (item.landed_cost ?? item.manual_cost);
+  }
+  const floor = cost !== null ? fakeFloor(cost, settings) : null;
+  const regularFloor = regularPrice !== null ? fakeFloor(regularPrice, settings) : null;
+  const margin = cost !== null ? effective - cost : null;
+  const maxDiscount = floor !== null ? Math.max(0, effective - floor) : null;
+  const savings =
+    promoActive && regularPrice !== null && promoPrice !== null
+      ? Math.max(0, regularPrice - promoPrice)
+      : 0;
+  const offer100 = effective - savings;
+  const offerAggressive = floor !== null ? Math.max(offer100, floor) : null;
+  const offerSustainable = regularFloor !== null ? Math.max(offer100, regularFloor) : null;
+  const risk =
+    promoActive &&
+    offerAggressive !== null &&
+    regularFloor !== null &&
+    offerAggressive < regularFloor;
+  const comparable = mapped && regularPrice !== null && cost !== null;
+  const updatedAt = item?.competitor_updated_at ? Date.parse(item.competitor_updated_at) : NaN;
+  const stale =
+    mapped &&
+    cost !== null &&
+    (!Number.isFinite(updatedAt) ||
+      Date.parse(PRICING_NOW) - updatedAt > settings.stale_after_days * 86_400_000);
+  const warnings: PricingEvaluation['warnings'] = [];
+  if (promoPrice !== null && !item?.promo_ends_at) warnings.push('vigencia_desconocida');
+  if (regularFloor !== null && effective < regularFloor) warnings.push('precio_bajo_piso_regular');
+  if (
+    promoActive &&
+    regularFloor !== null &&
+    offerSustainable !== null &&
+    offerSustainable >= effective
+  ) {
+    warnings.push('sin_oferta_sostenible');
+  }
+  if (margin !== null && margin < 0) warnings.push('margen_negativo');
+  let state: PricingEvaluation['state'];
+  if (cost === null) state = 'sin_mapeo';
+  else if (margin !== null && margin < 0) state = 'bajo_costo';
+  else if (floor !== null && effective < floor) state = 'bajo_piso';
+  else if (risk) state = 'riesgo_fin_promo';
+  else if (stale) state = 'dato_vencido';
+  else if (!comparable) state = 'no_comparable';
+  else state = 'ok';
+  return {
+    product_id: product.id ?? product.sku ?? product.name,
+    name: product.name,
+    category: product.category,
+    price: product.price,
+    discount: product.discount,
+    effective_price: effective,
+    cost,
+    floor,
+    regular_floor: regularFloor,
+    margin,
+    max_discount: maxDiscount,
+    competitor_savings: savings,
+    offer_100: offer100,
+    offer_aggressive: offerAggressive,
+    offer_sustainable: offerSustainable,
+    promo_active: promoActive,
+    risk_end_of_promo: risk,
+    state,
+    warnings,
+    mapped,
+    comparable,
+    stale,
+    cost_source: item?.cost_source ?? null,
+    competitor_source: item?.competitor_source ?? null,
+    pack_quantity: item?.pack_quantity ?? null,
+    unit: item?.unit ?? null,
+  };
+}
+
+function fakeSummary(evaluations: PricingEvaluation[]): PricingSummary {
+  const byState = Object.fromEntries(PRICING_STATES.map((state) => [state, 0])) as Record<
+    PricingEvaluation['state'],
+    number
+  >;
+  let withCost = 0;
+  let mapped = 0;
+  let comparable = 0;
+  let fresh = 0;
+  let stale = 0;
+  let marginSum = 0;
+  let marginCount = 0;
+  for (const evaluation of evaluations) {
+    byState[evaluation.state] += 1;
+    if (evaluation.cost !== null) withCost += 1;
+    if (evaluation.mapped) mapped += 1;
+    if (evaluation.comparable) comparable += 1;
+    if (evaluation.comparable && !evaluation.stale) fresh += 1;
+    if (evaluation.stale) stale += 1;
+    if (evaluation.margin !== null) {
+      marginSum += evaluation.margin;
+      marginCount += 1;
+    }
+  }
+  return {
+    total: evaluations.length,
+    with_cost: withCost,
+    mapped,
+    comparable,
+    fresh,
+    stale,
+    by_state: byState,
+    average_margin: marginCount > 0 ? Math.round(marginSum / marginCount) : null,
   };
 }
 
@@ -121,6 +283,15 @@ export class FakeAdmin implements AdminApi {
   nextJob: Partial<JobResponse> = {};
   updateConflicts = 0;
   calls: CallLog[] = [];
+  pricingRev = 0;
+  pricingSettings: PricingSettings = {
+    min_markup_percent: 20,
+    fixed_fee_clp: 500,
+    stale_after_days: 7,
+  };
+  pricingProducts: PricingProduct[] = [];
+  pricingOffers: PricingOffer[] = [];
+  pricingOutbox: PricingOutboxEntry[] = [];
 
   constructor(products: ProductResponse[] = [makeProduct()]) {
     this.products = products;
@@ -406,6 +577,231 @@ export class FakeAdmin implements AdminApi {
       recovered: [],
       missed: [],
     };
+  }
+
+  private pricingDocument(): PricingDocumentResponse {
+    return {
+      schema_version: 1,
+      rev: this.pricingRev,
+      updated_at: PRICING_NOW,
+      settings: { ...this.pricingSettings },
+      products: structuredClone(this.pricingProducts),
+      offers: structuredClone(this.pricingOffers),
+      outbox: structuredClone(this.pricingOutbox),
+    };
+  }
+
+  private requirePricingRev(expectedRev: number): void {
+    if (this.pricingRev !== expectedRev) {
+      throw new AdminApiError(
+        409,
+        'REV_CONFLICT',
+        `La revisión de pricing cambió (actual: ${this.pricingRev})`,
+        { current_rev: this.pricingRev }
+      );
+    }
+  }
+
+  private canonicalProductId(productId: string): string {
+    const product = this.find(productId);
+    return product.id ?? product.sku ?? product.name;
+  }
+
+  private evaluations(includeArchived = false): PricingEvaluation[] {
+    const source = includeArchived
+      ? this.products
+      : this.products.filter((product) => !product.is_archived);
+    return source.map((product) => {
+      const id = product.id ?? product.sku ?? product.name;
+      return fakeEvaluation(
+        product,
+        this.pricingProducts.find((item) => item.product_id === id),
+        this.pricingSettings
+      );
+    });
+  }
+
+  async getPricing(): Promise<PricingDocumentResponse> {
+    this.record('getPricing');
+    return this.pricingDocument();
+  }
+
+  async getPricingAudit(query: PricingAuditQuery = {}): Promise<PricingAuditResponse> {
+    this.record('getPricingAudit', query);
+    const evaluations = this.evaluations(query.include_archived === true);
+    const filtered = evaluations.filter(
+      (item) =>
+        (!query.state || item.state === query.state) &&
+        (!query.category || item.category === query.category)
+    );
+    const limit = query.limit ?? 100;
+    return {
+      rev: this.pricingRev,
+      generated_at: PRICING_NOW,
+      settings: { ...this.pricingSettings },
+      summary: fakeSummary(evaluations),
+      items: filtered.slice(0, limit),
+      total_filtered: filtered.length,
+    };
+  }
+
+  async getPricingCoverage(): Promise<PricingCoverageResponse> {
+    this.record('getPricingCoverage');
+    const active = this.products.filter((product) => !product.is_archived);
+    const evaluations = this.evaluations(false);
+    return {
+      rev: this.pricingRev,
+      generated_at: PRICING_NOW,
+      summary: fakeSummary(evaluations),
+      active_products: active.length,
+      total_catalog: this.products.length,
+    };
+  }
+
+  async getPricingProduct(productId: string): Promise<PricingProductResponse> {
+    this.record('getPricingProduct', productId);
+    const product = this.find(productId);
+    const canonical = product.id ?? product.sku ?? product.name;
+    const item = this.pricingProducts.find((entry) => entry.product_id === canonical) ?? null;
+    return {
+      rev: this.pricingRev,
+      product: {
+        id: product.id ?? null,
+        sku: product.sku ?? null,
+        name: product.name,
+        category: product.category,
+        price: product.price,
+        discount: product.discount,
+        stock: product.stock,
+        is_archived: product.is_archived,
+      },
+      pricing: item ? structuredClone(item) : null,
+      evaluation: fakeEvaluation(product, item ?? undefined, this.pricingSettings),
+      offers: structuredClone(this.pricingOffers.filter((offer) => offer.product_id === canonical)),
+    };
+  }
+
+  async getPricingSettings(): Promise<PricingSettingsResponse> {
+    this.record('getPricingSettings');
+    return { rev: this.pricingRev, settings: { ...this.pricingSettings } };
+  }
+
+  async updatePricingSettings(
+    expectedRev: number,
+    input: PricingSettingsPatch
+  ): Promise<PricingSettingsResponse> {
+    this.record('updatePricingSettings', expectedRev, input);
+    this.requirePricingRev(expectedRev);
+    const defined = Object.fromEntries(
+      Object.entries(input).filter(([, value]) => value !== undefined)
+    );
+    this.pricingSettings = { ...this.pricingSettings, ...defined };
+    this.pricingRev += 1;
+    return { rev: this.pricingRev, settings: { ...this.pricingSettings } };
+  }
+
+  private upsertPricing(
+    input: PricingMappingInput | PricingRecordInput,
+    forceManualSource: boolean
+  ): PricingProductMutationResponse {
+    const product = this.find(input.product_id);
+    const canonical = product.id ?? product.sku ?? product.name;
+    const index = this.pricingProducts.findIndex((item) => item.product_id === canonical);
+    const base: PricingProduct =
+      index >= 0
+        ? this.pricingProducts[index]
+        : {
+            product_id: canonical,
+            cost_source: 'manual',
+            manual_cost: null,
+            landed_cost: null,
+            tax_included: true,
+            pack_quantity: 1,
+            unit: 'unidad',
+            competitor_source: 'none',
+            competitor_name: null,
+            competitor_ean: null,
+            competitor_sku: null,
+            competitor_url: null,
+            competitor_regular_price: null,
+            competitor_promo_price: null,
+            promo_type: 'none',
+            promo_limit_qty: null,
+            promo_ends_at: null,
+            competitor_updated_at: null,
+            notes: null,
+          };
+    const defined = Object.fromEntries(
+      Object.entries(input).filter(([key, value]) => key !== 'product_id' && value !== undefined)
+    );
+    const competitorTouched = Object.keys(defined).some(
+      (key) => key.startsWith('competitor_') || key.startsWith('promo_')
+    );
+    const next = { ...base, ...defined, product_id: canonical } as PricingProduct;
+    if (forceManualSource && defined.competitor_source === undefined) {
+      next.competitor_source = 'manual';
+    }
+    if (competitorTouched || forceManualSource) {
+      if (!('competitor_updated_at' in defined)) {
+        next.competitor_updated_at = next.competitor_source === 'none' ? null : PRICING_NOW;
+      }
+    }
+    if (index >= 0) this.pricingProducts[index] = next;
+    else this.pricingProducts.push(next);
+    this.pricingRev += 1;
+    return { rev: this.pricingRev, product: structuredClone(next) };
+  }
+
+  async mapPricingProduct(
+    expectedRev: number,
+    input: PricingMappingInput
+  ): Promise<PricingProductMutationResponse> {
+    this.record('mapPricingProduct', expectedRev, input);
+    this.requirePricingRev(expectedRev);
+    return this.upsertPricing(input, true);
+  }
+
+  async recordPricingProduct(
+    expectedRev: number,
+    input: PricingRecordInput
+  ): Promise<PricingProductMutationResponse> {
+    this.record('recordPricingProduct', expectedRev, input);
+    this.requirePricingRev(expectedRev);
+    return this.upsertPricing(input, false);
+  }
+
+  async unmapPricingProduct(
+    expectedRev: number,
+    productId: string
+  ): Promise<PricingProductMutationResponse> {
+    this.record('unmapPricingProduct', expectedRev, productId);
+    this.requirePricingRev(expectedRev);
+    const canonical = this.canonicalProductId(productId);
+    const index = this.pricingProducts.findIndex((item) => item.product_id === canonical);
+    if (index < 0) throw new AdminApiError(404, 'NOT_FOUND', `Producto "${productId}" sin mapeo`);
+    const cleared: PricingProduct = {
+      ...this.pricingProducts[index],
+      competitor_source: 'none',
+      competitor_name: null,
+      competitor_ean: null,
+      competitor_sku: null,
+      competitor_url: null,
+      competitor_regular_price: null,
+      competitor_promo_price: null,
+      promo_type: 'none',
+      promo_limit_qty: null,
+      promo_ends_at: null,
+      competitor_updated_at: null,
+    };
+    let product: PricingProduct | null = cleared;
+    if (cleared.manual_cost === null && cleared.landed_cost === null) {
+      this.pricingProducts.splice(index, 1);
+      product = null;
+    } else {
+      this.pricingProducts[index] = cleared;
+    }
+    this.pricingRev += 1;
+    return { rev: this.pricingRev, product: product ? structuredClone(product) : null };
   }
 
   async uploadMedia(input: UploadMediaInput): Promise<UploadedMediaResult> {

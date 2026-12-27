@@ -31,6 +31,16 @@ import type {
   ProductsPage,
   PublicationPreviewResponse,
   RevisionResponse,
+  PricingAuditQuery,
+  PricingAuditResponse,
+  PricingCoverageResponse,
+  PricingDocumentResponse,
+  PricingMappingInput,
+  PricingProductMutationResponse,
+  PricingProductResponse,
+  PricingRecordInput,
+  PricingSettingsPatch,
+  PricingSettingsResponse,
 } from './types.js';
 
 // Inputs propios de los tools MCP (schemas zod en src/tools/catalog.ts y
@@ -100,6 +110,28 @@ export interface AdminApi {
   getJob(id: string): Promise<JobResponse>;
   listJobs(): Promise<JobsListResponse>;
   uploadMedia(input: UploadMediaInput): Promise<UploadedMediaResult>;
+  // Plan 296 Fase 2: dominio privado de precios.
+  getPricing(): Promise<PricingDocumentResponse>;
+  getPricingAudit(query?: PricingAuditQuery): Promise<PricingAuditResponse>;
+  getPricingCoverage(): Promise<PricingCoverageResponse>;
+  getPricingProduct(productId: string): Promise<PricingProductResponse>;
+  getPricingSettings(): Promise<PricingSettingsResponse>;
+  updatePricingSettings(
+    expectedRev: number,
+    input: PricingSettingsPatch
+  ): Promise<PricingSettingsResponse>;
+  mapPricingProduct(
+    expectedRev: number,
+    input: PricingMappingInput
+  ): Promise<PricingProductMutationResponse>;
+  recordPricingProduct(
+    expectedRev: number,
+    input: PricingRecordInput
+  ): Promise<PricingProductMutationResponse>;
+  unmapPricingProduct(
+    expectedRev: number,
+    productId: string
+  ): Promise<PricingProductMutationResponse>;
 }
 
 // El admin acepta estas extensiones para imágenes de producto (mismo set que
@@ -326,6 +358,68 @@ export class AdminClient implements AdminApi {
 
   listJobs(): Promise<JobsListResponse> {
     return this.request('/jobs');
+  }
+
+  // ── pricing (plan 296 Fase 2) ──────────────────────────────────────────
+
+  getPricing(): Promise<PricingDocumentResponse> {
+    return this.request('/pricing');
+  }
+
+  getPricingAudit(query: PricingAuditQuery = {}): Promise<PricingAuditResponse> {
+    return this.request('/pricing/audit', { query: query as Record<string, unknown> });
+  }
+
+  getPricingCoverage(): Promise<PricingCoverageResponse> {
+    return this.request('/pricing/coverage');
+  }
+
+  getPricingProduct(productId: string): Promise<PricingProductResponse> {
+    return this.request(`/pricing/products/${encodeURIComponent(productId)}`);
+  }
+
+  getPricingSettings(): Promise<PricingSettingsResponse> {
+    return this.request('/pricing/settings');
+  }
+
+  updatePricingSettings(
+    expectedRev: number,
+    input: PricingSettingsPatch
+  ): Promise<PricingSettingsResponse> {
+    return this.request('/pricing/settings', {
+      method: 'PUT',
+      body: { expected_rev: expectedRev, ...input },
+    });
+  }
+
+  mapPricingProduct(
+    expectedRev: number,
+    input: PricingMappingInput
+  ): Promise<PricingProductMutationResponse> {
+    return this.request('/pricing/map', {
+      method: 'POST',
+      body: { expected_rev: expectedRev, ...input },
+    });
+  }
+
+  recordPricingProduct(
+    expectedRev: number,
+    input: PricingRecordInput
+  ): Promise<PricingProductMutationResponse> {
+    return this.request('/pricing/record', {
+      method: 'POST',
+      body: { expected_rev: expectedRev, ...input },
+    });
+  }
+
+  unmapPricingProduct(
+    expectedRev: number,
+    productId: string
+  ): Promise<PricingProductMutationResponse> {
+    return this.request('/pricing/unmap', {
+      method: 'POST',
+      body: { expected_rev: expectedRev, product_id: productId },
+    });
   }
 
   async uploadMedia(input: UploadMediaInput): Promise<UploadedMediaResult> {

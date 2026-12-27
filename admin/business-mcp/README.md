@@ -143,6 +143,13 @@ opencode mcp add ebano --env EBANO_ALLOW_WRITES=1 -- \
 | `product_history`      | lectura   | Historial filtrado por producto.                                                                |
 | `publish_preview`      | lectura   | Preflight y validaciones sin escribir.                                                          |
 | `job_status`           | lectura   | Job por id o lista de jobs activos/recuperados.                                                 |
+| `pricing_audit`        | lectura   | Auditoría privada de precios: costo, piso, margen, estado y advertencias.                       |
+| `pricing_coverage`     | lectura   | Cobertura de costo/mapeo, estados y margen promedio sobre activos.                              |
+| `pricing_product`      | lectura   | Detalle de precio/margen/ofertas de un producto por id o SKU.                                   |
+| `pricing_settings`     | mixta     | Lee o actualiza la fórmula (markup 20% + $500, vigencia); update exige `EBANO_ALLOW_WRITES=1`.  |
+| `pricing_map`          | escritura | Mapea competencia/precios (regular, promo, fin) y costo; `expected_rev` opcional.               |
+| `pricing_record`       | escritura | Registra costo manual/puesto en tienda, pack/unidad y campos de competencia.                    |
+| `pricing_unmap`        | escritura | Quita la competencia de un producto y conserva su costo manual.                                 |
 | `product_create`       | escritura | Crea un producto con `command_id` idempotente.                                                  |
 | `product_update`       | escritura | Edita campos; reintenta una vez si hay `409`.                                                   |
 | `product_image_upload` | escritura | Sube una imagen por el pipeline canónico del admin y devuelve `image_path` + `image_avif_path`. |
@@ -154,6 +161,21 @@ opencode mcp add ebano --env EBANO_ALLOW_WRITES=1 -- \
 | `git_sync`             | escritura | `git pull --rebase` por el admin; exige `confirm`.                                              |
 | `git_push_pending`     | escritura | Empuja commits pendientes; `confirm` y prohíbe `main`/`master`.                                 |
 | `merge_pr`             | escritura | Merge por `gh` con checks verdes y `--match-head-commit`; `confirm`.                            |
+
+### Precios privados (plan 296 Fase 2)
+
+Costos, competencia, márgenes y ofertas viven **solo** en el dominio privado
+del admin (`data/.pricing/pricing.json`, gitignored, `0600`); nunca se copian a
+`data/product_data.json`, `dist/` ni al manifiesto de publicación. El MCP lee
+la API (`pricing_audit`, `pricing_coverage`, `pricing_product`) y escribe solo
+con `EBANO_ALLOW_WRITES=1` (`pricing_map`, `pricing_record`, `pricing_unmap`,
+`pricing_settings`). `expected_rev` es opcional en las escrituras: si se omite,
+el MCP lee la revisión actual y reintenta una vez ante `409`.
+
+La fórmula confirmada es markup sobre costo:
+`piso = ceil(costo × (1 + min_markup_percent/100)) + fixed_fee_clp` (default
+20% + $500 CLP). La UI del admin está en `/pricing` (Auditoría, Mapeo, Ajustes)
+y también funciona en modo read-only para consulta.
 
 ### Flujo recomendado
 
