@@ -47,6 +47,63 @@ del contacto guardado.
 Si el mismo texto ya fue al mismo destino en los últimos 7 días, el envío se
 bloquea hasta que lo confirmes.
 
+## Señal local de uso para recordatorios (plan 311)
+
+Los recordatorios/calendario siguen diferidos hasta medir demanda real. Por
+ADR 0010 la señal es estrictamente local (`data/.comms/`), sin transmisión ni
+analítica nueva. Esta sección define qué se mide y con qué umbral para que la
+condición de reapertura sea evaluable.
+
+### Evento primario: hit de la guardia de repetición
+
+- **Cuándo**: el compositor detecta el mismo `text_hash` + destino
+  (`destination_id`, incluido `null` para número pegado) que un
+  `enviado_manual` o `compartir_iniciado` de los últimos 7 días
+  (`REPEAT_WINDOW_DAYS = 7`); muestra el aviso «Este mismo texto ya fue…» y
+  bloquea hasta confirmar.
+- **Persistencia local**: una entrada en `activity[]` de
+  `data/.comms/comms.json` con `status: "repeticion_bloqueada"` y los campos
+  que el log ya guarda: `id`, `at`, `template_id`, `template_title`,
+  `destination_id`, `destination_alias`, `status`, `text_hash`. Se escribe una
+  vez por activación de la guardia y borrador/destino/texto (clave
+  `template|destino|hash|envío previo`), no en cada render. No guarda el texto
+  del mensaje ni teléfonos nuevos, no agrega endpoints ni envíos, y
+  `data/.comms/` está gitignored. `repeticion_bloqueada` no es un envío para
+  `findRecentRepeat` (no extiende la ventana de 7 días).
+- **Medición**: contar entradas con `status: "repeticion_bloqueada"` por semana
+  ISO dentro de la ventana.
+
+### Señales secundarias (derivadas del mismo log, sin código nuevo)
+
+- **Preparaciones olvidadas**: entradas `preparado` sin un `enviado_manual`
+  posterior para el mismo `destination_id` + `template_id` + `text_hash`
+  dentro de los 7 días siguientes.
+- **Reaperturas de chat**: segunda o posterior entrada `chat_abierto` para el
+  mismo `destination_id` en menos de 7 días.
+
+### Umbral de decisión (default; el operador puede ajustarlo con números)
+
+- **Construir reminders** si en una ventana de **2 semanas consecutivas**:
+  ≥ 5 hits de guardia por semana sostenidos las 2 semanas, **o** ≥ 10
+  preparaciones olvidadas en el mismo período.
+- **Por debajo** del umbral: no construir; re-diferir con los números medidos
+  y la misma condición numérica como disparador de reapertura (no un genérico
+  «medir el uso»).
+
+### Cómo medir la ventana (solo agregados)
+
+1. En la instancia real del operador (OCI), leer localmente
+   `data/.comms/comms.json`.
+2. Contar por tipo las entradas de `activity[]` según las definiciones de
+   arriba; agrupar los hits de guardia por semana.
+3. Registrar en el PR solo conteos agregados (hits de guardia, preparaciones
+   olvidadas, reaperturas; N y fechas de la ventana). Nunca copiar
+   `destination_alias`, teléfonos, `template_title`, `text_hash` ni texto de
+   mensajes.
+4. La ventana default es de 2 semanas; sin acceso a la instancia real o sin
+   ventana medida, la decisión queda **BLOCKED** (el `comms.json` de este
+   checkout es seed y no sirve como evidencia).
+
 ## Qué NO hace (límites reales)
 
 - No envía nada: WhatsApp siempre exige pulsar Enviar.
