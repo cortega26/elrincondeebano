@@ -16,7 +16,7 @@
 - **Depends on**: 095 (purga reversible), 217 (precedente `data/.comms/`), 284 (copias generadas), 288 (runbook de catálogo), 291 (pull/push honestos)
 - **Category**: operations / business tooling
 - **Planned at**: commit `8958d656`, 2026-12-03
-- **Estado**: IN PROGRESS — Fases 1, 1.5, 2, 3a y 4a verdes; Fase 3b (scraper Líder/snapshots/sync) BLOCKED por Akamai/Queue-it + captcha PerimeterX; Fase 4b (superficie extendida/programación activa) DEFERRED (ver DEFERRALS).
+- **Estado**: PARTIAL — sin trabajo activo: Fases 1, 1.5, 2, 3a y 4a verdes; Fase 3b (scraper Líder/snapshots/sync) BLOCKED por Akamai/Queue-it + captcha PerimeterX; Fase 4b (superficie extendida/programación activa) DEFERRED (triggers en `DEFERRALS.md`).
 
 ## Why this matters
 
