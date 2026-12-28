@@ -14,7 +14,7 @@
 - **Depends on**: plan 296 Fases 2–4a
 - **Category**: security / privacy
 - **Planned at**: commit `94c78964`, 2026-12-28
-- **Estado**: IN PROGRESS
+- **Estado**: DONE — 2026-12-28 (`a36973c8`)
 
 ## Hallazgos verificados (2026-12-28)
 
@@ -44,8 +44,7 @@
 
 - [ ] Neutralizar fórmulas en `exportPricingCsv` + test de celdas maliciosas
       (sin romper el round-trip CSV existente).
-- [ ] Endurecer permisos de directorio/archivo/backups en `PricingRepository`
-      + test con directorio/archivo laxos preexistentes (POSIX).
+- [ ] Endurecer permisos de directorio/archivo/backups en `PricingRepository` + test con directorio/archivo laxos preexistentes (POSIX).
 - [ ] Extender `pricingPrivacy.test.ts` a copias generadas del storefront.
 - [ ] Verificar con `admin:test` (foco pricing), `lint`, `typecheck`, `lint:md`,
       `check:plans` y guardrails.
