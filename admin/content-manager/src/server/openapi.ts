@@ -920,6 +920,12 @@ export function buildOpenApi() {
         rev: z.number().int().nonnegative(),
         generated_at: z.string(),
         summary: pricingSummaryDoc,
+        by_category: z.array(
+          z.object({
+            category: z.string(),
+            summary: pricingSummaryDoc,
+          })
+        ),
         active_products: z.number().int(),
         total_catalog: z.number().int(),
       })

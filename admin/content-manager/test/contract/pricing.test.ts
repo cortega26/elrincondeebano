@@ -11,7 +11,9 @@ import {
   evaluateProductPricing,
   findBlockingExpiredOffers,
   findAppliedOffer,
+  findExpiringOffers,
   minimumFloor,
+  summarizePricingByCategory,
   summarizePricingEvaluations,
 } from '../../src/shared/pricing-math.ts';
 import { exportPricingCsv, parsePricingCsv } from '../../src/shared/pricing-csv.ts';
@@ -362,6 +364,110 @@ describe('pricing math (plan 296 Fase 2)', () => {
       'past',
       'expired',
     ]);
+  });
+
+  test('summarizePricingByCategory agrupa por categoría, bucket sin categoría y totales cuadran', () => {
+    const evaluations = [
+      evaluateProductPricing(
+        { id: 'p1', name: 'A', category: 'aseo', price: 1000 },
+        item({ product_id: 'p1', manual_cost: 300 }),
+        DEFAULT_PRICING_SETTINGS,
+        NOW
+      ),
+      evaluateProductPricing(
+        { id: 'p2', name: 'B', category: 'aseo', price: 500 },
+        item({ product_id: 'p2', manual_cost: 300 }),
+        DEFAULT_PRICING_SETTINGS,
+        NOW
+      ),
+      evaluateProductPricing(
+        { id: 'p3', name: 'C', category: '  ', price: 2000 },
+        null,
+        DEFAULT_PRICING_SETTINGS,
+        NOW
+      ),
+      evaluateProductPricing(
+        { id: 'p4', name: 'D', category: 'despensa', price: 2500 },
+        null,
+        DEFAULT_PRICING_SETTINGS,
+        NOW
+      ),
+    ];
+    const byCategory = summarizePricingByCategory(evaluations);
+    expect(byCategory.map((entry) => entry.category)).toEqual([
+      '(sin categoría)',
+      'aseo',
+      'despensa',
+    ]);
+    expect(byCategory[1].summary).toMatchObject({
+      total: 2,
+      with_cost: 2,
+      by_state: { bajo_piso: 1, no_comparable: 1 },
+      average_margin: 450,
+    });
+    expect(byCategory[0].summary).toMatchObject({ total: 1, with_cost: 0, average_margin: null });
+    const totals = byCategory.reduce(
+      (acc, entry) => ({
+        total: acc.total + entry.summary.total,
+        with_cost: acc.with_cost + entry.summary.with_cost,
+        mapped: acc.mapped + entry.summary.mapped,
+      }),
+      { total: 0, with_cost: 0, mapped: 0 }
+    );
+    const global = summarizePricingEvaluations(evaluations);
+    expect(totals).toEqual({
+      total: global.total,
+      with_cost: global.with_cost,
+      mapped: global.mapped,
+    });
+  });
+
+  test('findExpiringOffers ventana 72 h: solo applied futura dentro de ventana', () => {
+    const offers = [
+      {
+        offer_id: 'soon',
+        product_id: 'p1',
+        status: 'applied',
+        discount: 100,
+        expires_at: '2026-12-28T12:00:00.000Z',
+      },
+      {
+        offer_id: 'later',
+        product_id: 'p1',
+        status: 'applied',
+        discount: 100,
+        expires_at: '2027-01-05T00:00:00.000Z',
+      },
+      {
+        offer_id: 'past',
+        product_id: 'p1',
+        status: 'applied',
+        discount: 100,
+        expires_at: '2026-12-27T11:00:00.000Z',
+      },
+      {
+        offer_id: 'open',
+        product_id: 'p1',
+        status: 'applied',
+        discount: 100,
+        expires_at: null,
+      },
+      {
+        offer_id: 'reverted',
+        product_id: 'p1',
+        status: 'reverted',
+        discount: 100,
+        expires_at: '2026-12-28T00:00:00.000Z',
+      },
+      {
+        offer_id: 'expired',
+        product_id: 'p1',
+        status: 'expired',
+        discount: 100,
+        expires_at: '2026-12-28T00:00:00.000Z',
+      },
+    ];
+    expect(findExpiringOffers(offers, NOW).map((offer) => offer.offer_id)).toEqual(['soon']);
   });
 
   test('summary agrega cobertura, frescura, estados y margen promedio', () => {

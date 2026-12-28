@@ -169,6 +169,11 @@ describe('PricingService (plan 296 Fase 2)', () => {
     expect(coverage.active_products).toBe(1);
     expect(coverage.total_catalog).toBe(2);
     expect(coverage.summary.mapped).toBe(1);
+    expect(coverage.by_category).toHaveLength(1);
+    expect(coverage.by_category[0]).toMatchObject({
+      category: 'aseo',
+      summary: { total: 1, with_cost: 1, mapped: 1 },
+    });
 
     const detail = service.productDetail('p1');
     expect(detail.ok).toBe(true);

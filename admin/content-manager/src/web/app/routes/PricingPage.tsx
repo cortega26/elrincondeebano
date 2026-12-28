@@ -2,15 +2,23 @@ import { useState } from 'react';
 import { Feedback } from '../components/Feedback.tsx';
 import { TableSkeleton } from '../ui/Skeleton.tsx';
 import { AuditPanel } from '../pricing/AuditPanel.tsx';
+import { CategoryDashboard } from '../pricing/CategoryDashboard.tsx';
 import { MappingPanel } from '../pricing/MappingPanel.tsx';
+import { PricingNotifications } from '../pricing/PricingNotifications.tsx';
 import { SettingsPanel } from '../pricing/SettingsPanel.tsx';
-import { coveragePercent, formatClp, formatPercent } from '../pricing/pricingView.ts';
+import {
+  coveragePercent,
+  formatClp,
+  formatPercent,
+  offerReminders,
+} from '../pricing/pricingView.ts';
 import { usePricingWorkspace } from '../pricing/usePricingWorkspace.ts';
 
-type PricingTab = 'auditoria' | 'mapeo' | 'ajustes';
+type PricingTab = 'auditoria' | 'dashboard' | 'mapeo' | 'ajustes';
 
 const TABS: Array<{ id: PricingTab; label: string }> = [
   { id: 'auditoria', label: 'Auditoría' },
+  { id: 'dashboard', label: 'Dashboard' },
   { id: 'mapeo', label: 'Mapeo' },
   { id: 'ajustes', label: 'Ajustes' },
 ];
@@ -58,6 +66,15 @@ export function PricingPage(): React.ReactElement {
     );
   }
 
+  const reminders = offerReminders(offers?.offers ?? [], new Date());
+  const marginAlert = audit
+    ? audit.summary.by_state.bajo_costo + audit.summary.by_state.bajo_piso
+    : 0;
+  const alertCount =
+    reminders.vencidas_sin_revertir.length +
+    reminders.por_vencer.length +
+    (marginAlert > 0 ? 1 : 0);
+
   return (
     <main role="main" aria-label="Precios" className="pricing-page">
       <div className="cm-page-header">
@@ -69,6 +86,11 @@ export function PricingPage(): React.ReactElement {
           </span>
         </div>
         <div className="cm-page-header__actions">
+          {alertCount > 0 && (
+            <span className="pricing-alert-pill" aria-label={`${alertCount} alertas de precios`}>
+              {alertCount} alerta(s)
+            </span>
+          )}
           <button type="button" disabled={loading || busy} onClick={() => void ws.reload()}>
             Actualizar
           </button>
@@ -82,6 +104,13 @@ export function PricingPage(): React.ReactElement {
           </Feedback>
         )}
       </div>
+
+      <PricingNotifications
+        reminders={reminders}
+        summary={audit.summary}
+        onReviewAudit={() => setTab('auditoria')}
+        onReviewOffers={() => setTab('ajustes')}
+      />
 
       <section className="pricing-summary" aria-label="Resumen de cobertura y márgenes">
         <div className="pricing-stat">
@@ -142,6 +171,7 @@ export function PricingPage(): React.ReactElement {
       </div>
 
       {tab === 'auditoria' && <AuditPanel audit={audit} />}
+      {tab === 'dashboard' && <CategoryDashboard coverage={coverage} />}
       {tab === 'mapeo' && (
         <MappingPanel
           doc={doc}

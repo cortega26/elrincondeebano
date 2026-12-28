@@ -1,5 +1,32 @@
 import type { BadgeTone } from '../ui/Badge.tsx';
+import type { PricingOffer } from '../../api/pricing.ts';
 import type { PricingState } from '../../api/pricing.ts';
+import {
+  PRICING_OFFER_EXPIRING_HOURS,
+  findBlockingExpiredOffers,
+  findExpiringOffers,
+  type BlockingPricingOffer,
+} from '../../../shared/pricing-math.ts';
+
+export interface OfferReminders {
+  vencidas_sin_revertir: BlockingPricingOffer[];
+  por_vencer: BlockingPricingOffer[];
+}
+
+/**
+ * Recordatorios derivados de ofertas (plan 296 Fase 4a): sin persistencia ni
+ * auto-reversión. `expires_at` nulo no alerta; reverted/failed se ignoran.
+ */
+export function offerReminders(
+  offers: PricingOffer[],
+  now: Date,
+  windowHours: number = PRICING_OFFER_EXPIRING_HOURS
+): OfferReminders {
+  return {
+    vencidas_sin_revertir: findBlockingExpiredOffers(offers, now),
+    por_vencer: findExpiringOffers(offers, now, windowHours),
+  };
+}
 
 export const PRICING_STATE_LABELS: Record<PricingState, string> = {
   bajo_costo: 'Bajo costo',

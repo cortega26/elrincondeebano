@@ -133,7 +133,7 @@ function initialDoc() {
         created_at: NOW,
         updated_at: NOW,
         applied_at: NOW,
-        expires_at: '2027-01-10T00:00:00.000Z',
+        expires_at: '2099-01-10T00:00:00.000Z',
         reverted_at: null,
         error: null,
       },
@@ -191,7 +191,14 @@ async function setup(page: Page, opts: { readOnly?: boolean } = {}): Promise<Har
     }
     if (req.method() === 'GET' && path === '/api/v1/pricing/coverage') {
       await route.fulfill({
-        json: { rev, generated_at: NOW, summary, active_products: 2, total_catalog: 3 },
+        json: {
+          rev,
+          generated_at: NOW,
+          summary,
+          by_category: [{ category: 'aseo', summary }],
+          active_products: 2,
+          total_catalog: 3,
+        },
       });
       return;
     }
@@ -232,6 +239,12 @@ test('auditoría muestra bajo costo, bajo piso, cobertura y margen; mapeo persis
   await expect(page.getByText('Toalla Nova')).toBeVisible();
   await expect(page.getByText('Detergente')).toBeVisible();
   await expect(page.getByText('Margen negativo', { exact: true })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Dashboard' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Cobertura y margen por categoría' })
+  ).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'aseo', exact: true })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Mapeo' }).click();
   await page.getByLabel('Producto').selectOption('p1');

@@ -10,8 +10,10 @@ import {
   coveragePercent,
   formatClp,
   formatPercent,
+  offerReminders,
   warningLabel,
 } from '@web/app/pricing/pricingView.ts';
+import { CategoryDashboard } from '@web/app/pricing/CategoryDashboard.tsx';
 import { pricingErrorMessage } from '@web/app/pricing/usePricingWorkspace.ts';
 
 const NOW = '2026-12-27T12:00:00.000Z';
@@ -147,6 +149,7 @@ const coverage = {
   rev: 3,
   generated_at: NOW,
   summary,
+  by_category: [{ category: 'aseo', summary }],
   active_products: 2,
   total_catalog: 3,
 };
@@ -164,7 +167,7 @@ const offersResponse = {
       created_at: NOW,
       updated_at: NOW,
       applied_at: NOW,
-      expires_at: '2027-01-10T00:00:00.000Z',
+      expires_at: '2099-01-10T00:00:00.000Z',
       reverted_at: null,
       error: null,
     },
@@ -202,6 +205,32 @@ describe('pricing view helpers', () => {
     expect(pricingErrorMessage(new ApiRequestError('x', 401))).toMatch(/credencial/i);
     expect(pricingErrorMessage(new ApiRequestError('x', 403))).toMatch(/bloqueada/i);
     expect(pricingErrorMessage(new Error('Boom'))).toBe('Boom');
+  });
+
+  test('offerReminders separa vencidas sin revertir y por vencer (72 h)', () => {
+    const base = offersResponse.offers[0];
+    const reminders = offerReminders(
+      [
+        { ...base, offer_id: 'past', status: 'applied', expires_at: '2026-12-27T11:00:00.000Z' },
+        { ...base, offer_id: 'expired', status: 'expired', expires_at: null },
+        { ...base, offer_id: 'soon', status: 'applied', expires_at: '2026-12-28T12:00:00.000Z' },
+        { ...base, offer_id: 'far', status: 'applied', expires_at: '2027-01-10T00:00:00.000Z' },
+        { ...base, offer_id: 'open', status: 'applied', expires_at: null },
+        {
+          ...base,
+          offer_id: 'reverted',
+          status: 'reverted',
+          expires_at: '2026-12-28T12:00:00.000Z',
+        },
+        { ...base, offer_id: 'failed', status: 'failed', expires_at: '2026-12-28T12:00:00.000Z' },
+      ],
+      new Date('2026-12-27T12:00:00.000Z')
+    );
+    expect(reminders.vencidas_sin_revertir.map((offer) => offer.offer_id)).toEqual([
+      'past',
+      'expired',
+    ]);
+    expect(reminders.por_vencer.map((offer) => offer.offer_id)).toEqual(['soon']);
   });
 });
 
@@ -313,6 +342,86 @@ describe('PricingPage (plan 296 Fase 2)', () => {
     expect(alert).toHaveTextContent(/modo solo lectura/i);
     expect(screen.getByRole('heading', { name: 'Precios y márgenes' })).toBeInTheDocument();
     expect(screen.getByLabelText('Producto')).toBeInTheDocument();
+  });
+
+  test('Dashboard muestra cobertura/margen por categoría y marca Sin cobertura sin inventar margen', async () => {
+    const user = userEvent.setup();
+    const zeroSummary = {
+      ...summary,
+      total: 1,
+      with_cost: 0,
+      mapped: 0,
+      comparable: 0,
+      fresh: 0,
+      stale: 0,
+      average_margin: null,
+      by_state: { ...summary.by_state, bajo_costo: 0, bajo_piso: 0 },
+    };
+    mockApi.getPricingCoverage.mockResolvedValueOnce({
+      ...coverage,
+      by_category: [
+        { category: 'aseo', summary },
+        { category: 'despensa', summary: zeroSummary },
+      ],
+    });
+    renderWithRouter(<PricingPage />);
+    await screen.findByRole('heading', { name: 'Precios y márgenes' });
+    await user.click(screen.getByRole('tab', { name: 'Dashboard' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Cobertura y margen por categoría' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('aseo')).toBeInTheDocument();
+    expect(screen.getByText('despensa')).toBeInTheDocument();
+    expect(screen.getByText('Sin cobertura')).toBeInTheDocument();
+    expect(screen.getByText('Total')).toBeInTheDocument();
+
+    const { container } = renderWithRouter(
+      <CategoryDashboard coverage={{ ...coverage, by_category: [] }} />
+    );
+    expect(container).toHaveTextContent('Sin categorías para mostrar');
+  });
+
+  test('notificaciones derivadas: oferta vencida bloquea publish, próxima a vencer y contador', async () => {
+    const user = userEvent.setup();
+    const now = Date.now();
+    const base = offersResponse.offers[0];
+    mockApi.getPricingOffers.mockResolvedValueOnce({
+      rev: 4,
+      offers: [
+        {
+          ...base,
+          offer_id: 'offer-expired',
+          status: 'applied',
+          expires_at: new Date(now - 3600_000).toISOString(),
+        },
+        {
+          ...base,
+          offer_id: 'offer-soon',
+          product_id: 'p2',
+          status: 'applied',
+          expires_at: new Date(now + 3600_000).toISOString(),
+        },
+        {
+          ...base,
+          offer_id: 'offer-far',
+          product_id: 'p2',
+          status: 'applied',
+          expires_at: new Date(now + 30 * 24 * 3600_000).toISOString(),
+        },
+      ],
+      outbox: [],
+    });
+    renderWithRouter(<PricingPage />);
+    await screen.findByRole('heading', { name: 'Precios y márgenes' });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Publicación bloqueada');
+    expect(alert).toHaveTextContent('offer-expired');
+    expect(alert).not.toHaveTextContent('offer-far');
+    expect(screen.getByText(/offer-soon/)).toBeInTheDocument();
+    expect(screen.getByLabelText('3 alertas de precios')).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: 'Revisar ofertas' })[0]);
+    expect(await screen.findByRole('heading', { name: 'Ofertas y outbox' })).toBeInTheDocument();
   });
 
   test('error de carga permite reintentar', async () => {

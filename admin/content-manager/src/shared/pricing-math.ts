@@ -101,11 +101,18 @@ export interface PricingOfferLike {
   expires_at: string | null;
 }
 
+export const PRICING_OFFER_EXPIRING_HOURS = 72;
+
 export interface BlockingPricingOffer {
   offer_id: string;
   product_id: string;
   status: string;
   expires_at: string | null;
+}
+
+export interface PricingCategorySummary {
+  category: string;
+  summary: PricingSummary;
 }
 
 /**
@@ -125,6 +132,30 @@ export function findBlockingExpiredOffers(
           offer.expires_at !== null &&
           Date.parse(offer.expires_at) <= now.getTime())
     )
+    .map(({ offer_id, product_id, status, expires_at }) => ({
+      offer_id,
+      product_id,
+      status,
+      expires_at,
+    }));
+}
+
+/**
+ * Ofertas aplicadas que vencen dentro de la ventana de recordatorio
+ * (plan 296 Fase 4a; default 72 h). Derivado, sin persistencia.
+ */
+export function findExpiringOffers(
+  offers: PricingOfferLike[],
+  now: Date,
+  windowHours: number = PRICING_OFFER_EXPIRING_HOURS
+): BlockingPricingOffer[] {
+  const limit = now.getTime() + windowHours * 60 * 60 * 1000;
+  return offers
+    .filter((offer) => {
+      if (offer.status !== 'applied' || offer.expires_at === null) return false;
+      const expiresAt = Date.parse(offer.expires_at);
+      return Number.isFinite(expiresAt) && expiresAt > now.getTime() && expiresAt <= limit;
+    })
     .map(({ offer_id, product_id, status, expires_at }) => ({
       offer_id,
       product_id,
@@ -326,4 +357,26 @@ export function summarizePricingEvaluations(evaluations: PricingEvaluation[]): P
     by_state: byState,
     average_margin: marginCount > 0 ? Math.round(marginSum / marginCount) : null,
   };
+}
+
+/**
+ * Desglose por categoría sobre las mismas evaluaciones (plan 296 Fase 4a).
+ * Categoría vacía/nula cae en `(sin categoría)`; orden estable es-CL.
+ */
+export function summarizePricingByCategory(
+  evaluations: PricingEvaluation[]
+): PricingCategorySummary[] {
+  const groups = new Map<string, PricingEvaluation[]>();
+  for (const evaluation of evaluations) {
+    const category = evaluation.category.trim() || '(sin categoría)';
+    const bucket = groups.get(category);
+    if (bucket) bucket.push(evaluation);
+    else groups.set(category, [evaluation]);
+  }
+  return [...groups.entries()]
+    .map(([category, items]) => ({
+      category,
+      summary: summarizePricingEvaluations(items),
+    }))
+    .sort((left, right) => left.category.localeCompare(right.category, 'es'));
 }

@@ -193,6 +193,12 @@ describe('pricing API (plan 296 Fase 2)', () => {
       active_products: 1,
       total_catalog: 2,
       summary: { total: 1, with_cost: 1, mapped: 1, average_margin: 900 },
+      by_category: [
+        {
+          category: 'aseo',
+          summary: { total: 1, with_cost: 1, mapped: 1, average_margin: 900 },
+        },
+      ],
     });
 
     const detail = await app.inject({ method: 'GET', url: '/api/v1/pricing/products/SKU-1' });

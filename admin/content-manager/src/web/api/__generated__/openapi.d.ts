@@ -2963,6 +2963,27 @@ export interface paths {
                 };
                 average_margin: number | null;
               };
+              by_category: {
+                category: string;
+                summary: {
+                  total: number;
+                  with_cost: number;
+                  mapped: number;
+                  comparable: number;
+                  fresh: number;
+                  stale: number;
+                  by_state: {
+                    bajo_costo: number;
+                    bajo_piso: number;
+                    riesgo_fin_promo: number;
+                    dato_vencido: number;
+                    sin_mapeo: number;
+                    no_comparable: number;
+                    ok: number;
+                  };
+                  average_margin: number | null;
+                };
+              }[];
               active_products: number;
               total_catalog: number;
             };

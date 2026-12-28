@@ -17,7 +17,9 @@ import {
 import {
   evaluateProductPricing,
   productIdOf,
+  summarizePricingByCategory,
   summarizePricingEvaluations,
+  type PricingCategorySummary,
   type PricingEvaluation,
   type PricingState,
   type PricingSummary,
@@ -398,6 +400,7 @@ export class PricingService {
     rev: number;
     generated_at: string;
     summary: PricingSummary;
+    by_category: PricingCategorySummary[];
     active_products: number;
     total_catalog: number;
   } {
@@ -413,6 +416,7 @@ export class PricingService {
       rev: doc.rev,
       generated_at: now.toISOString(),
       summary: summarizePricingEvaluations(evaluations),
+      by_category: summarizePricingByCategory(evaluations),
       active_products: active.length,
       total_catalog: catalog.products.length,
     };

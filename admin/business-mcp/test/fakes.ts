@@ -652,10 +652,21 @@ export class FakeAdmin implements AdminApi {
     this.record('getPricingCoverage');
     const active = this.products.filter((product) => !product.is_archived);
     const evaluations = this.evaluations(false);
+    const groups = new Map<string, PricingEvaluation[]>();
+    for (const evaluation of evaluations) {
+      const category = evaluation.category.trim() || '(sin categoría)';
+      const bucket = groups.get(category);
+      if (bucket) bucket.push(evaluation);
+      else groups.set(category, [evaluation]);
+    }
+    const byCategory = [...groups.entries()]
+      .map(([category, items]) => ({ category, summary: fakeSummary(items) }))
+      .sort((left, right) => left.category.localeCompare(right.category, 'es'));
     return {
       rev: this.pricingRev,
       generated_at: PRICING_NOW,
       summary: fakeSummary(evaluations),
+      by_category: byCategory,
       active_products: active.length,
       total_catalog: this.products.length,
     };
