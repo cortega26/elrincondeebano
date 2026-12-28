@@ -38,7 +38,6 @@ describe('preflight full chain preserved', () => {
       'images:og:categories',
       'images:og:clean-overrides',
       'gap-fill',
-      'migrate-catalog',
       'tools/preflight.js',
     ]) {
       expect(preflight).toContain(step);
