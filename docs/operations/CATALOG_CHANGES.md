@@ -149,3 +149,7 @@ misma carpeta ignorada).
   `expired`. El bloqueo es global, falla cerrado si `pricing.json` está
   corrupto y solo nombra `offer_id`/`product_id` (nunca costos); las
   publicaciones programadas re-chequean el gate al dispararse.
+- El Dashboard de `/pricing` desglosa cobertura y margen por categoría (con
+  «Sin cobertura» cuando no hay costos, nunca 0% falso) y las notificaciones
+  derivadas avisan ofertas vencidas, por vencer en 72 h y alertas de margen;
+  no hay auto-reversión ni canales externos (el operador revierte en Ajustes).

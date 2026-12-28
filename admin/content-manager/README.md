@@ -78,7 +78,9 @@ The manager writes the authoritative catalog files in `REPO_ROOT`:
   costos, competencia, márgenes y ofertas privadas. La UI está en `/pricing`;
   nunca se publica en `product_data.json`, `dist/` ni el manifiesto. Si hay una
   oferta vencida sin revertir, `publish`/`publish_preview` quedan bloqueados
-  hasta revertirla.
+  hasta revertirla. La UI `/pricing` incluye Dashboard por categoría y
+  recordatorios derivados (vencidas / por vencer 72 h / margen), sin
+  auto-reversión ni estado adicional.
 
 `astro-poc/src/data/products.json`, `astro-poc/src/data/categories.json` and
 `public/data/product_data.json` are **generated outputs (gitignored)** produced by

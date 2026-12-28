@@ -16,7 +16,7 @@
 - **Depends on**: 095 (purga reversible), 217 (precedente `data/.comms/`), 284 (copias generadas), 288 (runbook de catálogo), 291 (pull/push honestos)
 - **Category**: operations / business tooling
 - **Planned at**: commit `8958d656`, 2026-12-03
-- **Estado**: IN PROGRESS — Fases 1, 1.5, 2 y 3a verdes; Fase 3b (scraper Líder/snapshots/sync) BLOCKED por Akamai/Queue-it + captcha PerimeterX; Fase 4a (dashboard por categoría + recordatorios UI) en ejecución; Fase 4b (superficie extendida) DEFERRED (ver DEFERRALS).
+- **Estado**: IN PROGRESS — Fases 1, 1.5, 2, 3a y 4a verdes; Fase 3b (scraper Líder/snapshots/sync) BLOCKED por Akamai/Queue-it + captcha PerimeterX; Fase 4b (superficie extendida/programación activa) DEFERRED (ver DEFERRALS).
 
 ## Why this matters
 
@@ -330,18 +330,18 @@ La Fase 4 se divide en dos alcances separables (enmienda 2026-12-27):
 
 ### Fase 4a — Dashboard por categoría + recordatorios en UI (sin estado nuevo)
 
-- [ ] Dashboard de cobertura/margen por categoría: `GET /api/v1/pricing/coverage`
+- [x] Dashboard de cobertura/margen por categoría: `GET /api/v1/pricing/coverage`
       añade `by_category: [{ category, summary }]` agrupado sobre las mismas
       evaluaciones (bucket `(sin categoría)`; `with_cost === 0` se muestra como
       «Sin cobertura», nunca margen 0% falso; totales cuadran con el summary
       global). Tabla/panel en `/pricing` (pestaña Dashboard).
-- [ ] Recordatorios derivados de ofertas: `offerReminders(offers, now, 72h)` →
+- [x] Recordatorios derivados de ofertas: `offerReminders(offers, now, 72h)` →
       `vencidas_sin_revertir` + `por_vencer` (excluye `reverted`/`failed`;
       `expires_at` nulo no alerta); panel de notificaciones + contador en
       cabecera de `/pricing` con botones existentes Revertir/Reconciliar en
       Ajustes. Sin persistencia, sin scheduler y sin auto-reversión (DEFERRALS
       línea de auto-reversión intacta; v1 = recordatorio + botón).
-- [ ] Notificaciones derivadas de auditoría en `/pricing` (bajo costo/bajo piso
+- [x] Notificaciones derivadas de auditoría en `/pricing` (bajo costo/bajo piso
       con enlace a Auditoría); WhatsApp sigue manual (ADR 0011), sin canales
       externos.
 - **Non-goals 4a**: sin cambios a `PricingDocument`/settings/`routePolicy`/gate
@@ -358,6 +358,32 @@ La Fase 4 se divide en dos alcances separables (enmienda 2026-12-27):
       requiere scheduler y contradice el deferral de auto-reversión vigente
       (trigger: incidente de oferta vencida). En 4a solo hay vencimiento
       programado (`expires_at` ya existente) + recordatorio manual.
+
+### Resultado de ejecución Fase 4a (2026-12-27)
+
+- **Commits**: `0a429400` (split 4a/4b + deferral 4b), `8bf1181d` (admin:
+  `by_category`, Dashboard UI, recordatorios/notificaciones derivadas).
+- **Dashboard**: `summarizePricingByCategory` agrupa las mismas evaluaciones
+  (bucket `(sin categoría)`, orden es-CL; totales cuadran con el summary
+  global); `GET /api/v1/pricing/coverage` añade `by_category` (OpenAPI y
+  snapshot regenerados); UI pestaña Dashboard con tabla por categoría, «Sin
+  cobertura» explícito cuando `with_cost=0` y fila Total.
+- **Recordatorios/notificaciones**: `offerReminders(offers, now, 72h)` puro
+  sobre `findBlockingExpiredOffers`/`findExpiringOffers`; panel derivado en
+  `/pricing` (publicación bloqueada por vencidas, recordatorio por vencer 72 h,
+  atención de margen) + contador en cabecera y salto a Auditoría/Ajustes; sin
+  persistencia, scheduler, auto-reversión ni canales externos. WhatsApp sigue
+  manual (ADR 0011).
+- **Non-goals respetados**: sin cambios en `PricingDocument`/settings/
+  `routePolicy`/gate de publish; `DEFERRALS` de auto-reversión intacto; 4b
+  (CSV avanzado, imágenes, categorías, bundles y programación activa) queda
+  DEFERRED con trigger de pedido concreto.
+- **Pruebas**: `pricing.test.ts` (agrupación por categoría + expiring window),
+  `pricingService.test.ts`/`pricingApi.test.ts` (by_category),
+  `pricingPage.test.tsx` (offerReminders, Dashboard/Sin cobertura,
+  notificaciones/contador) y E2E `pricing.spec.ts` (2/2 con Dashboard). Admin
+  **140 archivos / 1143 tests**, MCP **12 / 116**; lint/typecheck/lint:md/
+  guardrails/check:plans/admin:build verdes.
 
 ## Seguridad y privacidad
 
