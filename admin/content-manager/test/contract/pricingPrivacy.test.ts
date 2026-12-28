@@ -155,5 +155,21 @@ describe('privacidad del dominio de precios (plan 296 Fase 2)', () => {
       }
       expect(findForbiddenKeys(parsed), file).toEqual([]);
     }
+
+    // Plan 319: copias generadas del storefront (si el build las creó) tampoco
+    // pueden contener campos privados de costo/competencia/margen.
+    const generatedCopies = [
+      resolve(REPO_ROOT, 'astro-poc', 'src', 'data', 'products.json'),
+      resolve(REPO_ROOT, 'public', 'data', 'product_data.json'),
+      resolve(REPO_ROOT, 'astro-poc', 'dist', 'data', 'product_data.json'),
+    ];
+    for (const file of generatedCopies) {
+      if (!existsSync(file)) continue;
+      const content = readFileSync(file, 'utf8');
+      expect(findForbiddenKeys(JSON.parse(content)), file).toEqual([]);
+      for (const field of PRIVATE_FIELDS) {
+        expect(content, `${file} debe omitir "${field}"`).not.toContain(`"${field}"`);
+      }
+    }
   });
 });

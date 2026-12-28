@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -104,6 +105,30 @@ describe('PricingRepository (plan 296 Fase 2)', () => {
     expect(backups.length).toBeGreaterThanOrEqual(1);
 
     expect(() => pricing.save(second, 1)).toThrow(PricingConflictError);
+  });
+
+  test('re-endurece directorio, archivo y backup preexistentes con permisos laxos (plan 319)', () => {
+    if (process.platform === 'win32') return;
+    const { dir, pricing } = setupCatalog();
+    const pricingDir = resolve(dir, 'data', '.pricing');
+    const file = resolve(dir, PRICING_RELATIVE_PATH);
+    mkdirSync(pricingDir, { recursive: true, mode: 0o755 });
+    chmodSync(pricingDir, 0o755);
+    writeFileSync(
+      file,
+      JSON.stringify({ ...pricing.read(), updated_at: new Date().toISOString() })
+    );
+    chmodSync(file, 0o644);
+
+    pricing.save(pricing.read(), 0);
+
+    expect((statSync(pricingDir).mode & 0o777).toString(8)).toBe('700');
+    expect((statSync(file).mode & 0o777).toString(8)).toBe('600');
+    const backups = readdirSync(pricingDir).filter((name) =>
+      name.startsWith('pricing.json.backup_')
+    );
+    expect(backups).toHaveLength(1);
+    expect((statSync(resolve(pricingDir, backups[0])).mode & 0o777).toString(8)).toBe('600');
   });
 });
 

@@ -546,6 +546,24 @@ describe('pricing CSV (plan 296 Fase 2)', () => {
     }
   });
 
+  test('neutraliza fórmulas de planilla en celdas exportadas (plan 319)', () => {
+    const doc = seedPricingDocument(NOW);
+    doc.products = [
+      item({
+        product_id: 'p1',
+        competitor_name: '+LÍDER',
+        unit: '@unidad',
+        notes: '=HYPERLINK("http://x","click")',
+      }),
+    ];
+    const csv = exportPricingCsv(doc);
+    expect(csv).toContain("'+LÍDER");
+    expect(csv).toContain("'@unidad");
+    expect(csv).toContain("'=HYPERLINK");
+    expect(csv).toContain('""http://x""');
+    expect(csv).not.toMatch(/,=HYPERLINK|,\+LÍDER|,@unidad/);
+  });
+
   test('importa filas nuevas con defaults y reporta errores de validación', () => {
     const ok = parsePricingCsv(
       'product_id,manual_cost,pack_quantity,tax_included,competitor_source\np9,300,,false,manual\n'

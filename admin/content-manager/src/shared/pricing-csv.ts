@@ -9,8 +9,18 @@ import {
 
 export const PRICING_CSV_COLUMNS = ['product_id', ...PRICING_MUTABLE_FIELDS] as const;
 
-export function csvEscape(value: unknown): string {
+// Plan 319: mismo guard de fórmulas que el export de catálogo (plan 184) —
+// celdas que empiezan con introductor de fórmula se neutralizan con apóstrofo
+// para que una planilla no las evalúe al abrir el CSV privado.
+const FORMULA_INTRODUCERS = new Set(['=', '+', '-', '@', '\t', '\r']);
+
+export function guardSpreadsheetFormula(value: unknown): string {
   const text = value === null || value === undefined ? '' : String(value);
+  return text.length > 0 && FORMULA_INTRODUCERS.has(text[0]) ? `'${text}` : text;
+}
+
+export function csvEscape(value: unknown): string {
+  const text = guardSpreadsheetFormula(value);
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 

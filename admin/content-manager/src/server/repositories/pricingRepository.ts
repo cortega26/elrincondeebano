@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { z } from 'zod';
 import { JsonFileRepository } from './jsonFileRepository.ts';
@@ -56,12 +56,21 @@ export class PricingRepository extends JsonFileRepository<PricingDocument> {
       rev: current.rev + 1,
       updated_at: new Date().toISOString(),
     };
-    mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 });
+    const directory = dirname(this.filePath);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
     this.saveAtomic(stored, { maxBackups: 10, filePrefix: 'pricing.json' });
+    // Plan 319: re-endurece también directorios/archivos/backups preexistentes
+    // con permisos laxos (best-effort en sistemas sin permisos POSIX).
     try {
+      chmodSync(directory, 0o700);
       chmodSync(this.filePath, 0o600);
+      for (const entry of readdirSync(directory)) {
+        if (entry.startsWith('pricing.json.backup_')) {
+          chmodSync(resolve(directory, entry), 0o600);
+        }
+      }
     } catch {
-      /* best-effort en sistemas sin permisos POSIX */
+      /* best-effort */
     }
     return stored;
   }
