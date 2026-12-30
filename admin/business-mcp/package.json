@@ -22,13 +22,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
-    "@vitest/coverage-v8": "^5.1.0",
-    "tsx": "^4.23.15",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.0.1"
   }
